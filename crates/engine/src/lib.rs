@@ -3,6 +3,8 @@
 //! See `docs/ARCHITECTURE.md` for the overall design.
 
 pub mod filter;
+pub mod fx;
+pub mod gen;
 pub mod modulation;
 pub mod osc;
 pub mod params;
