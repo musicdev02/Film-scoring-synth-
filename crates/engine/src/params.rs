@@ -71,7 +71,9 @@ impl PDef {
     #[inline]
     pub fn norm(&self, v: f32) -> f32 {
         match self.scale {
-            Scale::Log => ((v.max(self.min) / self.min).ln() / (self.max / self.min).ln()).clamp(0.0, 1.0),
+            Scale::Log => {
+                ((v.max(self.min) / self.min).ln() / (self.max / self.min).ln()).clamp(0.0, 1.0)
+            }
             _ => ((v - self.min) / (self.max - self.min)).clamp(0.0, 1.0),
         }
     }
@@ -85,7 +87,9 @@ impl PDef {
         }
     }
     pub fn choice_index(&self, name: &str) -> Option<usize> {
-        self.choices.iter().position(|c| c.eq_ignore_ascii_case(name))
+        self.choices
+            .iter()
+            .position(|c| c.eq_ignore_ascii_case(name))
     }
     /// Human readable value, e.g. "1.20 s" or "Saw".
     pub fn display(&self, v: f32) -> String {
@@ -102,16 +106,74 @@ impl PDef {
     }
 }
 
-const fn lin(id: &'static str, name: &'static str, min: f32, max: f32, def: f32, unit: Unit, smooth: u8) -> PDef {
-    PDef { id, name, min, max, def, unit, scale: Scale::Lin, smooth, choices: &[] }
+const fn lin(
+    id: &'static str,
+    name: &'static str,
+    min: f32,
+    max: f32,
+    def: f32,
+    unit: Unit,
+    smooth: u8,
+) -> PDef {
+    PDef {
+        id,
+        name,
+        min,
+        max,
+        def,
+        unit,
+        scale: Scale::Lin,
+        smooth,
+        choices: &[],
+    }
 }
-const fn log(id: &'static str, name: &'static str, min: f32, max: f32, def: f32, unit: Unit, smooth: u8) -> PDef {
-    PDef { id, name, min, max, def, unit, scale: Scale::Log, smooth, choices: &[] }
+const fn log(
+    id: &'static str,
+    name: &'static str,
+    min: f32,
+    max: f32,
+    def: f32,
+    unit: Unit,
+    smooth: u8,
+) -> PDef {
+    PDef {
+        id,
+        name,
+        min,
+        max,
+        def,
+        unit,
+        scale: Scale::Log,
+        smooth,
+        choices: &[],
+    }
 }
-const fn int(id: &'static str, name: &'static str, min: i32, max: i32, def: i32, unit: Unit) -> PDef {
-    PDef { id, name, min: min as f32, max: max as f32, def: def as f32, unit, scale: Scale::Int, smooth: 0, choices: &[] }
+const fn int(
+    id: &'static str,
+    name: &'static str,
+    min: i32,
+    max: i32,
+    def: i32,
+    unit: Unit,
+) -> PDef {
+    PDef {
+        id,
+        name,
+        min: min as f32,
+        max: max as f32,
+        def: def as f32,
+        unit,
+        scale: Scale::Int,
+        smooth: 0,
+        choices: &[],
+    }
 }
-const fn choice(id: &'static str, name: &'static str, choices: &'static [&'static str], def: usize) -> PDef {
+const fn choice(
+    id: &'static str,
+    name: &'static str,
+    choices: &'static [&'static str],
+    def: usize,
+) -> PDef {
     PDef {
         id,
         name,
@@ -139,27 +201,68 @@ macro_rules! param_table {
     };
 }
 
-pub const OSC_MODES: &[&str] =
-    &["analog", "wavetable", "fm", "additive", "granular", "string", "bowed", "blown", "modal", "cinematic"];
+pub const OSC_MODES: &[&str] = &[
+    "analog",
+    "wavetable",
+    "fm",
+    "additive",
+    "granular",
+    "string",
+    "bowed",
+    "blown",
+    "modal",
+    "cinematic",
+];
 pub const WAVES: &[&str] = &["saw", "square", "tri", "sine"];
 pub const NOISE_TYPES: &[&str] = &["white", "pink", "brown"];
 pub const WT_NAMES: &[&str] = &[
-    "basic", "pwm", "formant", "organ", "digital", "glass", "choir", "metallic", "sync", "grit", "evolve", "warm",
+    "basic", "pwm", "formant", "organ", "digital", "glass", "choir", "metallic", "sync", "grit",
+    "evolve", "warm",
 ];
-pub const FM_ALGOS: &[&str] = &["stack", "y-split", "dual-stack", "twin", "fan", "mixed", "stack+carrier", "parallel"];
+pub const FM_ALGOS: &[&str] = &[
+    "stack",
+    "y-split",
+    "dual-stack",
+    "twin",
+    "fan",
+    "mixed",
+    "stack+carrier",
+    "parallel",
+];
 pub const ADD_SPECTRA: &[&str] = &["saw", "square", "organ", "vocal", "bell", "glass"];
 pub const GRAIN_SOURCES: &[&str] = &["choir", "noise", "bell", "pad", "user"];
 pub const MODAL_SETS: &[&str] = &["bell", "bar", "plate", "bowl", "glass", "tube", "gong"];
-pub const CINE_KINDS: &[&str] =
-    &["riser", "downer", "impact", "boom", "braam", "whoosh", "subdrop", "glitch", "reverse"];
+pub const CINE_KINDS: &[&str] = &[
+    "riser", "downer", "impact", "boom", "braam", "whoosh", "subdrop", "glitch", "reverse",
+];
 pub const FILTER_TYPES: &[&str] = &[
-    "off", "svf_lp", "svf_hp", "svf_bp", "svf_notch", "svf_peak", "ladder_lp24", "ladder_lp12", "ladder_bp",
-    "formant", "comb", "allpass",
+    "off",
+    "svf_lp",
+    "svf_hp",
+    "svf_bp",
+    "svf_notch",
+    "svf_peak",
+    "ladder_lp24",
+    "ladder_lp12",
+    "ladder_bp",
+    "formant",
+    "comb",
+    "allpass",
 ];
 pub const FILTER2_TYPES: &[&str] = &["off", "lp", "hp", "bp", "notch", "peak"];
 pub const LFO_SHAPES: &[&str] = &[
-    "sine", "tri", "saw_up", "saw_down", "square", "pulse25", "sh", "smooth_random", "step_random", "ramp_hold",
-    "exp_decay", "wobble",
+    "sine",
+    "tri",
+    "saw_up",
+    "saw_down",
+    "square",
+    "pulse25",
+    "sh",
+    "smooth_random",
+    "step_random",
+    "ramp_hold",
+    "exp_decay",
+    "wobble",
 ];
 pub const VOICE_MODES: &[&str] = &["poly", "mono", "legato"];
 pub const DYN_SRC: &[&str] = &["off", "cc1", "velocity"];
@@ -180,8 +283,8 @@ pub const SUB_WAVE: &[&str] = &["sine", "square"];
 
 /// Tempo division names (index 0 = free running / seconds).
 pub const DIV_NAMES: &[&str] = &[
-    "free", "1/32", "1/16T", "1/16", "1/16.", "1/8T", "1/8", "1/8.", "1/4T", "1/4", "1/4.", "1/2T", "1/2", "1/2.",
-    "1/1", "2/1", "4/1", "8/1",
+    "free", "1/32", "1/16T", "1/16", "1/16.", "1/8T", "1/8", "1/8.", "1/4T", "1/4", "1/4.", "1/2T",
+    "1/2", "1/2.", "1/1", "2/1", "4/1", "8/1",
 ];
 /// Length of each division in quarter-note beats (index 0 unused).
 pub const DIV_BEATS: [f32; 18] = [
@@ -628,7 +731,10 @@ impl Src {
         ALL.get(i).copied().unwrap_or(Src::None)
     }
     pub fn from_name(n: &str) -> Option<Src> {
-        SRC_NAMES.iter().position(|s| s.eq_ignore_ascii_case(n)).map(Src::from_index)
+        SRC_NAMES
+            .iter()
+            .position(|s| s.eq_ignore_ascii_case(n))
+            .map(Src::from_index)
     }
     pub fn name(self) -> &'static str {
         SRC_NAMES[self as usize]
@@ -661,7 +767,10 @@ impl Curve {
         }
     }
     pub fn from_name(n: &str) -> Option<Curve> {
-        CURVE_NAMES.iter().position(|s| s.eq_ignore_ascii_case(n)).map(Curve::from_index)
+        CURVE_NAMES
+            .iter()
+            .position(|s| s.eq_ignore_ascii_case(n))
+            .map(Curve::from_index)
     }
     #[inline]
     pub fn apply(self, x: f32) -> f32 {
@@ -693,7 +802,13 @@ pub struct ModSlot {
 
 impl Default for ModSlot {
     fn default() -> Self {
-        ModSlot { src: Src::None, via: Src::None, dst: 0, amount: 0.0, curve: Curve::Linear }
+        ModSlot {
+            src: Src::None,
+            via: Src::None,
+            dst: 0,
+            amount: 0.0,
+            curve: Curve::Linear,
+        }
     }
 }
 
@@ -717,7 +832,7 @@ mod tests {
                 }
             }
         }
-        assert!(NL > 150 && NG > 100);
+        const { assert!(NL > 150 && NG > 100) };
     }
 
     #[test]

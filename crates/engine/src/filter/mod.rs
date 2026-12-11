@@ -16,7 +16,14 @@ pub struct Svf {
 
 impl Default for Svf {
     fn default() -> Self {
-        let mut s = Svf { ic1: 0.0, ic2: 0.0, a1: 0.0, a2: 0.0, a3: 0.0, k: 1.4 };
+        let mut s = Svf {
+            ic1: 0.0,
+            ic2: 0.0,
+            a1: 0.0,
+            a2: 0.0,
+            a3: 0.0,
+            k: 1.4,
+        };
         s.set(1000.0, 0.0, 48000.0);
         s
     }
@@ -109,11 +116,27 @@ impl Ladder {
 
 /// Vowel formant table: three formants (Hz, relative amplitude, bandwidth Hz).
 pub const VOWELS: [[(f32, f32, f32); 3]; 5] = [
-    [(800.0, 1.0, 80.0), (1150.0, 0.5, 90.0), (2900.0, 0.25, 120.0)],
-    [(400.0, 1.0, 60.0), (1600.0, 0.5, 80.0), (2700.0, 0.3, 120.0)],
-    [(350.0, 1.0, 50.0), (1700.0, 0.4, 100.0), (2700.0, 0.35, 120.0)],
+    [
+        (800.0, 1.0, 80.0),
+        (1150.0, 0.5, 90.0),
+        (2900.0, 0.25, 120.0),
+    ],
+    [
+        (400.0, 1.0, 60.0),
+        (1600.0, 0.5, 80.0),
+        (2700.0, 0.3, 120.0),
+    ],
+    [
+        (350.0, 1.0, 50.0),
+        (1700.0, 0.4, 100.0),
+        (2700.0, 0.35, 120.0),
+    ],
     [(450.0, 1.0, 70.0), (800.0, 0.5, 80.0), (2830.0, 0.2, 120.0)],
-    [(325.0, 1.0, 50.0), (700.0, 0.4, 60.0), (2530.0, 0.15, 120.0)],
+    [
+        (325.0, 1.0, 50.0),
+        (700.0, 0.4, 60.0),
+        (2530.0, 0.15, 120.0),
+    ],
 ];
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -168,7 +191,14 @@ const COMB_MASK: usize = 4095;
 
 impl Default for Comb {
     fn default() -> Self {
-        Comb { buf: vec![0.0; 4096], w: 0, d: 100.0, fb: 0.5, damp: 0.2, lp: 0.0 }
+        Comb {
+            buf: vec![0.0; 4096],
+            w: 0,
+            d: 100.0,
+            fb: 0.5,
+            damp: 0.2,
+            lp: 0.0,
+        }
     }
 }
 
@@ -243,7 +273,15 @@ pub struct Biquad {
 
 impl Default for Biquad {
     fn default() -> Self {
-        Biquad { b0: 1.0, b1: 0.0, b2: 0.0, a1: 0.0, a2: 0.0, z1: 0.0, z2: 0.0 }
+        Biquad {
+            b0: 1.0,
+            b1: 0.0,
+            b2: 0.0,
+            a1: 0.0,
+            a2: 0.0,
+            z1: 0.0,
+            z2: 0.0,
+        }
     }
 }
 
@@ -369,7 +407,13 @@ impl Oversampler2x {
     pub const LATENCY: usize = 10;
 
     pub fn new() -> Self {
-        Oversampler2x { taps: halfband_taps(), up: [0.0; HB_N], down: [0.0; HB_N], pu: 0, pd: 0 }
+        Oversampler2x {
+            taps: halfband_taps(),
+            up: [0.0; HB_N],
+            down: [0.0; HB_N],
+            pu: 0,
+            pd: 0,
+        }
     }
     pub fn reset(&mut self) {
         self.up = [0.0; HB_N];
@@ -450,7 +494,16 @@ impl VoiceFilter {
 
     /// Configure for the next block. `ty` indexes `params::FILTER_TYPES`.
     #[allow(clippy::too_many_arguments)]
-    pub fn set(&mut self, ty: u8, cutoff: f32, res: f32, drive: f32, vowel: f32, gender: f32, sr: f32) {
+    pub fn set(
+        &mut self,
+        ty: u8,
+        cutoff: f32,
+        res: f32,
+        drive: f32,
+        vowel: f32,
+        gender: f32,
+        sr: f32,
+    ) {
         self.ty = ty;
         self.drive = drive;
         self.use_os = drive > 0.12;
@@ -552,7 +605,9 @@ mod tests {
     use super::*;
 
     fn sine(f: f32, sr: f32, n: usize) -> Vec<f32> {
-        (0..n).map(|i| (2.0 * PI * f * i as f32 / sr).sin()).collect()
+        (0..n)
+            .map(|i| (2.0 * PI * f * i as f32 / sr).sin())
+            .collect()
     }
     fn rms(x: &[f32]) -> f32 {
         (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt()
@@ -626,7 +681,9 @@ mod tests {
         assert!((r - 1.0).abs() < 0.03, "ratio {r}");
         // delay compensated correlation
         let l = Oversampler2x::LATENCY;
-        let err: f32 = (500..4000).map(|i| (y[i] - x[i - l]).abs()).fold(0.0, f32::max);
+        let err: f32 = (500..4000)
+            .map(|i| (y[i] - x[i - l]).abs())
+            .fold(0.0, f32::max);
         assert!(err < 0.05, "err {err}");
     }
 
@@ -637,11 +694,16 @@ mod tests {
         for ty in 0..12u8 {
             vf.reset();
             vf.set(ty, 800.0, 0.5, 0.3, 1.5, 0.0, sr);
-            let mut x: Vec<f32> = (0..2048).map(|i| ((i * 7919) % 1000) as f32 / 500.0 - 1.0).collect();
+            let mut x: Vec<f32> = (0..2048)
+                .map(|i| ((i * 7919) % 1000) as f32 / 500.0 - 1.0)
+                .collect();
             for c in x.chunks_mut(32) {
                 vf.process(c);
             }
-            assert!(x.iter().all(|v| v.is_finite() && v.abs() < 20.0), "type {ty}");
+            assert!(
+                x.iter().all(|v| v.is_finite() && v.abs() < 20.0),
+                "type {ty}"
+            );
         }
     }
 

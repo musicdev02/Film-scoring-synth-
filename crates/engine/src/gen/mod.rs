@@ -177,7 +177,8 @@ impl Cine {
                 let tau = p.len / 5.0;
                 let att = (secs / 0.01).min(1.0);
                 amp0 = att * (-secs / tau).exp();
-                amp1 = ((secs + n as f32 / sr) / 0.01).min(1.0) * (-(secs + n as f32 / sr) / tau).exp();
+                amp1 = ((secs + n as f32 / sr) / 0.01).min(1.0)
+                    * (-(secs + n as f32 / sr) / tau).exp();
                 tone_f = p.f0 * (1.0 + 1.2 * (-secs / 0.35).exp());
                 tone_amp = 0.9;
                 noise_amp = p.noise * 0.7 * (-secs / (tau * 0.5)).exp();
@@ -215,7 +216,13 @@ impl Cine {
                 let s = self.shape(u0).powf(0.7);
                 tone_f = (p.f0 * (-span_oct * s).exp2()).max(14.0);
                 let att = (secs / 0.008).min(1.0);
-                let fade = |u: f32| if u > 0.85 { 1.0 - (u - 0.85) / 0.15 } else { 1.0 };
+                let fade = |u: f32| {
+                    if u > 0.85 {
+                        1.0 - (u - 0.85) / 0.15
+                    } else {
+                        1.0
+                    }
+                };
                 amp0 = att * fade(u0);
                 amp1 = ((secs + n as f32 / sr) / 0.008).min(1.0) * fade(u1);
                 tone_amp = 1.0;
@@ -233,7 +240,7 @@ impl Cine {
                 let f = |u: f32| (-(1.0 - u) * 5.0).exp();
                 amp0 = f(u0);
                 amp1 = if u1 >= 1.0 { 0.0 } else { f(u1) };
-                tone_f = p.f0 * (0.5 * (1.0 - u0) * -1.0 + 1.0 + 0.06 * u0);
+                tone_f = p.f0 * (1.0 - 0.5 * (1.0 - u0) + 0.06 * u0);
                 tone_amp = p.tone * 0.5;
                 stack = 4;
                 noise_amp = p.noise * 0.9;
@@ -275,7 +282,11 @@ impl Cine {
                         if *ph >= 1.0 {
                             *ph -= 1.0;
                         }
-                        let pan = if stack > 1 { (k as f32 / (stack - 1) as f32 * 2.0 - 1.0) * width } else { 0.0 };
+                        let pan = if stack > 1 {
+                            (k as f32 / (stack - 1) as f32 * 2.0 - 1.0) * width
+                        } else {
+                            0.0
+                        };
                         acc_l += y * (0.5 - 0.5 * pan);
                         acc_r += y * (0.5 + 0.5 * pan);
                     }
@@ -325,7 +336,11 @@ impl Cine {
                 sl = self.lp[0].tick(sl, SVF_LP);
                 sr_ = self.lp[1].tick(sr_, SVF_LP);
             }
-            let g = if p.kind == KIND_RISER || p.kind == KIND_DOWNER || p.kind == KIND_REVERSE { 1.0 } else { drive };
+            let g = if p.kind == KIND_RISER || p.kind == KIND_DOWNER || p.kind == KIND_REVERSE {
+                1.0
+            } else {
+                drive
+            };
             out_l[i] = fast_tanh(sl * g * a) / g.sqrt().max(1.0);
             out_r[i] = fast_tanh(sr_ * g * a) / g.sqrt().max(1.0);
             if p.kind == KIND_RISER || p.kind == KIND_DOWNER || p.kind == KIND_REVERSE {
@@ -350,7 +365,12 @@ impl Cine {
             if self.slice_left <= 0.0 {
                 self.slice_left += slice;
                 self.gl_on = self.rng.next_f32() < 0.8;
-                self.gl_semi = SEMIS[(self.rng.next_u32() % 8) as usize] + if self.rng.next_f32() < 0.3 { -12.0 } else { 0.0 };
+                self.gl_semi = SEMIS[(self.rng.next_u32() % 8) as usize]
+                    + if self.rng.next_f32() < 0.3 {
+                        -12.0
+                    } else {
+                        0.0
+                    };
                 self.gl_wave = (self.rng.next_u32() % 3) as u8;
                 self.gl_pan = self.rng.bipolar() * p.width;
                 self.gl_age = 0.0;
@@ -433,9 +453,18 @@ mod tests {
     fn every_kind_makes_finite_nonsilent_bounded_sound() {
         for kind in 0..9 {
             let (l, r) = render_kind(kind, 2.0);
-            assert!(l.iter().chain(r.iter()).all(|v| v.is_finite() && v.abs() < 2.0), "kind {kind}");
+            assert!(
+                l.iter()
+                    .chain(r.iter())
+                    .all(|v| v.is_finite() && v.abs() < 2.0),
+                "kind {kind}"
+            );
             assert!(rms(&l) > 0.005, "kind {kind} too quiet: {}", rms(&l));
-            assert!(l.len() >= 90000 && l.len() <= 97000, "kind {kind} length {}", l.len());
+            assert!(
+                l.len() >= 90000 && l.len() <= 97000,
+                "kind {kind} length {}",
+                l.len()
+            );
         }
     }
 

@@ -72,9 +72,9 @@ fn base_amp(spectrum: usize, h: usize) -> f32 {
             let g = |c: f32, w: f32| (-0.5 * ((hf - c) / w).powi(2)).exp();
             (g(4.0, 1.5) + 0.7 * g(9.0, 2.5) + 0.35 * g(15.0, 3.0) + 0.04) / hf.powf(0.5)
         }
-        4 => (-hf / 7.0).exp() * if h % 3 == 0 { 0.6 } else { 1.0 },
+        4 => (-hf / 7.0).exp() * if h.is_multiple_of(3) { 0.6 } else { 1.0 },
         _ => {
-            if h % 2 == 1 || h % 5 == 0 {
+            if h % 2 == 1 || h.is_multiple_of(5) {
                 hf.powf(-0.7)
             } else {
                 0.0
@@ -122,8 +122,11 @@ impl AddOsc {
                 } else {
                     1.0
                 };
-                let rip = 1.0 - p.ripple + p.ripple * (0.5 + 0.5 * cos_turns(h1 / p.ripple_size.max(1.0) - self.ripple_phase));
-                tgt[h] = base_amp(p.spectrum, h + 1) * h1.powf(-p.tilt) * oe * rip * self.dec[h] * 0.35;
+                let rip = 1.0 - p.ripple
+                    + p.ripple
+                        * (0.5 + 0.5 * cos_turns(h1 / p.ripple_size.max(1.0) - self.ripple_phase));
+                tgt[h] =
+                    base_amp(p.spectrum, h + 1) * h1.powf(-p.tilt) * oe * rip * self.dec[h] * 0.35;
             }
         }
         if self.first {
@@ -159,8 +162,8 @@ impl AddOsc {
             let k = 1.5 - 0.5 * m;
             self.c[h] *= k;
             self.s[h] *= k;
-            self.a[h] = tgt[h];
         }
+        self.a[..MAX_PARTIALS].copy_from_slice(&tgt[..MAX_PARTIALS]);
     }
 }
 

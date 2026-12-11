@@ -2,6 +2,8 @@
 //!
 //! See `docs/ARCHITECTURE.md` for the overall design.
 
+#![allow(clippy::needless_range_loop)]
+
 pub mod filter;
 pub mod fx;
 pub mod gen;

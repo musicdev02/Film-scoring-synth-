@@ -49,7 +49,11 @@ pub fn square(t: f32, dt: f32, pw: f32) -> f32 {
 
 #[inline(always)]
 pub fn tri(t: f32, dt: f32) -> f32 {
-    let naive = if t < 0.5 { 4.0 * t - 1.0 } else { 3.0 - 4.0 * t };
+    let naive = if t < 0.5 {
+        4.0 * t - 1.0
+    } else {
+        3.0 - 4.0 * t
+    };
     naive + blamp_corner(t, dt, 8.0 * dt) + blamp_corner(wrap01(t + 0.5), dt, -8.0 * dt)
 }
 
@@ -65,7 +69,12 @@ pub fn wave_sample(wave: u8, t: f32, dt: f32, pw: f32) -> f32 {
 
 impl AnalogOsc {
     pub fn new(seed: u64) -> Self {
-        AnalogOsc { ph1: [0.0; MAX_UNI], ph2: [0.0; MAX_UNI], sub_ph: 0.0, noise: Noise::new(seed) }
+        AnalogOsc {
+            ph1: [0.0; MAX_UNI],
+            ph2: [0.0; MAX_UNI],
+            sub_ph: 0.0,
+            noise: Noise::new(seed),
+        }
     }
 
     pub fn reset(&mut self, rng: &mut Rng, phase_rand: f32) {
@@ -85,18 +94,47 @@ impl AnalogOsc {
         let uni = p.uni.clamp(1, MAX_UNI);
         let norm = 1.0 / (uni as f32).sqrt();
         for i in 0..uni {
-            let u = if uni == 1 { 0.0 } else { i as f32 / (uni - 1) as f32 * 2.0 - 1.0 };
+            let u = if uni == 1 {
+                0.0
+            } else {
+                i as f32 / (uni - 1) as f32 * 2.0 - 1.0
+            };
             let ratio = (u * p.detune_cents * (std::f32::consts::LN_2 / 1200.0)).exp();
             let pan = (u * p.spread).clamp(-1.0, 1.0);
             let a = (pan * 0.5 + 0.5) * std::f32::consts::FRAC_PI_2;
-            let (gl, gr) = (a.cos() * norm * std::f32::consts::SQRT_2, a.sin() * norm * std::f32::consts::SQRT_2);
+            let (gl, gr) = (
+                a.cos() * norm * std::f32::consts::SQRT_2,
+                a.sin() * norm * std::f32::consts::SQRT_2,
+            );
             if p.level1 > 0.0 {
                 let dt = (p.f1 * ratio / p.sr).min(0.49);
-                Self::run(&mut self.ph1[i], p.wave1, dt, p.pw, p.level1 * gl, p.level1 * gr, p.sr, out_l, out_r, n);
+                Self::run(
+                    &mut self.ph1[i],
+                    p.wave1,
+                    dt,
+                    p.pw,
+                    p.level1 * gl,
+                    p.level1 * gr,
+                    p.sr,
+                    out_l,
+                    out_r,
+                    n,
+                );
             }
             if p.level2 > 0.0 {
                 let dt = (p.f2 * ratio / p.sr).min(0.49);
-                Self::run(&mut self.ph2[i], p.wave2, dt, p.pw, p.level2 * gl, p.level2 * gr, p.sr, out_l, out_r, n);
+                Self::run(
+                    &mut self.ph2[i],
+                    p.wave2,
+                    dt,
+                    p.pw,
+                    p.level2 * gl,
+                    p.level2 * gr,
+                    p.sr,
+                    out_l,
+                    out_r,
+                    n,
+                );
             }
         }
         if p.sub > 0.0 {

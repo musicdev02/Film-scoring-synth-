@@ -12,11 +12,13 @@ use crate::osc::additive::{AddOsc, AddParams};
 use crate::osc::analog::{AnalogOsc, AnalogParams};
 use crate::osc::fm::{FmOsc, FmParams};
 use crate::osc::granular::{builtin_source, GrainParams, GranularOsc, SOURCE_SR};
-use crate::osc::physical::{BlownParams, BowParams, Blown, Bowed, KarplusStrong, Modal, ModalParams, StringParams};
+use crate::osc::physical::{
+    Blown, BlownParams, BowParams, Bowed, KarplusStrong, Modal, ModalParams, StringParams,
+};
 use crate::osc::wavetable::WtOsc;
 use crate::params::*;
 use crate::tuning::Tuning;
-use crate::util::{semi_to_ratio, smoothstep, sin_turns, Rng, BLOCK};
+use crate::util::{semi_to_ratio, sin_turns, smoothstep, Rng, BLOCK};
 
 pub type Bus = [[f32; BLOCK]; 2];
 
@@ -222,7 +224,11 @@ impl Voice {
         self.age = 0.0;
         self.release_deferred = false;
         self.target = req.note as f32;
-        self.pitch = if p[L::Glide as usize] > 0.0 { req.glide_from.unwrap_or(req.note as f32) } else { req.note as f32 };
+        self.pitch = if p[L::Glide as usize] > 0.0 {
+            req.glide_from.unwrap_or(req.note as f32)
+        } else {
+            req.note as f32
+        };
         self.amp.reset();
         self.amp.note_on();
         self.e2.reset();
@@ -301,14 +307,30 @@ impl Voice {
     pub fn render(&mut self, ctx: &VoiceCtx, lr: &LayerRt, n: usize, bus: &mut Bus) {
         let sr = ctx.sr;
         let dt = n as f32 / sr;
-        let ch = if ctx.mpe { (self.channel as usize) & 15 } else { 0 };
+        let ch = if ctx.mpe {
+            (self.channel as usize) & 15
+        } else {
+            0
+        };
         self.age += dt;
         let cur = &lr.cur;
         let pc = |x: L| cur[x as usize];
 
         // ---- envelopes (advance first so sources reflect this chunk's end) ----
-        let ap = AdsrParams { a: pc(L::AmpA), d: pc(L::AmpD), s: pc(L::AmpS), r: pc(L::AmpR), curve: pc(L::AmpCurve) };
-        let e2p = AdsrParams { a: pc(L::E2A), d: pc(L::E2D), s: pc(L::E2S), r: pc(L::E2R), curve: 0.0 };
+        let ap = AdsrParams {
+            a: pc(L::AmpA),
+            d: pc(L::AmpD),
+            s: pc(L::AmpS),
+            r: pc(L::AmpR),
+            curve: pc(L::AmpCurve),
+        };
+        let e2p = AdsrParams {
+            a: pc(L::E2A),
+            d: pc(L::E2D),
+            s: pc(L::E2S),
+            r: pc(L::E2R),
+            curve: 0.0,
+        };
         let mut mp = MultiParams {
             times: [0.0; 6],
             levels: [0.0; 6],
@@ -331,7 +353,11 @@ impl Voice {
         for (k, lv) in lfo_v.iter_mut().enumerate() {
             let b = L::Lfo1Shape as usize + 7 * k;
             let sync = cur[b + 2] as usize;
-            let rate = if sync > 0 { ctx.bpm / 60.0 / DIV_BEATS[sync.min(17)] } else { cur[b + 1] };
+            let rate = if sync > 0 {
+                ctx.bpm / 60.0 / DIV_BEATS[sync.min(17)]
+            } else {
+                cur[b + 1]
+            };
             *lv = self.lfo[k].tick(cur[b] as usize, rate, dt, cur[b + 4], cur[b + 6] > 0.5);
         }
 
@@ -446,7 +472,17 @@ impl Voice {
             }
             1 => {
                 let f = freq * semi_to_ratio(p(L::WtFine) * 0.01);
-                self.wt.render(p(L::WtTable) as usize, p(L::WtPos), f, uni, p(L::Detune), p(L::Spread), sr, bl, br);
+                self.wt.render(
+                    p(L::WtTable) as usize,
+                    p(L::WtPos),
+                    f,
+                    uni,
+                    p(L::Detune),
+                    p(L::Spread),
+                    sr,
+                    bl,
+                    br,
+                );
                 bl.iter_mut().zip(br.iter_mut()).for_each(|(a, b)| {
                     *a *= 0.5;
                     *b *= 0.5;
@@ -498,8 +534,16 @@ impl Voice {
             }
             4 => {
                 let srcsel = p(L::GrSource) as usize;
-                let src: &[f32] = if srcsel == 4 && !lr.user_src.is_empty() { &lr.user_src } else { builtin_source(srcsel.min(3)) };
-                let src_sr = if srcsel == 4 && !lr.user_src.is_empty() { lr.user_sr } else { SOURCE_SR };
+                let src: &[f32] = if srcsel == 4 && !lr.user_src.is_empty() {
+                    &lr.user_src
+                } else {
+                    builtin_source(srcsel.min(3))
+                };
+                let src_sr = if srcsel == 4 && !lr.user_src.is_empty() {
+                    lr.user_sr
+                } else {
+                    SOURCE_SR
+                };
                 let key_semi = 12.0 * (freq / 261.6256).log2() * p(L::GrKey);
                 let gp = GrainParams {
                     pos: p(L::GrPos),
@@ -594,7 +638,11 @@ impl Voice {
             }
             _ => {
                 let beats = p(L::CineBeats);
-                let len = if p(L::CineSync) > 0.5 { beats * 60.0 / ctx.bpm.max(20.0) } else { p(L::CineLen) };
+                let len = if p(L::CineSync) > 0.5 {
+                    beats * 60.0 / ctx.bpm.max(20.0)
+                } else {
+                    p(L::CineLen)
+                };
                 if fresh {
                     let cp = CineParams {
                         kind: p(L::CineKind) as usize,
@@ -628,14 +676,23 @@ impl Voice {
 
         // ---- filters ----
         let key_oct = (self.note as f32 - 60.0) / 12.0;
-        let f1_oct = e2 * p(L::F1EnvAmt) + key_oct * p(L::F1Key) + (self.vel - 0.5) * 2.0 * p(L::F1Vel);
+        let f1_oct =
+            e2 * p(L::F1EnvAmt) + key_oct * p(L::F1Key) + (self.vel - 0.5) * 2.0 * p(L::F1Vel);
         let cutoff = (p(L::F1Cut) * f1_oct.exp2()).clamp(16.0, 20000.0);
         let nch = if stereo { 2 } else { 1 };
         let f1t = p(L::F1Type) as u8;
         let f2t = p(L::F2Type) as u8;
         let f2cut = (p(L::F2Cut) * (key_oct * p(L::F2Key)).exp2()).clamp(16.0, 20000.0);
         for c in 0..nch {
-            self.filt[c].set(f1t, cutoff, p(L::F1Res), p(L::F1Drive), p(L::F1Vowel), p(L::F1Gender), sr);
+            self.filt[c].set(
+                f1t,
+                cutoff,
+                p(L::F1Res),
+                p(L::F1Drive),
+                p(L::F1Vowel),
+                p(L::F1Gender),
+                sr,
+            );
             self.filt2[c].set(f2t, f2cut, p(L::F2Res), sr);
             let b = &mut self.buf[c][..n];
             self.filt[c].process(b);
@@ -651,7 +708,11 @@ impl Voice {
         let vel_gain = (1.0 - vs) + vs * self.vel;
         // tremolo
         let tsync = p(L::TremSync) as usize;
-        let trate = if tsync > 0 { ctx.bpm / 60.0 / DIV_BEATS[tsync.min(17)] } else { p(L::TremRate) };
+        let trate = if tsync > 0 {
+            ctx.bpm / 60.0 / DIV_BEATS[tsync.min(17)]
+        } else {
+            p(L::TremRate)
+        };
         self.trem_phase += trate * dt;
         self.trem_phase -= self.trem_phase.floor();
         let trem = 1.0 - p(L::TremDepth) * (0.5 - 0.5 * sin_turns(self.trem_phase));
@@ -662,8 +723,16 @@ impl Voice {
         } else {
             let pos = if dyn_src == 1 { ctx.modwheel } else { self.vel };
             let (lo, hi, fade) = (p(L::DynLo), p(L::DynHi), p(L::DynFade).max(0.01));
-            let rise = if lo <= 0.0 { 1.0 } else { smoothstep((pos - lo) / fade + 0.5) };
-            let fall = if hi >= 1.0 { 1.0 } else { 1.0 - smoothstep((pos - hi) / fade + 0.5) };
+            let rise = if lo <= 0.0 {
+                1.0
+            } else {
+                smoothstep((pos - lo) / fade + 0.5)
+            };
+            let fall = if hi >= 1.0 {
+                1.0
+            } else {
+                1.0 - smoothstep((pos - hi) / fade + 0.5)
+            };
             (rise * fall).sqrt()
         };
         let g = amp_lvl * vel_gain * p(L::Gain) * trem * dyn_gain * ctx.expression;
@@ -671,14 +740,21 @@ impl Voice {
         let step = (g - start) / n as f32;
         let (pl, pr) = {
             let a = (self.pan_rand * 0.5 + 0.5) * std::f32::consts::FRAC_PI_2;
-            (a.cos() * std::f32::consts::SQRT_2, a.sin() * std::f32::consts::SQRT_2)
+            (
+                a.cos() * std::f32::consts::SQRT_2,
+                a.sin() * std::f32::consts::SQRT_2,
+            )
         };
         let kl = self.kill_left;
         let mut gg = start;
         let mut peak = 0.0f32;
         for i in 0..n {
             gg += step;
-            let kf = if kl > 0 { ((kl - i as i32).max(0) as f32) / 128.0 } else { 1.0 };
+            let kf = if kl > 0 {
+                ((kl - i as i32).max(0) as f32) / 128.0
+            } else {
+                1.0
+            };
             let l = self.buf[0][i] * gg * kf;
             let r = self.buf[1][i] * gg * kf;
             peak = peak.max(l.abs()).max(r.abs());

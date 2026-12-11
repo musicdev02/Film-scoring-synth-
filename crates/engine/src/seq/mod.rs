@@ -22,7 +22,14 @@ pub struct ArpStep {
 
 impl Default for ArpStep {
     fn default() -> Self {
-        ArpStep { on: true, gate: 1.0, vel: 1.0, transpose: 0, prob: 1.0, tie: false }
+        ArpStep {
+            on: true,
+            gate: 1.0,
+            vel: 1.0,
+            transpose: 0,
+            prob: 1.0,
+            tie: false,
+        }
     }
 }
 
@@ -56,7 +63,10 @@ pub struct Actions {
 
 impl Default for Actions {
     fn default() -> Self {
-        Actions { items: [ArpAction::Off(0); MAX_ACTIONS], n: 0 }
+        Actions {
+            items: [ArpAction::Off(0); MAX_ACTIONS],
+            n: 0,
+        }
     }
 }
 
@@ -155,7 +165,11 @@ impl Arp {
     }
 
     fn step_time(&self, p: &ArpParams, dur: f64) -> f64 {
-        let swing = if self.step_count % 2 == 1 { p.swing as f64 * dur } else { 0.0 };
+        let swing = if self.step_count % 2 == 1 {
+            p.swing as f64 * dur
+        } else {
+            0.0
+        };
         self.grid + swing
     }
 
@@ -181,7 +195,14 @@ impl Arp {
     }
 
     /// Emit due actions at sample time `now`.
-    pub fn tick(&mut self, now: u64, p: &ArpParams, steps: &[ArpStep; MAX_STEPS], sr: f32, out: &mut Actions) {
+    pub fn tick(
+        &mut self,
+        now: u64,
+        p: &ArpParams,
+        steps: &[ArpStep; MAX_STEPS],
+        sr: f32,
+        out: &mut Actions,
+    ) {
         let nowf = now as f64;
         // pending note-offs
         let mut i = 0;
@@ -213,7 +234,14 @@ impl Arp {
         }
     }
 
-    fn fire_step(&mut self, p: &ArpParams, steps: &[ArpStep; MAX_STEPS], dur: f64, t: f64, out: &mut Actions) {
+    fn fire_step(
+        &mut self,
+        p: &ArpParams,
+        steps: &[ArpStep; MAX_STEPS],
+        dur: f64,
+        t: f64,
+        out: &mut Actions,
+    ) {
         let nsteps = p.steps.clamp(1, MAX_STEPS);
         let si = (self.step_count as usize) % nsteps;
         let step = steps[si];
@@ -232,14 +260,21 @@ impl Arp {
         let gate = (p.gate * step.gate + if step.tie { 0.1 } else { 0.0 }).clamp(0.05, 1.5);
         let off_t = t + dur * gate as f64;
         let vel_for = |base: u8, rng: &mut Rng| -> u8 {
-            let v = if p.fixed_vel > 0 { p.fixed_vel as f32 } else { base as f32 };
+            let v = if p.fixed_vel > 0 {
+                p.fixed_vel as f32
+            } else {
+                base as f32
+            };
             let v = v * step.vel + p.humanize * 12.0 * rng.bipolar();
             v.clamp(1.0, 127.0) as u8
         };
         let play = |this: &mut Arp, note: i32, vel: u8, out: &mut Actions| {
             let nn = (note + step.transpose as i32).clamp(0, 127) as u8;
             // retrigger: release any identical sounding note first
-            if let Some(k) = this.pending_off[..this.npend].iter().position(|e| e.0 == nn) {
+            if let Some(k) = this.pending_off[..this.npend]
+                .iter()
+                .position(|e| e.0 == nn)
+            {
                 out.push(ArpAction::Off(nn));
                 this.pending_off[k] = this.pending_off[this.npend - 1];
                 this.npend -= 1;
@@ -331,7 +366,13 @@ mod tests {
         let ev = run(&params(3), &steps, 48000, &[60, 64, 67]);
         let ons: Vec<(u64, u8)> = ev
             .iter()
-            .filter_map(|(t, a)| if let ArpAction::On(n, _) = a { Some((*t, *n)) } else { None })
+            .filter_map(|(t, a)| {
+                if let ArpAction::On(n, _) = a {
+                    Some((*t, *n))
+                } else {
+                    None
+                }
+            })
             .collect();
         assert_eq!(ons.len(), 8);
         for (i, (t, _)) in ons.iter().enumerate() {
@@ -340,7 +381,10 @@ mod tests {
         let notes: Vec<u8> = ons.iter().map(|x| x.1).collect();
         assert_eq!(&notes[..6], &[60, 64, 67, 60, 64, 67]);
         // each note-off arrives at gate length
-        let offs: Vec<u64> = ev.iter().filter_map(|(t, a)| matches!(a, ArpAction::Off(_)).then_some(*t)).collect();
+        let offs: Vec<u64> = ev
+            .iter()
+            .filter_map(|(t, a)| matches!(a, ArpAction::Off(_)).then_some(*t))
+            .collect();
         assert_eq!(offs[0], 3000);
     }
 
@@ -350,7 +394,10 @@ mod tests {
         p.swing = 0.5;
         let steps = [ArpStep::default(); 16];
         let ev = run(&p, &steps, 24000, &[60]);
-        let ons: Vec<u64> = ev.iter().filter_map(|(t, a)| matches!(a, ArpAction::On(..)).then_some(*t)).collect();
+        let ons: Vec<u64> = ev
+            .iter()
+            .filter_map(|(t, a)| matches!(a, ArpAction::On(..)).then_some(*t))
+            .collect();
         assert_eq!(ons[0], 0);
         assert_eq!(ons[1], 6000 + 3000);
         assert_eq!(ons[2], 12000);
@@ -367,7 +414,13 @@ mod tests {
         let ev = run(&p, &steps, 24000, &[60]);
         let ons: Vec<(u64, u8, u8)> = ev
             .iter()
-            .filter_map(|(t, a)| if let ArpAction::On(n, v) = a { Some((*t, *n, *v)) } else { None })
+            .filter_map(|(t, a)| {
+                if let ArpAction::On(n, v) = a {
+                    Some((*t, *n, *v))
+                } else {
+                    None
+                }
+            })
             .collect();
         assert_eq!(ons.len(), 3);
         assert_eq!(ons[1].1, 72);
@@ -381,12 +434,24 @@ mod tests {
         p.pattern = 2;
         p.octaves = 2;
         let ev = run(&p, &steps, 6000 * 8, &[60, 64]);
-        let notes: Vec<u8> = ev.iter().filter_map(|(_, a)| if let ArpAction::On(n, _) = a { Some(*n) } else { None }).collect();
+        let notes: Vec<u8> = ev
+            .iter()
+            .filter_map(|(_, a)| {
+                if let ArpAction::On(n, _) = a {
+                    Some(*n)
+                } else {
+                    None
+                }
+            })
+            .collect();
         assert_eq!(&notes[..6], &[60, 64, 72, 76, 72, 64]);
         let mut p = params(3);
         p.mode = 2;
         let ev = run(&p, &steps, 6001, &[60, 64, 67]);
-        let ons = ev.iter().filter(|(t, a)| *t == 0 && matches!(a, ArpAction::On(..))).count();
+        let ons = ev
+            .iter()
+            .filter(|(t, a)| *t == 0 && matches!(a, ArpAction::On(..)))
+            .count();
         assert_eq!(ons, 3);
     }
 

@@ -13,7 +13,13 @@ pub struct Noise {
 
 impl Noise {
     pub fn new(seed: u64) -> Self {
-        Noise { rng: Rng::new(seed), b0: 0.0, b1: 0.0, b2: 0.0, brown: 0.0 }
+        Noise {
+            rng: Rng::new(seed),
+            b0: 0.0,
+            b1: 0.0,
+            b2: 0.0,
+            brown: 0.0,
+        }
     }
     pub fn reseed(&mut self, seed: u64) {
         self.rng = Rng::new(seed);

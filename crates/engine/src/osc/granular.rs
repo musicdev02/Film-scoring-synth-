@@ -39,7 +39,9 @@ fn generate_sources() -> Vec<Vec<f32>> {
             let mut h = 1;
             while (h as f32) * f0 < 4500.0 && h < 40 {
                 let f = h as f32 * f0;
-                let a = (-0.5 * ((f - f1) / 120.0).powi(2)).exp() + 0.5 * (-0.5 * ((f - f2) / 200.0).powi(2)).exp() + 0.03;
+                let a = (-0.5 * ((f - f1) / 120.0).powi(2)).exp()
+                    + 0.5 * (-0.5 * ((f - f2) / 200.0).powi(2)).exp()
+                    + 0.03;
                 s += a * sin_turns(ph * h as f32 + h as f32 * 0.11 * vi as f32) / (h as f32).sqrt();
                 h += 1;
             }
@@ -52,7 +54,9 @@ fn generate_sources() -> Vec<Vec<f32>> {
     let (mut lp, mut bp) = (0.0f32, 0.0f32);
     for (i, o) in noise.iter_mut().enumerate() {
         let t = i as f32 / sr;
-        let fc = 400.0 + 1800.0 * (0.5 + 0.5 * sin_turns(0.31 * t)) + 700.0 * (0.5 + 0.5 * sin_turns(0.77 * t + 0.3));
+        let fc = 400.0
+            + 1800.0 * (0.5 + 0.5 * sin_turns(0.31 * t))
+            + 700.0 * (0.5 + 0.5 * sin_turns(0.77 * t + 0.3));
         let f = 2.0 * sin_turns(fc / sr / 2.0);
         let x = rng.bipolar();
         lp += f * bp;
@@ -145,7 +149,12 @@ pub struct GranularOsc {
 
 impl GranularOsc {
     pub fn new(seed: u64) -> Self {
-        GranularOsc { grains: [Grain::default(); MAX_GRAINS], countdown: 0.0, scan_pos: 0.0, rng: Rng::new(seed) }
+        GranularOsc {
+            grains: [Grain::default(); MAX_GRAINS],
+            countdown: 0.0,
+            scan_pos: 0.0,
+            rng: Rng::new(seed),
+        }
     }
 
     pub fn reset(&mut self, seed: u64) {

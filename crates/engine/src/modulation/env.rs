@@ -29,7 +29,12 @@ pub struct Adsr {
 
 impl Default for Adsr {
     fn default() -> Self {
-        Adsr { stage: Stage::Idle, level: 0.0, t: 0.0, from: 0.0 }
+        Adsr {
+            stage: Stage::Idle,
+            level: 0.0,
+            t: 0.0,
+            from: 0.0,
+        }
     }
 }
 
@@ -171,7 +176,14 @@ pub struct MultiEnv {
 
 impl Default for MultiEnv {
     fn default() -> Self {
-        MultiEnv { state: MState::Idle, stage: 0, t: 0.0, from: 0.0, level: 0.0, held: false }
+        MultiEnv {
+            state: MState::Idle,
+            stage: 0,
+            t: 0.0,
+            from: 0.0,
+            level: 0.0,
+            held: false,
+        }
     }
 }
 
@@ -229,9 +241,7 @@ impl MultiEnv {
                         let done = self.stage + 1; // 1-based number of the completed stage
                         if p.looping && self.held && done == p.loop_end.clamp(1, 6) {
                             self.stage = p.loop_start.clamp(1, 6) - 1;
-                        } else if self.held && done == p.sus {
-                            self.state = MState::Hold;
-                        } else if done >= 6 {
+                        } else if (self.held && done == p.sus) || done >= 6 {
                             self.state = MState::Hold;
                         } else {
                             self.stage += 1;
@@ -254,7 +264,13 @@ mod tests {
     use super::*;
 
     fn p() -> AdsrParams {
-        AdsrParams { a: 0.1, d: 0.2, s: 0.5, r: 0.3, curve: 0.0 }
+        AdsrParams {
+            a: 0.1,
+            d: 0.2,
+            s: 0.5,
+            r: 0.3,
+            curve: 0.0,
+        }
     }
 
     #[test]

@@ -1,3 +1,4 @@
+#![allow(clippy::needless_range_loop)]
 use filmsynth_engine::params::*;
 use filmsynth_engine::*;
 
@@ -28,7 +29,12 @@ fn every_engine_mode_makes_sound() {
         let (l, r) = render(&mut s, 1.5);
         let a = rms(&l[10000..40000]);
         println!("mode {mode} {} rms {a:.4}", OSC_MODES[mode]);
-        assert!(l.iter().chain(r.iter()).all(|v| v.is_finite() && v.abs() <= 1.0), "mode {mode}");
+        assert!(
+            l.iter()
+                .chain(r.iter())
+                .all(|v| v.is_finite() && v.abs() <= 1.0),
+            "mode {mode}"
+        );
         assert!(a > 0.003, "mode {mode} silent: {a}");
     }
 }

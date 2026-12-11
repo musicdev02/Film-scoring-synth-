@@ -28,7 +28,10 @@ pub fn bank() -> &'static WtBank {
 type Spec = Vec<(f32, f32)>; // (amplitude, phase radians) for harmonics 1..=HMAX at index h-1
 
 fn smooth_mix(a: &Spec, b: &Spec, t: f32) -> Spec {
-    a.iter().zip(b.iter()).map(|(x, y)| (x.0 + (y.0 - x.0) * t, x.1 + (y.1 - x.1) * t)).collect()
+    a.iter()
+        .zip(b.iter())
+        .map(|(x, y)| (x.0 + (y.0 - x.0) * t, x.1 + (y.1 - x.1) * t))
+        .collect()
 }
 
 fn spec_from<F: FnMut(usize) -> f32>(mut f: F) -> Spec {
@@ -55,15 +58,37 @@ fn s_saw() -> Spec {
     })
 }
 fn s_square() -> Spec {
-    spec_from(|h| if h % 2 == 1 { 4.0 / (std::f32::consts::PI * h as f32) } else { 0.0 })
+    spec_from(|h| {
+        if h % 2 == 1 {
+            4.0 / (std::f32::consts::PI * h as f32)
+        } else {
+            0.0
+        }
+    })
 }
 
 const VOWELS: [[(f32, f32, f32); 3]; 5] = [
-    [(800.0, 1.0, 90.0), (1150.0, 0.5, 110.0), (2900.0, 0.25, 150.0)],
-    [(400.0, 1.0, 70.0), (1600.0, 0.5, 100.0), (2700.0, 0.3, 150.0)],
-    [(350.0, 1.0, 60.0), (1700.0, 0.4, 100.0), (2700.0, 0.35, 150.0)],
+    [
+        (800.0, 1.0, 90.0),
+        (1150.0, 0.5, 110.0),
+        (2900.0, 0.25, 150.0),
+    ],
+    [
+        (400.0, 1.0, 70.0),
+        (1600.0, 0.5, 100.0),
+        (2700.0, 0.3, 150.0),
+    ],
+    [
+        (350.0, 1.0, 60.0),
+        (1700.0, 0.4, 100.0),
+        (2700.0, 0.35, 150.0),
+    ],
     [(450.0, 1.0, 70.0), (800.0, 0.5, 90.0), (2830.0, 0.2, 150.0)],
-    [(325.0, 1.0, 60.0), (700.0, 0.4, 80.0), (2530.0, 0.15, 150.0)],
+    [
+        (325.0, 1.0, 60.0),
+        (700.0, 0.4, 80.0),
+        (2530.0, 0.15, 150.0),
+    ],
 ];
 
 fn vowel_spec(pos: f32, f0: f32, floor: f32, slope: f32) -> Spec {
@@ -105,8 +130,12 @@ fn make_spec(table: usize, f: usize) -> Option<Spec> {
             (1..=HMAX)
                 .map(|h| {
                     let hf = h as f32;
-                    let a = 2.0 / (std::f32::consts::PI * hf) * (std::f32::consts::PI * hf * w).sin();
-                    (a, std::f32::consts::FRAC_PI_2 - hf * std::f32::consts::PI * w)
+                    let a =
+                        2.0 / (std::f32::consts::PI * hf) * (std::f32::consts::PI * hf * w).sin();
+                    (
+                        a,
+                        std::f32::consts::FRAC_PI_2 - hf * std::f32::consts::PI * w,
+                    )
                 })
                 .collect()
         }
@@ -123,7 +152,11 @@ fn make_spec(table: usize, f: usize) -> Option<Spec> {
         4 => (1..=HMAX)
             .map(|h| {
                 let keep = h <= 40 || rng.next_f32() < 0.03;
-                let a = if keep { rng.next_f32() * (h as f32).powf(-0.7) } else { 0.0 };
+                let a = if keep {
+                    rng.next_f32() * (h as f32).powf(-0.7)
+                } else {
+                    0.0
+                };
                 (a, rng.next_f32() * std::f32::consts::TAU)
             })
             .collect(),
@@ -131,7 +164,9 @@ fn make_spec(table: usize, f: usize) -> Option<Spec> {
             let p = 1.5 + u * 4.5;
             spec_from(|h| {
                 let hf = h as f32;
-                hf.powf(-0.6) * (std::f32::consts::PI * hf / p).sin().powi(2) * if h < 60 { 1.0 } else { 0.0 }
+                hf.powf(-0.6)
+                    * (std::f32::consts::PI * hf / p).sin().powi(2)
+                    * if h < 60 { 1.0 } else { 0.0 }
             })
         }
         6 => vowel_spec(u * 3.999 * 0.6 + 0.4, 220.0, 0.05, 1.2),
@@ -139,13 +174,19 @@ fn make_spec(table: usize, f: usize) -> Option<Spec> {
             let r = 0.5 + u * 2.5;
             spec_from(|h| {
                 let hf = h as f32;
-                hf.powf(-0.7) * (std::f32::consts::PI * hf * r).sin().abs() * if h < 80 { 1.0 } else { 0.0 }
+                hf.powf(-0.7)
+                    * (std::f32::consts::PI * hf * r).sin().abs()
+                    * if h < 80 { 1.0 } else { 0.0 }
             })
         }
         8 => return None, // time-domain generated
         9 => (1..=HMAX)
             .map(|h| {
-                let a = if h <= 128 { (0.3 + 0.7 * rng.next_f32()) * (h as f32).powf(-0.4) } else { 0.0 };
+                let a = if h <= 128 {
+                    (0.3 + 0.7 * rng.next_f32()) * (h as f32).powf(-0.4)
+                } else {
+                    0.0
+                };
                 (a, rng.next_f32() * std::f32::consts::TAU)
             })
             .collect(),
@@ -164,7 +205,13 @@ fn make_spec(table: usize, f: usize) -> Option<Spec> {
         }
         _ => {
             let saw = s_saw();
-            let warm = spec_from(|h| if h <= 24 { (-(h as f32) / (3.0 + 5.0 * u)).exp() * 1.4 } else { 0.0 });
+            let warm = spec_from(|h| {
+                if h <= 24 {
+                    (-(h as f32) / (3.0 + 5.0 * u)).exp() * 1.4
+                } else {
+                    0.0
+                }
+            });
             smooth_mix(&warm, &saw, u * u * 0.6)
         }
     })
@@ -300,7 +347,10 @@ pub fn classic() -> &'static ClassicBank {
             }
             out
         };
-        ClassicBank { saw: build(s_saw()), square: build(s_square()) }
+        ClassicBank {
+            saw: build(s_saw()),
+            square: build(s_square()),
+        }
     })
 }
 
@@ -374,7 +424,11 @@ impl WtOsc {
         let uni = uni.clamp(1, MAX_UNI);
         let norm = 1.0 / (uni as f32).sqrt();
         for i in 0..uni {
-            let u = if uni == 1 { 0.0 } else { i as f32 / (uni - 1) as f32 * 2.0 - 1.0 };
+            let u = if uni == 1 {
+                0.0
+            } else {
+                i as f32 / (uni - 1) as f32 * 2.0 - 1.0
+            };
             let f = f0 * (u * detune_cents * (std::f32::consts::LN_2 / 1200.0)).exp();
             let lvl = mip_for(f, sr);
             let mip = &tab.mips[lvl];
@@ -382,7 +436,10 @@ impl WtOsc {
             let b = &mip[fb * SIZE..(fb + 1) * SIZE];
             let pan = (u * spread).clamp(-1.0, 1.0);
             let ang = (pan * 0.5 + 0.5) * std::f32::consts::FRAC_PI_2;
-            let (gl, gr) = (ang.cos() * norm * std::f32::consts::SQRT_2, ang.sin() * norm * std::f32::consts::SQRT_2);
+            let (gl, gr) = (
+                ang.cos() * norm * std::f32::consts::SQRT_2,
+                ang.sin() * norm * std::f32::consts::SQRT_2,
+            );
             let dt = (f / sr).min(0.49);
             let mut t = self.ph[i];
             for k in 0..n {

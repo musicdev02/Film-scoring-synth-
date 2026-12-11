@@ -71,7 +71,8 @@ pub fn sin_turns(p: f32) -> f32 {
     };
     let u = x * TAU;
     let u2 = u * u;
-    u * (1.0 + u2 * (-1.0 / 6.0 + u2 * (1.0 / 120.0 + u2 * (-1.0 / 5040.0 + u2 * (1.0 / 362880.0)))))
+    u * (1.0
+        + u2 * (-1.0 / 6.0 + u2 * (1.0 / 120.0 + u2 * (-1.0 / 5040.0 + u2 * (1.0 / 362880.0)))))
 }
 
 #[inline(always)]
@@ -145,7 +146,11 @@ pub struct DcBlocker {
 
 impl DcBlocker {
     pub fn new(sr: f32) -> Self {
-        DcBlocker { x1: 0.0, y1: 0.0, r: 1.0 - (TAU * 5.0 / sr) }
+        DcBlocker {
+            x1: 0.0,
+            y1: 0.0,
+            r: 1.0 - (TAU * 5.0 / sr),
+        }
     }
     #[inline(always)]
     pub fn tick(&mut self, x: f32) -> f32 {
@@ -167,7 +172,11 @@ pub struct DelayLine {
 impl DelayLine {
     pub fn new(max_samples: usize) -> Self {
         let n = (max_samples + 4).next_power_of_two();
-        DelayLine { buf: vec![0.0; n], mask: n - 1, pos: 0 }
+        DelayLine {
+            buf: vec![0.0; n],
+            mask: n - 1,
+            pos: 0,
+        }
     }
     pub fn clear(&mut self) {
         self.buf.iter_mut().for_each(|x| *x = 0.0);
@@ -257,7 +266,9 @@ pub fn magnitude_spectrum(x: &[f32]) -> Vec<f64> {
         .collect();
     let mut im = vec![0.0; n];
     fft(&mut re, &mut im, false);
-    (0..=n / 2).map(|i| (re[i] * re[i] + im[i] * im[i]).sqrt() / n as f64).collect()
+    (0..=n / 2)
+        .map(|i| (re[i] * re[i] + im[i] * im[i]).sqrt() / n as f64)
+        .collect()
 }
 
 /// Magnitude spectrum with a rectangular window (use with coherent sampling). `x.len()` must be a
@@ -267,7 +278,9 @@ pub fn magnitude_spectrum_rect(x: &[f32]) -> Vec<f64> {
     let mut re: Vec<f64> = x.iter().map(|&v| v as f64).collect();
     let mut im = vec![0.0; n];
     fft(&mut re, &mut im, false);
-    (0..=n / 2).map(|i| (re[i] * re[i] + im[i] * im[i]).sqrt() / n as f64).collect()
+    (0..=n / 2)
+        .map(|i| (re[i] * re[i] + im[i] * im[i]).sqrt() / n as f64)
+        .collect()
 }
 
 #[cfg(test)]

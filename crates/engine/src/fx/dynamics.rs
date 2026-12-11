@@ -30,7 +30,11 @@ fn bq_type(i: usize) -> BqType {
 
 impl ParametricEq {
     pub fn new(sr: f32) -> Self {
-        ParametricEq { sr, bq: [[Biquad::default(); 2]; 4], cache: [None; 4] }
+        ParametricEq {
+            sr,
+            bq: [[Biquad::default(); 2]; 4],
+            cache: [None; 4],
+        }
     }
 
     fn active(b: &EqBand) -> bool {
@@ -75,7 +79,16 @@ pub struct TransientShaper {
 impl TransientShaper {
     pub fn new(sr: f32) -> Self {
         let k = |ms: f32| 1.0 - (-1.0 / (ms * 0.001 * sr)).exp();
-        TransientShaper { fast: 0.0, slow: 0.0, gain: 1.0, kf_a: k(1.0), kf_r: k(25.0), ks_a: k(30.0), ks_r: k(250.0), kg: k(3.0) }
+        TransientShaper {
+            fast: 0.0,
+            slow: 0.0,
+            gain: 1.0,
+            kf_a: k(1.0),
+            kf_r: k(25.0),
+            ks_a: k(30.0),
+            ks_r: k(250.0),
+            kg: k(3.0),
+        }
     }
 
     pub fn process(&mut self, attack: f32, sustain: f32, l: &mut [f32], r: &mut [f32]) {
@@ -90,7 +103,11 @@ impl TransientShaper {
             self.fast = flush(self.fast + kf * (x - self.fast));
             self.slow = flush(self.slow + ks * (x - self.slow));
             let d = lin_to_db(self.fast + 1e-6) - lin_to_db(self.slow + 1e-6);
-            let db = if d > 0.0 { attack * d * 1.2 } else { sustain * -d * 0.8 };
+            let db = if d > 0.0 {
+                attack * d * 1.2
+            } else {
+                sustain * -d * 0.8
+            };
             let g = db_to_lin(db.clamp(-18.0, 12.0));
             self.gain += self.kg * (g - self.gain);
             l[i] *= self.gain;
@@ -119,7 +136,11 @@ pub struct Compressor {
 
 impl Compressor {
     pub fn new(sr: f32) -> Self {
-        Compressor { sr, env_db: -120.0, gain_reduction_db: 0.0 }
+        Compressor {
+            sr,
+            env_db: -120.0,
+            gain_reduction_db: 0.0,
+        }
     }
 
     pub fn process(&mut self, p: &CompParams, l: &mut [f32], r: &mut [f32]) {
@@ -264,7 +285,11 @@ impl Width {
         Width { sr, lp: 0.0 }
     }
     pub fn process(&mut self, width: f32, bass_mono_hz: f32, l: &mut [f32], r: &mut [f32]) {
-        let k = if bass_mono_hz >= 20.0 { 1.0 - (-crate::util::TAU * bass_mono_hz / self.sr).exp() } else { 0.0 };
+        let k = if bass_mono_hz >= 20.0 {
+            1.0 - (-crate::util::TAU * bass_mono_hz / self.sr).exp()
+        } else {
+            0.0
+        };
         for i in 0..l.len() {
             let m = 0.5 * (l[i] + r[i]);
             let mut s = 0.5 * (l[i] - r[i]) * width;
@@ -283,7 +308,9 @@ mod tests {
     use super::*;
 
     fn sine(n: usize, f: f32, a: f32) -> Vec<f32> {
-        (0..n).map(|i| (i as f32 * f * std::f32::consts::TAU / 48000.0).sin() * a).collect()
+        (0..n)
+            .map(|i| (i as f32 * f * std::f32::consts::TAU / 48000.0).sin() * a)
+            .collect()
     }
     fn rms(x: &[f32]) -> f32 {
         (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt()
@@ -293,10 +320,30 @@ mod tests {
     fn eq_boosts_band() {
         let mut eq = ParametricEq::new(48000.0);
         let bands = [
-            EqBand { ty: 0, freq: 100.0, gain_db: 0.0, q: 0.7 },
-            EqBand { ty: 1, freq: 1000.0, gain_db: 12.0, q: 1.0 },
-            EqBand { ty: 1, freq: 2500.0, gain_db: 0.0, q: 1.0 },
-            EqBand { ty: 2, freq: 8000.0, gain_db: 0.0, q: 0.7 },
+            EqBand {
+                ty: 0,
+                freq: 100.0,
+                gain_db: 0.0,
+                q: 0.7,
+            },
+            EqBand {
+                ty: 1,
+                freq: 1000.0,
+                gain_db: 12.0,
+                q: 1.0,
+            },
+            EqBand {
+                ty: 1,
+                freq: 2500.0,
+                gain_db: 0.0,
+                q: 1.0,
+            },
+            EqBand {
+                ty: 2,
+                freq: 8000.0,
+                gain_db: 0.0,
+                q: 0.7,
+            },
         ];
         let mut l = sine(9600, 1000.0, 0.25);
         let mut r = l.clone();
@@ -308,7 +355,15 @@ mod tests {
     #[test]
     fn compressor_reduces_loud_signal() {
         let mut c = Compressor::new(48000.0);
-        let p = CompParams { threshold_db: -20.0, ratio: 4.0, attack_ms: 1.0, release_ms: 100.0, makeup_db: 0.0, mix: 1.0, knee_db: 0.0 };
+        let p = CompParams {
+            threshold_db: -20.0,
+            ratio: 4.0,
+            attack_ms: 1.0,
+            release_ms: 100.0,
+            makeup_db: 0.0,
+            mix: 1.0,
+            knee_db: 0.0,
+        };
         let mut l = sine(24000, 440.0, 0.8);
         let mut r = l.clone();
         c.process(&p, &mut l, &mut r);
@@ -344,14 +399,18 @@ mod tests {
         let mut r = x.clone();
         lim.process(-0.3, &mut l, &mut r);
         let d = lim.latency();
-        let err = (4000..20000).map(|i| (l[i] - x[i - d]).abs()).fold(0.0f32, f32::max);
+        let err = (4000..20000)
+            .map(|i| (l[i] - x[i - d]).abs())
+            .fold(0.0f32, f32::max);
         assert!(err < 0.01, "err {err}");
     }
 
     #[test]
     fn transient_shaper_boosts_attack() {
         let mut ts = TransientShaper::new(48000.0);
-        let mut l: Vec<f32> = (0..24000).map(|i| (-(i as f32) / 4000.0).exp() * (i as f32 * 0.1).sin() * 0.5).collect();
+        let mut l: Vec<f32> = (0..24000)
+            .map(|i| (-(i as f32) / 4000.0).exp() * (i as f32 * 0.1).sin() * 0.5)
+            .collect();
         let mut r = l.clone();
         let orig = l.clone();
         ts.process(1.0, 0.0, &mut l, &mut r);

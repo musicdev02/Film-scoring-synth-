@@ -22,11 +22,23 @@ pub struct Chorus {
 impl Chorus {
     pub fn new(sr: f32) -> Self {
         let cap = (sr * 0.1) as usize;
-        Chorus { sr, l: DelayLine::new(cap), r: DelayLine::new(cap), phase: 0.0 }
+        Chorus {
+            sr,
+            l: DelayLine::new(cap),
+            r: DelayLine::new(cap),
+            phase: 0.0,
+        }
     }
 
     /// Wet-only ensemble output.
-    pub fn process(&mut self, p: &ChorusParams, in_l: &[f32], in_r: &[f32], out_l: &mut [f32], out_r: &mut [f32]) {
+    pub fn process(
+        &mut self,
+        p: &ChorusParams,
+        in_l: &[f32],
+        in_r: &[f32],
+        out_l: &mut [f32],
+        out_r: &mut [f32],
+    ) {
         let nv = p.voices.clamp(2, 6);
         let norm = 1.0 / (nv as f32).sqrt();
         let base = p.delay_ms * 0.001 * self.sr;
@@ -42,7 +54,11 @@ impl Chorus {
             for v in 0..nv {
                 let ph = self.phase + v as f32 / nv as f32;
                 let d = base * (1.0 + 0.06 * v as f32) + depth * sin_turns(ph);
-                let pan = if nv > 1 { (v as f32 / (nv - 1) as f32 * 2.0 - 1.0) * p.spread } else { 0.0 };
+                let pan = if nv > 1 {
+                    (v as f32 / (nv - 1) as f32 * 2.0 - 1.0) * p.spread
+                } else {
+                    0.0
+                };
                 let (sl, sr_) = (self.l.read(d), self.r.read(d));
                 let ang = (pan + 1.0) * std::f32::consts::FRAC_PI_4;
                 ol += sl * ang.cos() * std::f32::consts::SQRT_2;
@@ -75,7 +91,13 @@ pub struct Flanger {
 impl Flanger {
     pub fn new(sr: f32) -> Self {
         let cap = (sr * 0.03) as usize;
-        Flanger { sr, l: DelayLine::new(cap), r: DelayLine::new(cap), phase: 0.0, fb: [0.0; 2] }
+        Flanger {
+            sr,
+            l: DelayLine::new(cap),
+            r: DelayLine::new(cap),
+            phase: 0.0,
+            fb: [0.0; 2],
+        }
     }
     /// In-place insert effect.
     pub fn process(&mut self, p: &FlangerParams, l: &mut [f32], r: &mut [f32]) {
@@ -119,7 +141,12 @@ pub struct Phaser {
 
 impl Phaser {
     pub fn new(sr: f32) -> Self {
-        Phaser { sr, z: [[0.0; 12]; 2], fb: [0.0; 2], phase: 0.0 }
+        Phaser {
+            sr,
+            z: [[0.0; 12]; 2],
+            fb: [0.0; 2],
+            phase: 0.0,
+        }
     }
     pub fn process(&mut self, p: &PhaserParams, l: &mut [f32], r: &mut [f32]) {
         let n = l.len();
@@ -222,8 +249,23 @@ mod tests {
         let mut c = Chorus::new(48000.0);
         let x = tone(9600);
         let (mut l, mut r) = (vec![0.0; 9600], vec![0.0; 9600]);
-        c.process(&ChorusParams { rate: 0.6, depth: 0.5, voices: 4, delay_ms: 15.0, spread: 1.0 }, &x, &x, &mut l, &mut r);
-        assert!(l.iter().chain(r.iter()).all(|v| v.is_finite() && v.abs() < 2.0));
+        c.process(
+            &ChorusParams {
+                rate: 0.6,
+                depth: 0.5,
+                voices: 4,
+                delay_ms: 15.0,
+                spread: 1.0,
+            },
+            &x,
+            &x,
+            &mut l,
+            &mut r,
+        );
+        assert!(l
+            .iter()
+            .chain(r.iter())
+            .all(|v| v.is_finite() && v.abs() < 2.0));
         let diff: f32 = l.iter().zip(r.iter()).map(|(a, b)| (a - b).abs()).sum();
         assert!(diff > 1.0, "channels should decorrelate");
         assert!(rms(&l[2000..]) > 0.05);
@@ -236,10 +278,34 @@ mod tests {
         let mut l = tone(48000);
         let mut r = l.clone();
         for c in (0..48000).step_by(64) {
-            f.process(&FlangerParams { mix: 1.0, rate: 0.3, depth: 0.7, feedback: 0.9, delay_ms: 2.0 }, &mut l[c..c + 64], &mut r[c..c + 64]);
-            ph.process(&PhaserParams { mix: 1.0, rate: 0.3, depth: 0.7, feedback: 0.9, center: 800.0, stages: 8 }, &mut l[c..c + 64], &mut r[c..c + 64]);
+            f.process(
+                &FlangerParams {
+                    mix: 1.0,
+                    rate: 0.3,
+                    depth: 0.7,
+                    feedback: 0.9,
+                    delay_ms: 2.0,
+                },
+                &mut l[c..c + 64],
+                &mut r[c..c + 64],
+            );
+            ph.process(
+                &PhaserParams {
+                    mix: 1.0,
+                    rate: 0.3,
+                    depth: 0.7,
+                    feedback: 0.9,
+                    center: 800.0,
+                    stages: 8,
+                },
+                &mut l[c..c + 64],
+                &mut r[c..c + 64],
+            );
         }
-        assert!(l.iter().chain(r.iter()).all(|v| v.is_finite() && v.abs() < 20.0));
+        assert!(l
+            .iter()
+            .chain(r.iter())
+            .all(|v| v.is_finite() && v.abs() < 20.0));
     }
 
     #[test]
@@ -247,7 +313,16 @@ mod tests {
         let mut ap = AutoPan::new(48000.0);
         let mut l = vec![1.0f32; 48000];
         let mut r = vec![1.0f32; 48000];
-        ap.process(&AutoPanParams { depth: 1.0, rate: 2.0, shape: 0, tremolo: false }, &mut l, &mut r);
+        ap.process(
+            &AutoPanParams {
+                depth: 1.0,
+                rate: 2.0,
+                shape: 0,
+                tremolo: false,
+            },
+            &mut l,
+            &mut r,
+        );
         let mut opposite = 0;
         for i in 0..48000 {
             if (l[i] - 1.0) * (r[i] - 1.0) < 0.0 {

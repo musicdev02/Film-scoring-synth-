@@ -4,16 +4,18 @@ use crate::util::sin_turns;
 
 /// MODS[algo][op] = bitmask of operators that modulate `op`. Operator 3 is the top modulator.
 const MODS: [[u8; 4]; 8] = [
-    [0b0010, 0b0100, 0b1000, 0],      // stack: 3->2->1->0
-    [0b0110, 0, 0b1000, 0],           // y-split: 1,2 -> 0 ; 3 -> 2
-    [0b0010, 0b0100, 0, 0],           // dual: 2->1->0, 3 free
-    [0b0010, 0, 0b1000, 0],           // twin: 1->0, 3->2
-    [0b1000, 0b1000, 0b1000, 0],      // fan: 3 -> 0,1,2
-    [0b0010, 0b1000, 0b1000, 0],      // mixed: 3->1->0, 3->2
-    [0b0010, 0b0100, 0b1000, 0],      // stack with extra carrier
-    [0, 0, 0, 0],                     // parallel
+    [0b0010, 0b0100, 0b1000, 0], // stack: 3->2->1->0
+    [0b0110, 0, 0b1000, 0],      // y-split: 1,2 -> 0 ; 3 -> 2
+    [0b0010, 0b0100, 0, 0],      // dual: 2->1->0, 3 free
+    [0b0010, 0, 0b1000, 0],      // twin: 1->0, 3->2
+    [0b1000, 0b1000, 0b1000, 0], // fan: 3 -> 0,1,2
+    [0b0010, 0b1000, 0b1000, 0], // mixed: 3->1->0, 3->2
+    [0b0010, 0b0100, 0b1000, 0], // stack with extra carrier
+    [0, 0, 0, 0],                // parallel
 ];
-const CARRIERS: [u8; 8] = [0b0001, 0b0001, 0b1001, 0b0101, 0b0111, 0b0101, 0b1001, 0b1111];
+const CARRIERS: [u8; 8] = [
+    0b0001, 0b0001, 0b1001, 0b0101, 0b0111, 0b0101, 0b1001, 0b1111,
+];
 
 #[derive(Clone, Copy, Debug)]
 pub struct FmParams {
@@ -126,7 +128,10 @@ mod tests {
             let mut buf = vec![0.0f32; 4800];
             o.render(&params(a), &mut buf);
             let pk = buf.iter().fold(0.0f32, |m, x| m.max(x.abs()));
-            assert!(pk.is_finite() && pk > 0.05 && pk < 4.0, "algo {a} peak {pk}");
+            assert!(
+                pk.is_finite() && pk > 0.05 && pk < 4.0,
+                "algo {a} peak {pk}"
+            );
         }
     }
 

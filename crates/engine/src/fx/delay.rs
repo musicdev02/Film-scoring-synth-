@@ -40,7 +40,14 @@ impl StereoDelay {
         }
     }
 
-    pub fn process(&mut self, p: &DelayParams, in_l: &[f32], in_r: &[f32], out_l: &mut [f32], out_r: &mut [f32]) {
+    pub fn process(
+        &mut self,
+        p: &DelayParams,
+        in_l: &[f32],
+        in_r: &[f32],
+        out_l: &mut [f32],
+        out_r: &mut [f32],
+    ) {
         let sr = self.sr;
         let slew = 1.0 - (-1.0 / (0.15 * sr)).exp();
         let lp_k = 1.0 - (-crate::util::TAU * p.damp_hz.min(sr * 0.45) / sr).exp();
@@ -57,7 +64,10 @@ impl StereoDelay {
             }
             let md = p.modulation * 0.003 * sr * sin_turns(self.lfo);
             let d = (self.cur * 0.001 * sr + md).clamp(2.0, sr * 2.0);
-            let (rl, rr) = (self.l.read(d), self.r.read(d * if p.mode == 1 { 1.0 } else { 1.002 }));
+            let (rl, rr) = (
+                self.l.read(d),
+                self.r.read(d * if p.mode == 1 { 1.0 } else { 1.002 }),
+            );
             // feedback filtering
             let mut f = [rl, rr];
             for c in 0..2 {
@@ -90,7 +100,15 @@ mod tests {
     fn echo_arrives_at_requested_time_and_decays() {
         let sr = 48000.0;
         let mut d = StereoDelay::new(sr);
-        let p = DelayParams { time_ms: 250.0, feedback: 0.5, mode: 0, damp_hz: 18000.0, hp_hz: 20.0, modulation: 0.0, sat: 0.0 };
+        let p = DelayParams {
+            time_ms: 250.0,
+            feedback: 0.5,
+            mode: 0,
+            damp_hz: 18000.0,
+            hp_hz: 20.0,
+            modulation: 0.0,
+            sat: 0.0,
+        };
         d.cur = 250.0;
         let n = 48000;
         let mut inp = vec![0.0f32; n];
@@ -100,17 +118,34 @@ mod tests {
             let e = (c + 100).min(n);
             d.process(&p, &inp[c..e], &inp[c..e], &mut l[c..e], &mut r[c..e]);
         }
-        let first = l.iter().enumerate().skip(100).max_by(|a, b| a.1.abs().partial_cmp(&b.1.abs()).unwrap()).unwrap();
+        let first = l
+            .iter()
+            .enumerate()
+            .skip(100)
+            .max_by(|a, b| a.1.abs().partial_cmp(&b.1.abs()).unwrap())
+            .unwrap();
         assert!((first.0 as i32 - 12000).abs() <= 2, "echo at {}", first.0);
         let e2 = l[23990..24010].iter().fold(0.0f32, |a, b| a.max(b.abs()));
-        assert!(e2 > 0.3 && e2 < first.1.abs(), "second echo {e2} vs {}", first.1);
+        assert!(
+            e2 > 0.3 && e2 < first.1.abs(),
+            "second echo {e2} vs {}",
+            first.1
+        );
     }
 
     #[test]
     fn ping_pong_alternates() {
         let sr = 48000.0;
         let mut d = StereoDelay::new(sr);
-        let p = DelayParams { time_ms: 100.0, feedback: 0.7, mode: 1, damp_hz: 18000.0, hp_hz: 20.0, modulation: 0.0, sat: 0.0 };
+        let p = DelayParams {
+            time_ms: 100.0,
+            feedback: 0.7,
+            mode: 1,
+            damp_hz: 18000.0,
+            hp_hz: 20.0,
+            modulation: 0.0,
+            sat: 0.0,
+        };
         d.cur = 100.0;
         let n = 48000;
         let mut inp = vec![0.0f32; n];
@@ -120,7 +155,8 @@ mod tests {
             let e = (c + 100).min(n);
             d.process(&p, &inp[c..e], &inp[c..e], &mut l[c..e], &mut r[c..e]);
         }
-        let pk = |x: &[f32], at: usize| x[at - 5..at + 5].iter().fold(0.0f32, |a, b| a.max(b.abs()));
+        let pk =
+            |x: &[f32], at: usize| x[at - 5..at + 5].iter().fold(0.0f32, |a, b| a.max(b.abs()));
         // first echo (4800) on the left line output, second (9600) on right
         assert!(pk(&l, 4800) > 0.3);
         assert!(pk(&r, 9600) > 0.1);

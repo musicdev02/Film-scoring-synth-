@@ -126,12 +126,21 @@ mod tests {
         let n = 8192;
         let x: Vec<f32> = (0..n).map(|i| (i as f32 * 0.05).sin() * 0.9).collect();
         let (mut l, mut r) = (x.clone(), x.clone());
-        let p = SatParams { drive: 0.8, mode: 0, tone: 1.0, mix: 1.0, out_db: 0.0 };
+        let p = SatParams {
+            drive: 0.8,
+            mode: 0,
+            tone: 1.0,
+            mix: 1.0,
+            out_db: 0.0,
+        };
         s.process(&p, &mut l, &mut r);
         let pk = l.iter().fold(0.0f32, |a, b| a.max(b.abs()));
         assert!(pk < 1.3 && pk > 0.2, "peak {pk}");
         // THD proxy: more high-frequency content than the input
-        let hf = |v: &[f32]| v.windows(2).map(|w| (w[1] - w[0]).powi(2)).sum::<f32>() / v.iter().map(|a| a * a).sum::<f32>();
+        let hf = |v: &[f32]| {
+            v.windows(2).map(|w| (w[1] - w[0]).powi(2)).sum::<f32>()
+                / v.iter().map(|a| a * a).sum::<f32>()
+        };
         assert!(hf(&l[200..]) > hf(&x[200..]));
         assert!(l.iter().all(|v| v.is_finite()));
     }
@@ -142,8 +151,21 @@ mod tests {
             let mut s = Saturator::new(48000.0);
             let mut l: Vec<f32> = (0..4096).map(|i| (i as f32 * 0.31).sin() * 1.5).collect();
             let mut r = l.clone();
-            s.process(&SatParams { drive: 1.0, mode, tone: 0.5, mix: 1.0, out_db: 0.0 }, &mut l, &mut r);
-            assert!(l.iter().all(|v| v.is_finite() && v.abs() < 3.0), "mode {mode}");
+            s.process(
+                &SatParams {
+                    drive: 1.0,
+                    mode,
+                    tone: 0.5,
+                    mix: 1.0,
+                    out_db: 0.0,
+                },
+                &mut l,
+                &mut r,
+            );
+            assert!(
+                l.iter().all(|v| v.is_finite() && v.abs() < 3.0),
+                "mode {mode}"
+            );
         }
     }
 
@@ -152,7 +174,15 @@ mod tests {
         let mut c = BitCrusher::default();
         let mut l: Vec<f32> = (0..1000).map(|i| (i as f32 * 0.01).sin()).collect();
         let mut r = l.clone();
-        c.process(&CrushParams { bits: 3.0, rate: 4.0, mix: 1.0 }, &mut l, &mut r);
+        c.process(
+            &CrushParams {
+                bits: 3.0,
+                rate: 4.0,
+                mix: 1.0,
+            },
+            &mut l,
+            &mut r,
+        );
         let mut levels: Vec<i32> = l.iter().map(|v| (v * 1000.0).round() as i32).collect();
         levels.sort();
         levels.dedup();

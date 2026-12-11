@@ -17,7 +17,11 @@ impl Tuning {
         for (i, f) in freqs.iter_mut().enumerate() {
             *f = et_freq(i as f32, a4);
         }
-        Tuning { freqs, valid: [true; 128], name: format!("12-TET A4={a4}") }
+        Tuning {
+            freqs,
+            valid: [true; 128],
+            name: format!("12-TET A4={a4}"),
+        }
     }
 
     /// Parse a Scala scale (and optional keyboard map). `a4` is used when no `.kbm` is given.
@@ -25,14 +29,27 @@ impl Tuning {
         let (desc, ratios) = parse_scl(scl)?;
         let map = match kbm {
             Some(k) => parse_kbm(k)?,
-            None => Kbm { size: 0, first: 0, last: 127, middle: 60, ref_note: 69, ref_freq: a4, formal: 0, map: vec![] },
+            None => Kbm {
+                size: 0,
+                first: 0,
+                last: 127,
+                middle: 60,
+                ref_note: 69,
+                ref_freq: a4,
+                formal: 0,
+                map: vec![],
+            },
         };
         let n = ratios.len() as i32;
         let period = *ratios.last().unwrap();
         let ratio_of = |deg: i32| -> f64 {
             let oct = deg.div_euclid(n);
             let r = deg.rem_euclid(n);
-            let base = if r == 0 { 1.0 } else { ratios[(r - 1) as usize] };
+            let base = if r == 0 {
+                1.0
+            } else {
+                ratios[(r - 1) as usize]
+            };
             base * period.powi(oct)
         };
         let degree_of = |note: i32| -> Option<i32> {
@@ -57,7 +74,8 @@ impl Tuning {
             }
             if let Some(d) = degree_of(note) {
                 freqs[note as usize] = (map.ref_freq as f64 * ratio_of(d) / ref_ratio) as f32;
-                valid[note as usize] = freqs[note as usize].is_finite() && freqs[note as usize] > 0.0;
+                valid[note as usize] =
+                    freqs[note as usize].is_finite() && freqs[note as usize] > 0.0;
             }
         }
         // fill unmapped notes with the nearest-valid ET extrapolation so pitch bend remains smooth
@@ -66,7 +84,11 @@ impl Tuning {
                 freqs[note] = et_freq(note as f32, a4);
             }
         }
-        Ok(Tuning { freqs, valid, name: desc })
+        Ok(Tuning {
+            freqs,
+            valid,
+            name: desc,
+        })
     }
 
     pub fn is_mapped(&self, note: u8) -> bool {
@@ -133,7 +155,8 @@ fn parse_scl(s: &str) -> Result<(String, Vec<f64>), String> {
             }
             a / b
         } else {
-            tok.parse::<f64>().map_err(|_| format!("bad ratio '{tok}'"))?
+            tok.parse::<f64>()
+                .map_err(|_| format!("bad ratio '{tok}'"))?
         };
         if r <= 0.0 {
             return Err("non-positive ratio".into());
@@ -155,13 +178,22 @@ fn parse_kbm(s: &str) -> Result<Kbm, String> {
         return Err("kbm needs at least 7 header lines".into());
     }
     let num = |i: usize| -> Result<f64, String> {
-        lines[i].split_whitespace().next().unwrap_or("").parse::<f64>().map_err(|_| format!("bad kbm line {}", i + 1))
+        lines[i]
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .parse::<f64>()
+            .map_err(|_| format!("bad kbm line {}", i + 1))
     };
     let size = num(0)? as usize;
     let mut map = Vec::new();
     for l in lines.iter().skip(7).take(size) {
         let t = l.split_whitespace().next().unwrap_or("x");
-        map.push(if t.eq_ignore_ascii_case("x") { None } else { Some(t.parse::<i32>().map_err(|_| "bad map entry")?) });
+        map.push(if t.eq_ignore_ascii_case("x") {
+            None
+        } else {
+            Some(t.parse::<i32>().map_err(|_| "bad map entry")?)
+        });
     }
     Ok(Kbm {
         size,
@@ -195,7 +227,10 @@ mod tests {
         let t = Tuning::from_scl(scl, None, 440.0).unwrap();
         let e = Tuning::equal(440.0);
         for n in [0u8, 21, 60, 69, 100, 127] {
-            assert!((t.note_freq(n) / e.note_freq(n) - 1.0).abs() < 1e-4, "note {n}");
+            assert!(
+                (t.note_freq(n) / e.note_freq(n) - 1.0).abs() < 1e-4,
+                "note {n}"
+            );
         }
     }
 

@@ -51,7 +51,12 @@ pub fn to_json(p: &Preset) -> String {
     let gd = global_defaults();
     let g: Vec<(String, Json)> = (0..NG)
         .filter(|&i| p.global[i] != gd[i])
-        .map(|i| (GLOBAL_PARAMS[i].id.to_string(), param_value_json(&GLOBAL_PARAMS[i], p.global[i])))
+        .map(|i| {
+            (
+                GLOBAL_PARAMS[i].id.to_string(),
+                param_value_json(&GLOBAL_PARAMS[i], p.global[i]),
+            )
+        })
         .collect();
     root.push(("global".into(), Json::Obj(g)));
     let ld = layer_defaults();
@@ -59,7 +64,12 @@ pub fn to_json(p: &Preset) -> String {
     for l in &p.layers {
         let params: Vec<(String, Json)> = (0..NL)
             .filter(|&i| l.p[i] != ld[i])
-            .map(|i| (LAYER_PARAMS[i].id.to_string(), param_value_json(&LAYER_PARAMS[i], l.p[i])))
+            .map(|i| {
+                (
+                    LAYER_PARAMS[i].id.to_string(),
+                    param_value_json(&LAYER_PARAMS[i], l.p[i]),
+                )
+            })
             .collect();
         let slots: Vec<Json> = l
             .slots
@@ -68,14 +78,20 @@ pub fn to_json(p: &Preset) -> String {
             .map(|s| {
                 let mut o = vec![
                     ("src".to_string(), Json::Str(s.src.name().into())),
-                    ("dst".to_string(), Json::Str(LAYER_PARAMS[s.dst as usize].id.into())),
+                    (
+                        "dst".to_string(),
+                        Json::Str(LAYER_PARAMS[s.dst as usize].id.into()),
+                    ),
                     ("amount".to_string(), Json::num(s.amount)),
                 ];
                 if s.via != Src::None {
                     o.push(("via".into(), Json::Str(s.via.name().into())));
                 }
                 if s.curve != Curve::Linear {
-                    o.push(("curve".into(), Json::Str(CURVE_NAMES[s.curve as usize].into())));
+                    o.push((
+                        "curve".into(),
+                        Json::Str(CURVE_NAMES[s.curve as usize].into()),
+                    ));
                 }
                 Json::Obj(o)
             })
@@ -92,9 +108,16 @@ pub fn to_json(p: &Preset) -> String {
             .macro_maps
             .iter()
             .map(|m| {
-                let id = if m.layer == -1 { GLOBAL_PARAMS[m.param as usize].id } else { LAYER_PARAMS[m.param as usize].id };
+                let id = if m.layer == -1 {
+                    GLOBAL_PARAMS[m.param as usize].id
+                } else {
+                    LAYER_PARAMS[m.param as usize].id
+                };
                 Json::Obj(vec![
-                    ("macro".to_string(), Json::Str(MACRO_NAMES[m.macro_idx as usize].into())),
+                    (
+                        "macro".to_string(),
+                        Json::Str(MACRO_NAMES[m.macro_idx as usize].into()),
+                    ),
                     ("layer".to_string(), layer_sel_json(m.layer)),
                     ("param".to_string(), Json::Str(id.into())),
                     ("amount".to_string(), Json::num(m.amount)),
@@ -105,7 +128,10 @@ pub fn to_json(p: &Preset) -> String {
     }
     let def_art = default_articulations();
     let same = p.articulations.len() == def_art.len()
-        && p.articulations.iter().zip(def_art.iter()).all(|(a, b)| a.name == b.name && a.overrides == b.overrides);
+        && p.articulations
+            .iter()
+            .zip(def_art.iter())
+            .all(|(a, b)| a.name == b.name && a.overrides == b.overrides);
     if !same {
         let arts: Vec<Json> = p
             .articulations
@@ -115,7 +141,11 @@ pub fn to_json(p: &Preset) -> String {
                     .overrides
                     .iter()
                     .map(|o| {
-                        let def = if o.layer == -1 { &GLOBAL_PARAMS[o.param as usize] } else { &LAYER_PARAMS[o.param as usize] };
+                        let def = if o.layer == -1 {
+                            &GLOBAL_PARAMS[o.param as usize]
+                        } else {
+                            &LAYER_PARAMS[o.param as usize]
+                        };
                         Json::Obj(vec![
                             ("layer".to_string(), layer_sel_json(o.layer)),
                             ("param".to_string(), Json::Str(def.id.into())),
@@ -123,7 +153,10 @@ pub fn to_json(p: &Preset) -> String {
                         ])
                     })
                     .collect();
-                Json::Obj(vec![("name".to_string(), Json::Str(a.name.clone())), ("set".to_string(), Json::Arr(set))])
+                Json::Obj(vec![
+                    ("name".to_string(), Json::Str(a.name.clone())),
+                    ("set".to_string(), Json::Arr(set)),
+                ])
             })
             .collect();
         root.push(("articulations".into(), Json::Arr(arts)));
@@ -155,7 +188,10 @@ fn read_value(def: &PDef, v: &Json, ctx: &str, rep: &mut Report) -> Option<f32> 
                 match def.choice_index(s) {
                     Some(i) => Some(i as f32),
                     None => {
-                        rep.errors.push(format!("{ctx}: '{s}' is not a valid choice (one of {})", def.choices.join(", ")));
+                        rep.errors.push(format!(
+                            "{ctx}: '{s}' is not a valid choice (one of {})",
+                            def.choices.join(", ")
+                        ));
                         None
                     }
                 }
@@ -166,14 +202,21 @@ fn read_value(def: &PDef, v: &Json, ctx: &str, rep: &mut Report) -> Option<f32> 
         }
         Json::Num(n) => {
             let n = *n as f32;
-            if n < def.min - 1e-4 * (def.max - def.min).abs() || n > def.max + 1e-4 * (def.max - def.min).abs() {
-                rep.errors.push(format!("{ctx}: value {n} out of range [{}, {}]", def.min, def.max));
+            if n < def.min - 1e-4 * (def.max - def.min).abs()
+                || n > def.max + 1e-4 * (def.max - def.min).abs()
+            {
+                rep.errors.push(format!(
+                    "{ctx}: value {n} out of range [{}, {}]",
+                    def.min, def.max
+                ));
                 None
             } else {
                 Some(def.clamp(n))
             }
         }
-        Json::Bool(b) if def.scale == Scale::Choice && def.choices.len() == 2 => Some(*b as u8 as f32),
+        Json::Bool(b) if def.scale == Scale::Choice && def.choices.len() == 2 => {
+            Some(*b as u8 as f32)
+        }
         _ => {
             rep.errors.push(format!("{ctx}: unsupported value type"));
             None
@@ -187,7 +230,10 @@ fn layer_sel(j: &Json, nlayers: usize, ctx: &str, rep: &mut Report) -> Option<i8
         Json::Str(s) if s == "all" => Some(-2),
         Json::Num(n) if *n >= 0.0 && (*n as usize) < nlayers && n.fract() == 0.0 => Some(*n as i8),
         _ => {
-            rep.errors.push(format!("{ctx}: invalid layer selector (use 0..{}, \"global\" or \"all\")", nlayers.max(1) - 1));
+            rep.errors.push(format!(
+                "{ctx}: invalid layer selector (use 0..{}, \"global\" or \"all\")",
+                nlayers.max(1) - 1
+            ));
             None
         }
     }
@@ -212,12 +258,27 @@ pub fn parse_preset(src: &str, rep: &mut Report) -> Option<Preset> {
         None => rep.errors.push("missing 'format'".into()),
     }
     match root.get("version").and_then(|v| v.as_f64()) {
-        Some(v) if v as u32 > FORMAT_VERSION => rep.errors.push(format!("preset version {v} is newer than supported {FORMAT_VERSION}")),
+        Some(v) if v as u32 > FORMAT_VERSION => rep.errors.push(format!(
+            "preset version {v} is newer than supported {FORMAT_VERSION}"
+        )),
         Some(v) if v < 1.0 => rep.errors.push("invalid version".into()),
         Some(_) => {}
         None => rep.errors.push("missing 'version'".into()),
     }
-    let known = ["format", "version", "name", "category", "author", "description", "tuning", "global", "layers", "macro_map", "articulations", "arp_steps"];
+    let known = [
+        "format",
+        "version",
+        "name",
+        "category",
+        "author",
+        "description",
+        "tuning",
+        "global",
+        "layers",
+        "macro_map",
+        "articulations",
+        "arp_steps",
+    ];
     for (k, _) in root.as_obj().unwrap() {
         if !known.contains(&k.as_str()) {
             rep.warnings.push(format!("unknown top-level key '{k}'"));
@@ -225,13 +286,29 @@ pub fn parse_preset(src: &str, rep: &mut Report) -> Option<Preset> {
     }
     let mut p = Preset::new("", "");
     p.articulations = default_articulations();
-    p.name = root.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    p.name = root
+        .get("name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
     if p.name.is_empty() {
         rep.errors.push("preset needs a non-empty 'name'".into());
     }
-    p.category = root.get("category").and_then(|v| v.as_str()).unwrap_or("Uncategorised").to_string();
-    p.author = root.get("author").and_then(|v| v.as_str()).unwrap_or("").to_string();
-    p.description = root.get("description").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    p.category = root
+        .get("category")
+        .and_then(|v| v.as_str())
+        .unwrap_or("Uncategorised")
+        .to_string();
+    p.author = root
+        .get("author")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    p.description = root
+        .get("description")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
     if let Some(t) = root.get("tuning") {
         p.scl = t.get("scl").and_then(|v| v.as_str()).map(|s| s.to_string());
         p.kbm = t.get("kbm").and_then(|v| v.as_str()).map(|s| s.to_string());
@@ -257,18 +334,39 @@ pub fn parse_preset(src: &str, rep: &mut Report) -> Option<Preset> {
     match layers {
         None => rep.errors.push("missing 'layers' array".into()),
         Some(ls) if ls.is_empty() => rep.errors.push("a preset needs at least one layer".into()),
-        Some(ls) if ls.len() > MAX_LAYERS => rep.errors.push(format!("too many layers ({} > {MAX_LAYERS})", ls.len())),
+        Some(ls) if ls.len() > MAX_LAYERS => rep
+            .errors
+            .push(format!("too many layers ({} > {MAX_LAYERS})", ls.len())),
         Some(ls) => {
             for (li, l) in ls.iter().enumerate() {
-                let mut lp = LayerPatch { name: l.get("name").and_then(|v| v.as_str()).unwrap_or("Layer").to_string(), ..LayerPatch::default() };
-                for (k, v) in l.get("params").and_then(|v| v.as_obj()).map(|o| o.as_slice()).unwrap_or(&[]) {
+                let mut lp = LayerPatch {
+                    name: l
+                        .get("name")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("Layer")
+                        .to_string(),
+                    ..LayerPatch::default()
+                };
+                for (k, v) in l
+                    .get("params")
+                    .and_then(|v| v.as_obj())
+                    .map(|o| o.as_slice())
+                    .unwrap_or(&[])
+                {
                     match layer_param_index(k) {
                         Some(i) => {
-                            if let Some(x) = read_value(&LAYER_PARAMS[i], v, &format!("layers[{li}].params.{k}"), rep) {
+                            if let Some(x) = read_value(
+                                &LAYER_PARAMS[i],
+                                v,
+                                &format!("layers[{li}].params.{k}"),
+                                rep,
+                            ) {
                                 lp.p[i] = x;
                             }
                         }
-                        None => rep.errors.push(format!("layers[{li}]: unknown parameter '{k}'")),
+                        None => rep
+                            .errors
+                            .push(format!("layers[{li}]: unknown parameter '{k}'")),
                     }
                 }
                 if lp.p[L::KeyLo as usize] > lp.p[L::KeyHi as usize] {
@@ -277,21 +375,35 @@ pub fn parse_preset(src: &str, rep: &mut Report) -> Option<Preset> {
                 if lp.p[L::VelLo as usize] > lp.p[L::VelHi as usize] {
                     rep.errors.push(format!("layers[{li}]: vel_lo > vel_hi"));
                 }
-                if lp.p[L::E3LoopStart as usize] > lp.p[L::E3LoopEnd as usize] && lp.p[L::E3Loop as usize] > 0.5 {
-                    rep.warnings.push(format!("layers[{li}]: env3 loop start after loop end"));
+                if lp.p[L::E3LoopStart as usize] > lp.p[L::E3LoopEnd as usize]
+                    && lp.p[L::E3Loop as usize] > 0.5
+                {
+                    rep.warnings
+                        .push(format!("layers[{li}]: env3 loop start after loop end"));
                 }
-                let mods = l.get("mod").and_then(|v| v.as_arr()).cloned().unwrap_or_default();
+                let mods = l
+                    .get("mod")
+                    .and_then(|v| v.as_arr())
+                    .cloned()
+                    .unwrap_or_default();
                 if mods.len() > NSLOTS {
-                    rep.errors.push(format!("layers[{li}]: more than {NSLOTS} mod slots"));
+                    rep.errors
+                        .push(format!("layers[{li}]: more than {NSLOTS} mod slots"));
                 }
                 for (si, m) in mods.iter().take(NSLOTS).enumerate() {
                     let ctx = format!("layers[{li}].mod[{si}]");
-                    let src = m.get("src").and_then(|v| v.as_str()).and_then(Src::from_name);
+                    let src = m
+                        .get("src")
+                        .and_then(|v| v.as_str())
+                        .and_then(Src::from_name);
                     let via = match m.get("via").and_then(|v| v.as_str()) {
                         None => Some(Src::None),
                         Some(s) => Src::from_name(s),
                     };
-                    let dst = m.get("dst").and_then(|v| v.as_str()).and_then(layer_param_index);
+                    let dst = m
+                        .get("dst")
+                        .and_then(|v| v.as_str())
+                        .and_then(layer_param_index);
                     let curve = match m.get("curve").and_then(|v| v.as_str()) {
                         None => Some(Curve::Linear),
                         Some(s) => Curve::from_name(s),
@@ -316,49 +428,87 @@ pub fn parse_preset(src: &str, rep: &mut Report) -> Option<Preset> {
         for (mi, m) in maps.iter().enumerate() {
             let ctx = format!("macro_map[{mi}]");
             let mname = m.get("macro").and_then(|v| v.as_str());
-            let midx = mname.and_then(|n| MACRO_NAMES.iter().position(|x| x.eq_ignore_ascii_case(n)));
+            let midx =
+                mname.and_then(|n| MACRO_NAMES.iter().position(|x| x.eq_ignore_ascii_case(n)));
             let layer = m.get("layer").and_then(|j| layer_sel(j, nl, &ctx, rep));
             let amount = m.get("amount").and_then(|v| v.as_f64());
             let pname = m.get("param").and_then(|v| v.as_str());
             match (midx, layer, amount, pname) {
                 (Some(mi_), Some(layer), Some(a), Some(pn)) => {
-                    let idx = if layer == -1 { global_param_index(pn) } else { layer_param_index(pn) };
+                    let idx = if layer == -1 {
+                        global_param_index(pn)
+                    } else {
+                        layer_param_index(pn)
+                    };
                     match idx {
-                        Some(i) => p.macro_maps.push(MacroMap { macro_idx: mi_ as u8, layer, param: i as u16, amount: a as f32 }),
+                        Some(i) => p.macro_maps.push(MacroMap {
+                            macro_idx: mi_ as u8,
+                            layer,
+                            param: i as u16,
+                            amount: a as f32,
+                        }),
                         None => rep.errors.push(format!("{ctx}: unknown parameter '{pn}'")),
                     }
                 }
-                _ => rep.errors.push(format!("{ctx}: needs valid 'macro', 'layer', 'param', 'amount'")),
+                _ => rep.errors.push(format!(
+                    "{ctx}: needs valid 'macro', 'layer', 'param', 'amount'"
+                )),
             }
         }
     }
     if let Some(arts) = root.get("articulations").and_then(|a| a.as_arr()) {
         if arts.len() > NUM_ARTICULATIONS {
-            rep.errors.push(format!("at most {NUM_ARTICULATIONS} articulations"));
+            rep.errors
+                .push(format!("at most {NUM_ARTICULATIONS} articulations"));
         }
         p.articulations.clear();
         for (ai, a) in arts.iter().take(NUM_ARTICULATIONS).enumerate() {
-            let mut art = Articulation { name: a.get("name").and_then(|v| v.as_str()).unwrap_or("articulation").to_string(), overrides: Vec::new() };
-            for (oi, o) in a.get("set").and_then(|v| v.as_arr()).cloned().unwrap_or_default().iter().enumerate() {
+            let mut art = Articulation {
+                name: a
+                    .get("name")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("articulation")
+                    .to_string(),
+                overrides: Vec::new(),
+            };
+            for (oi, o) in a
+                .get("set")
+                .and_then(|v| v.as_arr())
+                .cloned()
+                .unwrap_or_default()
+                .iter()
+                .enumerate()
+            {
                 let ctx = format!("articulations[{ai}].set[{oi}]");
                 let layer = o.get("layer").and_then(|j| layer_sel(j, nl, &ctx, rep));
                 let pn = o.get("param").and_then(|v| v.as_str());
                 if let (Some(layer), Some(pn), Some(val)) = (layer, pn, o.get("value")) {
                     let (idx, def) = if layer == -1 {
-                        (global_param_index(pn), global_param_index(pn).map(|i| &GLOBAL_PARAMS[i]))
+                        (
+                            global_param_index(pn),
+                            global_param_index(pn).map(|i| &GLOBAL_PARAMS[i]),
+                        )
                     } else {
-                        (layer_param_index(pn), layer_param_index(pn).map(|i| &LAYER_PARAMS[i]))
+                        (
+                            layer_param_index(pn),
+                            layer_param_index(pn).map(|i| &LAYER_PARAMS[i]),
+                        )
                     };
                     match (idx, def) {
                         (Some(i), Some(def)) => {
                             if let Some(x) = read_value(def, val, &ctx, rep) {
-                                art.overrides.push(ArtOverride { layer, param: i as u16, value: x });
+                                art.overrides.push(ArtOverride {
+                                    layer,
+                                    param: i as u16,
+                                    value: x,
+                                });
                             }
                         }
                         _ => rep.errors.push(format!("{ctx}: unknown parameter '{pn}'")),
                     }
                 } else {
-                    rep.errors.push(format!("{ctx}: needs 'layer', 'param', 'value'"));
+                    rep.errors
+                        .push(format!("{ctx}: needs 'layer', 'param', 'value'"));
                 }
             }
             p.articulations.push(art);
@@ -385,7 +535,8 @@ pub fn parse_preset(src: &str, rep: &mut Report) -> Option<Preset> {
             }
             if let Some(v) = s.get("transpose").and_then(|v| v.as_f64()) {
                 if v.abs() > 48.0 {
-                    rep.errors.push(format!("arp_steps[{i}]: transpose out of range"));
+                    rep.errors
+                        .push(format!("arp_steps[{i}]: transpose out of range"));
                 }
                 st.transpose = v.clamp(-48.0, 48.0) as i8;
             }
@@ -424,9 +575,13 @@ mod tests {
     fn roundtrip_preserves_everything() {
         let mut p = Preset::new("Test", "Pads");
         p.description = "A \"quoted\" description".into();
-        p.set("rev.decay", 12.5).choose("dly.mode", "mono").map_global("tension", "rev.shimmer", 0.4);
+        p.set("rev.decay", 12.5)
+            .choose("dly.mode", "mono")
+            .map_global("tension", "rev.shimmer", 0.4);
         let l = p.add_layer("Main");
-        l.set("osc.mode", 1.0).choose("wt.table", "choir").set("f1.cutoff", 1234.5);
+        l.set("osc.mode", 1.0)
+            .choose("wt.table", "choir")
+            .set("f1.cutoff", 1234.5);
         l.modulate("lfo1", "f1.cutoff", 0.25);
         l.modulate_full("env3", "modwheel", "wt.pos", -0.5, "exp");
         p.map_layer("darkness", None, "f1.cutoff", -0.5);
@@ -464,7 +619,12 @@ mod tests {
         assert!(r.errors.iter().any(|e| e.contains("key_lo > key_hi")));
         assert!(r.errors.iter().any(|e| e.contains("mod[0]")));
         assert!(!validate("not json").ok());
-        assert!(!validate(r#"{"format":"filmsynth-preset","version":99,"name":"a","layers":[{}]}"#).ok());
-        assert!(validate(r#"{"format":"filmsynth-preset","version":1,"name":"a","layers":[{}]}"#).ok());
+        assert!(!validate(
+            r#"{"format":"filmsynth-preset","version":99,"name":"a","layers":[{}]}"#
+        )
+        .ok());
+        assert!(
+            validate(r#"{"format":"filmsynth-preset","version":1,"name":"a","layers":[{}]}"#).ok()
+        );
     }
 }

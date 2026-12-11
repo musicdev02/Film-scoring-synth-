@@ -17,22 +17,51 @@ pub struct SynthConfig {
 
 impl Default for SynthConfig {
     fn default() -> Self {
-        SynthConfig { sample_rate: 48000.0, max_voices: 128, seed: 0xF11A_5EED }
+        SynthConfig {
+            sample_rate: 48000.0,
+            max_voices: 128,
+            seed: 0xF11A_5EED,
+        }
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Event {
-    NoteOn { ch: u8, note: u8, vel: u8 },
-    NoteOff { ch: u8, note: u8 },
-    Cc { ch: u8, cc: u8, val: u8 },
-    PitchBend { ch: u8, val: f32 },
-    ChannelPressure { ch: u8, val: f32 },
-    PolyPressure { ch: u8, note: u8, val: f32 },
+    NoteOn {
+        ch: u8,
+        note: u8,
+        vel: u8,
+    },
+    NoteOff {
+        ch: u8,
+        note: u8,
+    },
+    Cc {
+        ch: u8,
+        cc: u8,
+        val: u8,
+    },
+    PitchBend {
+        ch: u8,
+        val: f32,
+    },
+    ChannelPressure {
+        ch: u8,
+        val: f32,
+    },
+    PolyPressure {
+        ch: u8,
+        note: u8,
+        val: f32,
+    },
     AllNotesOff,
     AllSoundOff,
     /// layer: -1 = global parameter, 0..7 = layer parameter
-    SetParam { layer: i8, param: u16, value: f32 },
+    SetParam {
+        layer: i8,
+        param: u16,
+        value: f32,
+    },
     SetArticulation(u8),
     SetBpm(f32),
 }
@@ -53,7 +82,11 @@ struct EventQueue {
 
 impl EventQueue {
     fn new(cap: usize) -> Self {
-        EventQueue { buf: Vec::with_capacity(cap), head: 0, cap }
+        EventQueue {
+            buf: Vec::with_capacity(cap),
+            head: 0,
+            cap,
+        }
     }
     fn len(&self) -> usize {
         self.buf.len() - self.head
@@ -143,7 +176,9 @@ impl Synth {
         crate::osc::wavetable::classic();
         crate::osc::granular::builtin_source(0);
         let sr = cfg.sample_rate;
-        let voices = (0..cfg.max_voices.clamp(1, 256)).map(|i| Voice::new(cfg.seed.wrapping_add(i as u64 * 1000))).collect();
+        let voices = (0..cfg.max_voices.clamp(1, 256))
+            .map(|i| Voice::new(cfg.seed.wrapping_add(i as u64 * 1000)))
+            .collect();
         let mut s = Synth {
             sr,
             preset: Preset::default(),
@@ -155,7 +190,9 @@ impl Synth {
             geff: global_defaults(),
             lmaps: Vec::with_capacity(64),
             gmaps: Vec::with_capacity(64),
-            mod_dsts: (0..MAX_LAYERS).map(|_| Vec::with_capacity(NSLOTS + 64)).collect(),
+            mod_dsts: (0..MAX_LAYERS)
+                .map(|_| Vec::with_capacity(NSLOTS + 64))
+                .collect(),
             voices,
             buses: vec![[[0.0; BLOCK]; 2]; MAX_LAYERS],
             fx: FxChain::new(sr),
@@ -281,7 +318,8 @@ impl Synth {
         let a4 = self.gtgt[G::A4 as usize];
         self.tuning_a4 = a4;
         self.tuning = match &self.preset.scl {
-            Some(scl) => Tuning::from_scl(scl, self.preset.kbm.as_deref(), a4).unwrap_or_else(|_| Tuning::equal(a4)),
+            Some(scl) => Tuning::from_scl(scl, self.preset.kbm.as_deref(), a4)
+                .unwrap_or_else(|_| Tuning::equal(a4)),
             None => Tuning::equal(a4),
         };
     }
@@ -332,13 +370,23 @@ impl Synth {
     }
 
     pub fn set_articulation(&mut self, i: usize) {
-        self.queue_event(0, Event::SetArticulation(i.min(NUM_ARTICULATIONS - 1) as u8));
+        self.queue_event(
+            0,
+            Event::SetArticulation(i.min(NUM_ARTICULATIONS - 1) as u8),
+        );
     }
 
     pub fn set_global_param(&mut self, id: &str, v: f32) -> bool {
         match global_param_index(id) {
             Some(i) => {
-                self.queue_event(0, Event::SetParam { layer: -1, param: i as u16, value: v });
+                self.queue_event(
+                    0,
+                    Event::SetParam {
+                        layer: -1,
+                        param: i as u16,
+                        value: v,
+                    },
+                );
                 true
             }
             None => false,
@@ -348,7 +396,14 @@ impl Synth {
     pub fn set_layer_param(&mut self, layer: usize, id: &str, v: f32) -> bool {
         match layer_param_index(id) {
             Some(i) if layer < MAX_LAYERS => {
-                self.queue_event(0, Event::SetParam { layer: layer as i8, param: i as u16, value: v });
+                self.queue_event(
+                    0,
+                    Event::SetParam {
+                        layer: layer as i8,
+                        param: i as u16,
+                        value: v,
+                    },
+                );
                 true
             }
             _ => false,
@@ -356,7 +411,14 @@ impl Synth {
     }
 
     pub fn set_macro(&mut self, idx: usize, v: f32) {
-        self.queue_event(0, Event::SetParam { layer: -1, param: (G::Macro1 as usize + idx.min(7)) as u16, value: v });
+        self.queue_event(
+            0,
+            Event::SetParam {
+                layer: -1,
+                param: (G::Macro1 as usize + idx.min(7)) as u16,
+                value: v,
+            },
+        );
     }
 
     pub fn set_bpm(&mut self, bpm: f32) {
@@ -371,13 +433,21 @@ impl Synth {
 
     fn queue_event(&mut self, delay: u64, ev: Event) -> bool {
         self.seq += 1;
-        self.queue.push(Timed { time: self.time + delay, seq: self.seq, ev })
+        self.queue.push(Timed {
+            time: self.time + delay,
+            seq: self.seq,
+            ev,
+        })
     }
 
     /// Schedule an event at an absolute sample time (sample-accurate).
     pub fn schedule_at(&mut self, time: u64, ev: Event) -> bool {
         self.seq += 1;
-        self.queue.push(Timed { time: time.max(self.time), seq: self.seq, ev })
+        self.queue.push(Timed {
+            time: time.max(self.time),
+            seq: self.seq,
+            ev,
+        })
     }
 
     /// Schedule an event `delay` samples from the current position.
@@ -511,7 +581,11 @@ impl Synth {
                 self.aftertouch = val.clamp(0.0, 1.0);
             }
             Event::PolyPressure { note, val, .. } => {
-                for v in self.voices.iter_mut().filter(|v| v.active && v.note == note) {
+                for v in self
+                    .voices
+                    .iter_mut()
+                    .filter(|v| v.active && v.note == note)
+                {
                     v.poly_at = val.clamp(0.0, 1.0);
                 }
             }
@@ -546,7 +620,11 @@ impl Synth {
                     }
                 }
             }
-            Event::SetParam { layer, param, value } => {
+            Event::SetParam {
+                layer,
+                param,
+                value,
+            } => {
                 if layer < 0 {
                     let i = (param as usize).min(NG - 1);
                     let v = GLOBAL_PARAMS[i].clamp(value);
@@ -642,10 +720,18 @@ impl Synth {
 
     fn alloc_voice(&mut self, req: NoteReq) {
         let limit = (self.geff[G::Polyphony as usize] as usize).clamp(1, self.voices.len());
-        let active = self.voices.iter().filter(|v| v.active && v.kill_left == 0).count();
+        let active = self
+            .voices
+            .iter()
+            .filter(|v| v.active && v.kill_left == 0)
+            .count();
         self.voice_counter += 1;
         let seed = self.cfg.seed ^ self.voice_counter.wrapping_mul(0x9E37_79B9_7F4A_7C15);
-        let free = if active < limit { self.voices.iter().position(|v| !v.active) } else { None };
+        let free = if active < limit {
+            self.voices.iter().position(|v| !v.active)
+        } else {
+            None
+        };
         match free {
             Some(i) => {
                 let lr = &self.layers[req.layer as usize];
@@ -654,15 +740,27 @@ impl Synth {
             None => {
                 // steal
                 let mode = self.geff[G::Steal as usize] as usize;
-                let cand = self.voices.iter().enumerate().filter(|(_, v)| v.active && v.kill_left == 0);
+                let cand = self
+                    .voices
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, v)| v.active && v.kill_left == 0);
                 let pick = match mode {
                     0 => cand.min_by_key(|(_, v)| v.id).map(|(i, _)| i),
                     1 => cand
-                        .min_by(|a, b| a.1.level_est.partial_cmp(&b.1.level_est).unwrap_or(std::cmp::Ordering::Equal))
+                        .min_by(|a, b| {
+                            a.1.level_est
+                                .partial_cmp(&b.1.level_est)
+                                .unwrap_or(std::cmp::Ordering::Equal)
+                        })
                         .map(|(i, _)| i),
                     _ => {
                         let c: Vec<(usize, &Voice)> = cand.collect();
-                        let rel = c.iter().filter(|(_, v)| !v.gate).min_by_key(|(_, v)| v.id).map(|(i, _)| *i);
+                        let rel = c
+                            .iter()
+                            .filter(|(_, v)| !v.gate)
+                            .min_by_key(|(_, v)| v.id)
+                            .map(|(i, _)| *i);
                         rel.or_else(|| c.iter().min_by_key(|(_, v)| v.id).map(|(i, _)| *i))
                     }
                 };
@@ -696,7 +794,9 @@ impl Synth {
                         let target = self
                             .voices
                             .iter_mut()
-                            .filter(|v| v.active && v.layer as usize == li && v.gate && v.note == note)
+                            .filter(|v| {
+                                v.active && v.layer as usize == li && v.gate && v.note == note
+                            })
                             .max_by_key(|v| v.id);
                         if let Some(v) = target {
                             v.legato_to(pn, pv);
@@ -774,7 +874,8 @@ impl Synth {
                 self.arp.stop(&mut self.actions);
             }
         } else {
-            self.arp.tick(self.time, &p, &self.arp_steps, self.sr, &mut self.actions);
+            self.arp
+                .tick(self.time, &p, &self.arp_steps, self.sr, &mut self.actions);
         }
         let n = self.actions.n;
         for i in 0..n {
@@ -878,7 +979,8 @@ impl Synth {
             if !self.voices[i].active {
                 if let Some(req) = self.voices[i].pending.take() {
                     self.voice_counter += 1;
-                    let seed = self.cfg.seed ^ self.voice_counter.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+                    let seed =
+                        self.cfg.seed ^ self.voice_counter.wrapping_mul(0x9E37_79B9_7F4A_7C15);
                     let lr = &self.layers[req.layer as usize];
                     self.voices[i].start(req, seed, self.voice_counter, lr);
                 }
@@ -895,8 +997,15 @@ impl Synth {
             lr.last_level = lvl_end;
             let pan = lr.cur[L::Pan as usize];
             let ang = (pan * 0.5 + 0.5) * std::f32::consts::FRAC_PI_2;
-            let (gl, gr) = (ang.cos() * std::f32::consts::SQRT_2, ang.sin() * std::f32::consts::SQRT_2);
-            let (sr_, sd, sc) = (lr.cur[L::SendRev as usize], lr.cur[L::SendDly as usize], lr.cur[L::SendCho as usize]);
+            let (gl, gr) = (
+                ang.cos() * std::f32::consts::SQRT_2,
+                ang.sin() * std::f32::consts::SQRT_2,
+            );
+            let (sr_, sd, sc) = (
+                lr.cur[L::SendRev as usize],
+                lr.cur[L::SendDly as usize],
+                lr.cur[L::SendCho as usize],
+            );
             let step = (lvl_end - lvl_start) / n as f32;
             let mut lvl = lvl_start;
             let bus = &self.buses[li];
@@ -914,7 +1023,8 @@ impl Synth {
             }
         }
         let bpm = self.geff[G::Bpm as usize];
-        self.fx.process(&self.geff, bpm, n, &mut self.out_l, &mut self.out_r);
+        self.fx
+            .process(&self.geff, bpm, n, &mut self.out_l, &mut self.out_r);
         for i in 0..n {
             self.out_l[i] = sanitize(self.out_l[i]);
             self.out_r[i] = sanitize(self.out_r[i]);

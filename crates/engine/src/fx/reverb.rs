@@ -29,7 +29,10 @@ struct Allpass {
 
 impl Allpass {
     fn new(len: usize) -> Self {
-        Allpass { buf: vec![0.0; len.max(2)], pos: 0 }
+        Allpass {
+            buf: vec![0.0; len.max(2)],
+            pos: 0,
+        }
     }
     #[inline(always)]
     fn tick(&mut self, x: f32, g: f32) -> f32 {
@@ -55,7 +58,11 @@ struct Shifter {
 impl Shifter {
     fn new(sr: f32) -> Self {
         let win = 0.06 * sr;
-        Shifter { dl: DelayLine::new((win * 2.0) as usize + 8), phase: 0.0, win }
+        Shifter {
+            dl: DelayLine::new((win * 2.0) as usize + 8),
+            phase: 0.0,
+            win,
+        }
     }
     #[inline(always)]
     fn tick(&mut self, x: f32) -> f32 {
@@ -102,9 +109,18 @@ impl Reverb {
             lines: (0..N).map(|_| DelayLine::new(cap)).collect(),
             damp_lp: [0.0; N],
             mod_ph: [0.0, 0.13, 0.31, 0.47, 0.59, 0.71, 0.83, 0.97],
-            pre: [DelayLine::new((sr * 0.55) as usize), DelayLine::new((sr * 0.55) as usize)],
-            ap_l: lens_l.iter().map(|l| Allpass::new((l * sc) as usize)).collect(),
-            ap_r: lens_r.iter().map(|l| Allpass::new((l * sc) as usize)).collect(),
+            pre: [
+                DelayLine::new((sr * 0.55) as usize),
+                DelayLine::new((sr * 0.55) as usize),
+            ],
+            ap_l: lens_l
+                .iter()
+                .map(|l| Allpass::new((l * sc) as usize))
+                .collect(),
+            ap_r: lens_r
+                .iter()
+                .map(|l| Allpass::new((l * sc) as usize))
+                .collect(),
             hp: [0.0; 2],
             shifter: Shifter::new(sr),
             shim_state: 0.0,
@@ -119,7 +135,14 @@ impl Reverb {
     }
 
     /// Process: reads dry send `in_l/in_r`, writes wet signal to `out_l/out_r`.
-    pub fn process(&mut self, p: &ReverbParams, in_l: &[f32], in_r: &[f32], out_l: &mut [f32], out_r: &mut [f32]) {
+    pub fn process(
+        &mut self,
+        p: &ReverbParams,
+        in_l: &[f32],
+        in_r: &[f32],
+        out_l: &mut [f32],
+        out_r: &mut [f32],
+    ) {
         let n = in_l.len();
         let sr = self.sr;
         let scale = 0.4 + p.size * 1.2;
@@ -196,7 +219,11 @@ impl Reverb {
                 self.lines[i].push(flush(v));
             }
             // shimmer source: octave-up of wet signal
-            self.shim_state = if shim > 0.001 { self.shifter.tick((ol + or) * 0.5) } else { 0.0 };
+            self.shim_state = if shim > 0.001 {
+                self.shifter.tick((ol + or) * 0.5)
+            } else {
+                0.0
+            };
             // output low-cut and width
             self.hp[0] += hp_k * (ol - self.hp[0]);
             self.hp[1] += hp_k * (or - self.hp[1]);
@@ -266,13 +293,19 @@ mod tests {
         let a = rms(&l[24000..48000]);
         let b = rms(&l[120000..144000]);
         let db = 20.0 * (b / a).log10();
-        assert!(db < -50.0 && db > -75.0, "decay over 2 s should be about -60 dB: {db}");
+        assert!(
+            db < -50.0 && db > -75.0,
+            "decay over 2 s should be about -60 dB: {db}"
+        );
     }
 
     #[test]
     fn tail_is_stable_and_finite() {
         let (l, r) = run(&params(), 10.0, false);
-        assert!(l.iter().chain(r.iter()).all(|v| v.is_finite() && v.abs() < 5.0));
+        assert!(l
+            .iter()
+            .chain(r.iter())
+            .all(|v| v.is_finite() && v.abs() < 5.0));
         assert!(rms(&l[400000..]) < rms(&l[10000..40000]) * 0.2);
     }
 
@@ -309,7 +342,10 @@ mod tests {
         let (a, _) = run(&p, 3.0, false);
         p.shimmer = 0.8;
         let (b, _) = run(&p, 3.0, false);
-        let hf = |x: &[f32]| x.windows(2).map(|w| (w[1] - w[0]).powi(2)).sum::<f32>() / x.iter().map(|v| v * v).sum::<f32>().max(1e-9);
+        let hf = |x: &[f32]| {
+            x.windows(2).map(|w| (w[1] - w[0]).powi(2)).sum::<f32>()
+                / x.iter().map(|v| v * v).sum::<f32>().max(1e-9)
+        };
         assert!(b.iter().all(|v| v.is_finite()));
         assert!(hf(&b[48000..]) > hf(&a[48000..]) * 1.05);
     }

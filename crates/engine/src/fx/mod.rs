@@ -10,12 +10,14 @@ pub mod dynamics;
 pub mod modfx;
 pub mod reverb;
 
-use crate::params::{G, DIV_BEATS, NG};
+use crate::params::{DIV_BEATS, G, NG};
 use crate::util::{sanitize, BLOCK};
 use delay::{DelayParams, StereoDelay};
 use dist::{BitCrusher, CrushParams, SatParams, Saturator};
 use dynamics::{CompParams, Compressor, EqBand, Limiter, ParametricEq, TransientShaper, Width};
-use modfx::{AutoPan, AutoPanParams, Chorus, ChorusParams, Flanger, FlangerParams, Phaser, PhaserParams};
+use modfx::{
+    AutoPan, AutoPanParams, Chorus, ChorusParams, Flanger, FlangerParams, Phaser, PhaserParams,
+};
 use reverb::{Reverb, ReverbParams};
 
 type Bus = [[f32; BLOCK]; 2];
@@ -83,14 +85,26 @@ impl FxChain {
     }
 
     pub fn clear(&mut self, n: usize) {
-        for bus in [&mut self.dry, &mut self.rev_send, &mut self.dly_send, &mut self.cho_send] {
+        for bus in [
+            &mut self.dry,
+            &mut self.rev_send,
+            &mut self.dly_send,
+            &mut self.cho_send,
+        ] {
             for ch in bus.iter_mut() {
                 ch[..n].iter_mut().for_each(|x| *x = 0.0);
             }
         }
     }
 
-    pub fn process(&mut self, g: &[f32; NG], bpm: f32, n: usize, out_l: &mut [f32], out_r: &mut [f32]) {
+    pub fn process(
+        &mut self,
+        g: &[f32; NG],
+        bpm: f32,
+        n: usize,
+        out_l: &mut [f32],
+        out_r: &mut [f32],
+    ) {
         let gi = |p: G| g[p as usize];
         let [dl, dr] = &mut self.dry;
         let (dl, dr) = (&mut dl[..n], &mut dr[..n]);
@@ -107,15 +121,44 @@ impl FxChain {
             dl,
             dr,
         );
-        self.crush.process(&CrushParams { bits: gi(G::BitBits), rate: gi(G::BitRate), mix: gi(G::BitMix) }, dl, dr);
+        self.crush.process(
+            &CrushParams {
+                bits: gi(G::BitBits),
+                rate: gi(G::BitRate),
+                mix: gi(G::BitMix),
+            },
+            dl,
+            dr,
+        );
         let bands = [
-            EqBand { ty: gi(G::Eq1Type) as usize, freq: gi(G::Eq1Freq), gain_db: gi(G::Eq1Gain), q: gi(G::Eq1Q) },
-            EqBand { ty: gi(G::Eq2Type) as usize, freq: gi(G::Eq2Freq), gain_db: gi(G::Eq2Gain), q: gi(G::Eq2Q) },
-            EqBand { ty: gi(G::Eq3Type) as usize, freq: gi(G::Eq3Freq), gain_db: gi(G::Eq3Gain), q: gi(G::Eq3Q) },
-            EqBand { ty: gi(G::Eq4Type) as usize, freq: gi(G::Eq4Freq), gain_db: gi(G::Eq4Gain), q: gi(G::Eq4Q) },
+            EqBand {
+                ty: gi(G::Eq1Type) as usize,
+                freq: gi(G::Eq1Freq),
+                gain_db: gi(G::Eq1Gain),
+                q: gi(G::Eq1Q),
+            },
+            EqBand {
+                ty: gi(G::Eq2Type) as usize,
+                freq: gi(G::Eq2Freq),
+                gain_db: gi(G::Eq2Gain),
+                q: gi(G::Eq2Q),
+            },
+            EqBand {
+                ty: gi(G::Eq3Type) as usize,
+                freq: gi(G::Eq3Freq),
+                gain_db: gi(G::Eq3Gain),
+                q: gi(G::Eq3Q),
+            },
+            EqBand {
+                ty: gi(G::Eq4Type) as usize,
+                freq: gi(G::Eq4Freq),
+                gain_db: gi(G::Eq4Gain),
+                q: gi(G::Eq4Q),
+            },
         ];
         self.eq.process(&bands, dl, dr);
-        self.trans.process(gi(G::TrAttack), gi(G::TrSustain), dl, dr);
+        self.trans
+            .process(gi(G::TrAttack), gi(G::TrSustain), dl, dr);
         if gi(G::FlMix) > 0.001 {
             self.flanger.process(
                 &FlangerParams {
@@ -207,7 +250,8 @@ impl FxChain {
         let mut rin_r = [0.0f32; BLOCK];
         rin_l[..n].copy_from_slice(&self.rev_send[0][..n]);
         rin_r[..n].copy_from_slice(&self.rev_send[1][..n]);
-        let delay_active = dly_ret > 0.001 || self.dly_send[0][..n].iter().any(|v| v.abs() > 1.0e-9);
+        let delay_active =
+            dly_ret > 0.001 || self.dly_send[0][..n].iter().any(|v| v.abs() > 1.0e-9);
         if delay_active {
             self.delay.process(
                 &DelayParams {
@@ -258,7 +302,8 @@ impl FxChain {
         }
 
         // ---- master ----
-        self.width.process(gi(G::WidthAmt), gi(G::WidthBass), dl, dr);
+        self.width
+            .process(gi(G::WidthAmt), gi(G::WidthBass), dl, dr);
         let target = gi(G::MasterGain);
         let step = (target - self.last_gain) / n as f32;
         let mut gain = self.last_gain;

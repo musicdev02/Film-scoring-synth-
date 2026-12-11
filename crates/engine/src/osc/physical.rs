@@ -40,7 +40,18 @@ pub struct KarplusStrong {
 impl KarplusStrong {
     pub fn new() -> Self {
         let n = 8192;
-        KarplusStrong { buf: vec![0.0; n], mask: n - 1, w: 0, dint: 100, ap_c: 0.0, ap_x1: 0.0, ap_y1: 0.0, lp: 0.0, k: 0.3, g: 0.99 }
+        KarplusStrong {
+            buf: vec![0.0; n],
+            mask: n - 1,
+            w: 0,
+            dint: 100,
+            ap_c: 0.0,
+            ap_x1: 0.0,
+            ap_y1: 0.0,
+            lp: 0.0,
+            k: 0.3,
+            g: 0.99,
+        }
     }
 
     fn tune(&mut self, p: &StringParams) {
@@ -246,7 +257,13 @@ const BLOW_MASK: usize = 4095;
 
 impl Blown {
     pub fn new(seed: u64) -> Self {
-        Blown { buf: vec![0.0; 4096], w: 0, lp: 0.0, breath: 0.0, rng: Rng::new(seed) }
+        Blown {
+            buf: vec![0.0; 4096],
+            w: 0,
+            lp: 0.0,
+            breath: 0.0,
+            rng: Rng::new(seed),
+        }
     }
 
     pub fn reset(&mut self, seed: u64) {
@@ -284,19 +301,28 @@ impl Blown {
     }
 }
 
-const BELL: [f32; 16] =
-    [0.5, 1.0, 1.19, 1.56, 2.0, 2.51, 2.66, 3.01, 4.07, 4.17, 5.43, 6.8, 8.21, 9.46, 10.7, 12.2];
-const BAR: [f32; 16] =
-    [1.0, 2.76, 5.40, 8.93, 13.34, 18.64, 24.8, 32.0, 40.0, 49.0, 59.0, 70.0, 82.0, 95.0, 109.0, 124.0];
-const PLATE: [f32; 16] =
-    [1.0, 1.59, 2.14, 2.30, 2.65, 2.92, 3.16, 3.5, 4.06, 4.39, 4.84, 5.3, 5.7, 6.2, 6.8, 7.4];
-const BOWL: [f32; 16] =
-    [1.0, 2.71, 5.15, 8.4, 12.3, 16.9, 22.1, 27.9, 34.2, 41.1, 48.6, 56.7, 65.3, 74.4, 84.0, 94.2];
-const GLASS: [f32; 16] =
-    [1.0, 2.32, 4.25, 6.63, 9.38, 12.5, 16.1, 20.1, 24.6, 29.5, 34.9, 40.7, 47.0, 53.8, 61.1, 68.8];
-const TUBE: [f32; 16] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0];
-const GONG: [f32; 16] =
-    [0.7, 1.0, 1.04, 1.4, 1.73, 2.1, 2.36, 2.38, 2.78, 3.2, 3.9, 4.5, 5.2, 6.0, 7.1, 8.3];
+const BELL: [f32; 16] = [
+    0.5, 1.0, 1.19, 1.56, 2.0, 2.51, 2.66, 3.01, 4.07, 4.17, 5.43, 6.8, 8.21, 9.46, 10.7, 12.2,
+];
+const BAR: [f32; 16] = [
+    1.0, 2.76, 5.40, 8.93, 13.34, 18.64, 24.8, 32.0, 40.0, 49.0, 59.0, 70.0, 82.0, 95.0, 109.0,
+    124.0,
+];
+const PLATE: [f32; 16] = [
+    1.0, 1.59, 2.14, 2.30, 2.65, 2.92, 3.16, 3.5, 4.06, 4.39, 4.84, 5.3, 5.7, 6.2, 6.8, 7.4,
+];
+const BOWL: [f32; 16] = [
+    1.0, 2.71, 5.15, 8.4, 12.3, 16.9, 22.1, 27.9, 34.2, 41.1, 48.6, 56.7, 65.3, 74.4, 84.0, 94.2,
+];
+const GLASS: [f32; 16] = [
+    1.0, 2.32, 4.25, 6.63, 9.38, 12.5, 16.1, 20.1, 24.6, 29.5, 34.9, 40.7, 47.0, 53.8, 61.1, 68.8,
+];
+const TUBE: [f32; 16] = [
+    1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0,
+];
+const GONG: [f32; 16] = [
+    0.7, 1.0, 1.04, 1.4, 1.73, 2.1, 2.36, 2.38, 2.78, 3.2, 3.9, 4.5, 5.2, 6.0, 7.1, 8.3,
+];
 
 pub fn modal_ratios(set: usize) -> &'static [f32; 16] {
     match set {
@@ -385,7 +411,8 @@ impl Modal {
             let tilt = ratio.max(0.1).powf(-(1.0 - p.hardness) * 1.5);
             let base = 1.0 / (1.0 + i as f32 * 0.35);
             self.gain[i] = base * strike * tilt * w.sin();
-            self.pan[i] = 0.5 + 0.35 * if i % 2 == 0 { -1.0 } else { 1.0 } * ((i as f32 * 0.37).sin());
+            self.pan[i] =
+                0.5 + 0.35 * if i % 2 == 0 { -1.0 } else { 1.0 } * ((i as f32 * 0.37).sin());
         }
     }
 
@@ -402,7 +429,7 @@ impl Modal {
         self.exc_decay = (-1.0 / ((0.0003 + (1.0 - p.hardness) * 0.01) * p.sr)).exp();
         self.exc_k = (0.05 + 0.95 * p.hardness).clamp(0.02, 1.0);
         self.exc_lp = 0.0;
-        self.bow_gain = p.bow;
+        self.bow_gain = p.bow * (1.0 / p.decay.max(0.5)).sqrt();
         self.bow_lp = 0.0;
     }
 
@@ -426,8 +453,8 @@ impl Modal {
                 l += y * (1.0 - self.pan[i]);
                 r += y * self.pan[i];
             }
-            *ol = l * 1.5;
-            *or = r * 1.5;
+            *ol = l * 0.3;
+            *or = r * 0.3;
         }
     }
 
@@ -446,7 +473,12 @@ mod tests {
         let hi = (sr / fmin) as usize;
         let n = x.len() - hi - 1;
         let mut r = vec![0.0f64; hi + 2];
-        for (lag, rv) in r.iter_mut().enumerate().take(hi + 2).skip(lo.saturating_sub(1)) {
+        for (lag, rv) in r
+            .iter_mut()
+            .enumerate()
+            .take(hi + 2)
+            .skip(lo.saturating_sub(1))
+        {
             let mut s = 0.0f64;
             for i in 0..n {
                 s += x[i] as f64 * x[i + lag] as f64;
@@ -468,7 +500,11 @@ mod tests {
         }
         let (a, b, c) = (r[best - 1], r[best], r[best + 1]);
         let d = a - 2.0 * b + c;
-        let off = if d.abs() > 1e-12 { 0.5 * (a - c) / d } else { 0.0 };
+        let off = if d.abs() > 1e-12 {
+            0.5 * (a - c) / d
+        } else {
+            0.0
+        };
         sr / (best as f64 + off) as f32
     }
 
@@ -482,7 +518,15 @@ mod tests {
         for f0 in [110.0f32, 220.0, 440.0, 880.0] {
             let mut ks = KarplusStrong::new();
             let mut rng = Rng::new(1);
-            let p = StringParams { f0, decay: 4.0, damp: 0.3, bright: 0.5, pos: 0.2, velocity: 1.0, sr };
+            let p = StringParams {
+                f0,
+                decay: 4.0,
+                damp: 0.3,
+                bright: 0.5,
+                pos: 0.2,
+                velocity: 1.0,
+                sr,
+            };
             ks.pluck(&p, &mut rng);
             let mut x = vec![0.0f32; 12000];
             ks.render(&mut x);
@@ -496,7 +540,15 @@ mod tests {
         let sr = 48000.0;
         let mut ks = KarplusStrong::new();
         let mut rng = Rng::new(1);
-        let p = StringParams { f0: 220.0, decay: 1.0, damp: 0.3, bright: 0.5, pos: 0.2, velocity: 1.0, sr };
+        let p = StringParams {
+            f0: 220.0,
+            decay: 1.0,
+            damp: 0.3,
+            bright: 0.5,
+            pos: 0.2,
+            velocity: 1.0,
+            sr,
+        };
         ks.pluck(&p, &mut rng);
         let mut x = vec![0.0f32; 96000];
         ks.render(&mut x);
@@ -512,7 +564,16 @@ mod tests {
         let sr = 48000.0;
         for f0 in [110.0f32, 220.0, 440.0, 880.0] {
             let mut b = Bowed::new(1);
-            let p = BowParams { f0, pressure: 0.6, speed: 0.6, pos: 0.13, bright: 0.5, noise: 0.05, gate: true, sr };
+            let p = BowParams {
+                f0,
+                pressure: 0.6,
+                speed: 0.6,
+                pos: 0.13,
+                bright: 0.5,
+                noise: 0.05,
+                gate: true,
+                sr,
+            };
             let mut x = vec![0.0f32; 48000];
             for ch in x.chunks_mut(32) {
                 b.render(&p, ch);
@@ -522,12 +583,21 @@ mod tests {
             assert!(x.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
             // strongest partial must sit on a harmonic of f0
             let sp = crate::util::magnitude_spectrum(&x[16384..32768]);
-            let k = (1..sp.len() - 1).max_by(|&a, &b| sp[a].partial_cmp(&sp[b]).unwrap()).unwrap();
+            let k = (1..sp.len() - 1)
+                .max_by(|&a, &b| sp[a].partial_cmp(&sp[b]).unwrap())
+                .unwrap();
             let d = sp[k - 1] - 2.0 * sp[k] + sp[k + 1];
-            let off = if d.abs() > 1e-12 { 0.5 * (sp[k - 1] - sp[k + 1]) / d } else { 0.0 };
+            let off = if d.abs() > 1e-12 {
+                0.5 * (sp[k - 1] - sp[k + 1]) / d
+            } else {
+                0.0
+            };
             let f = (k as f64 + off) * sr as f64 / 32768.0 * 2.0;
             let h = (f / f0 as f64).round().max(1.0);
-            assert!(cents((f / h) as f32, f0).abs() < 15.0, "f0 {f0} partial {f} (harmonic {h})");
+            assert!(
+                cents((f / h) as f32, f0).abs() < 15.0,
+                "f0 {f0} partial {f} (harmonic {h})"
+            );
         }
     }
 
@@ -536,7 +606,14 @@ mod tests {
         let sr = 48000.0;
         for f0 in [110.0f32, 220.0, 440.0, 880.0] {
             let mut b = Blown::new(1);
-            let p = BlownParams { f0, pressure: 0.6, noise: 0.05, bright: 0.5, gate: true, sr };
+            let p = BlownParams {
+                f0,
+                pressure: 0.6,
+                noise: 0.05,
+                bright: 0.5,
+                gate: true,
+                sr,
+            };
             let mut x = vec![0.0f32; 48000];
             for ch in x.chunks_mut(32) {
                 b.render(&p, ch);

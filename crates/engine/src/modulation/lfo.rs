@@ -16,7 +16,13 @@ impl Lfo {
         let mut rng = Rng::new(seed);
         let cur = rng.bipolar();
         let next = rng.bipolar();
-        Lfo { phase: 0.0, rng, cur, next, fade: 0.0 }
+        Lfo {
+            phase: 0.0,
+            rng,
+            cur,
+            next,
+            fade: 0.0,
+        }
     }
 
     pub fn reset(&mut self, phase: f32, seed: u64) {
@@ -75,9 +81,17 @@ impl Lfo {
                 }
             }
             10 => 2.0 * (-4.0 * p).exp() - 1.0,
-            _ => 0.6 * sin_turns(p) + 0.3 * sin_turns(3.0 * p + 0.2 * self.cur) + 0.1 * sin_turns(7.0 * p),
+            _ => {
+                0.6 * sin_turns(p)
+                    + 0.3 * sin_turns(3.0 * p + 0.2 * self.cur)
+                    + 0.1 * sin_turns(7.0 * p)
+            }
         };
-        self.fade = if fade_time > 1.0e-3 { (self.fade + dt / fade_time).min(1.0) } else { 1.0 };
+        self.fade = if fade_time > 1.0e-3 {
+            (self.fade + dt / fade_time).min(1.0)
+        } else {
+            1.0
+        };
         let v = v * self.fade;
         if bipolar {
             v

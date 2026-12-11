@@ -12,7 +12,10 @@ pub enum Json {
 
 impl Json {
     pub fn parse(s: &str) -> Result<Json, String> {
-        let mut p = Parser { b: s.as_bytes(), i: 0 };
+        let mut p = Parser {
+            b: s.as_bytes(),
+            i: 0,
+        };
         p.ws();
         let v = p.value(0)?;
         p.ws();
@@ -169,7 +172,11 @@ struct Parser<'a> {
 
 impl<'a> Parser<'a> {
     fn err(&self, m: &str) -> String {
-        let line = self.b[..self.i.min(self.b.len())].iter().filter(|c| **c == b'\n').count() + 1;
+        let line = self.b[..self.i.min(self.b.len())]
+            .iter()
+            .filter(|c| **c == b'\n')
+            .count()
+            + 1;
         format!("JSON error at line {line}: {m}")
     }
     fn ws(&mut self) {
@@ -255,7 +262,12 @@ impl<'a> Parser<'a> {
     }
     fn number(&mut self) -> Result<Json, String> {
         let st = self.i;
-        while self.i < self.b.len() && matches!(self.b[self.i], b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9') {
+        while self.i < self.b.len()
+            && matches!(
+                self.b[self.i],
+                b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9'
+            )
+        {
             self.i += 1;
         }
         std::str::from_utf8(&self.b[st..self.i])
@@ -272,7 +284,10 @@ impl<'a> Parser<'a> {
         self.i += 1;
         let mut out = Vec::new();
         loop {
-            let c = *self.b.get(self.i).ok_or_else(|| self.err("unterminated string"))?;
+            let c = *self
+                .b
+                .get(self.i)
+                .ok_or_else(|| self.err("unterminated string"))?;
             self.i += 1;
             match c {
                 b'"' => break,
@@ -289,8 +304,12 @@ impl<'a> Parser<'a> {
                         b'\\' => out.push(b'\\'),
                         b'"' => out.push(b'"'),
                         b'u' => {
-                            let h = std::str::from_utf8(self.b.get(self.i..self.i + 4).ok_or_else(|| self.err("bad \\u"))?)
-                                .map_err(|_| self.err("bad \\u"))?;
+                            let h = std::str::from_utf8(
+                                self.b
+                                    .get(self.i..self.i + 4)
+                                    .ok_or_else(|| self.err("bad \\u"))?,
+                            )
+                            .map_err(|_| self.err("bad \\u"))?;
                             let cp = u32::from_str_radix(h, 16).map_err(|_| self.err("bad \\u"))?;
                             self.i += 4;
                             let ch = char::from_u32(cp).unwrap_or('\u{fffd}');
@@ -317,7 +336,10 @@ mod tests {
         let v = Json::parse(src).unwrap();
         let again = Json::parse(&v.to_string_pretty()).unwrap();
         assert_eq!(v, again);
-        assert_eq!(v.get("a").unwrap().as_arr().unwrap()[2].as_f64(), Some(-300.0));
+        assert_eq!(
+            v.get("a").unwrap().as_arr().unwrap()[2].as_f64(),
+            Some(-300.0)
+        );
         assert!(Json::parse("{").is_err());
         assert!(Json::parse("{\"a\":}").is_err());
         assert!(Json::parse("[1,2] x").is_err());
