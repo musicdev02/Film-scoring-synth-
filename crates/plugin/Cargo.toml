@@ -1,0 +1,21 @@
+[package]
+name = "filmsynth-plugin"
+version.workspace = true
+edition.workspace = true
+license = "GPL-3.0-or-later"
+description = "FilmSynth as a VST3 / CLAP plugin and standalone application"
+
+[lib]
+name = "filmsynth_plugin"
+# cdylib for the VST3 / CLAP bundles, lib for the standalone binary
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "filmsynth-standalone"
+path = "src/main.rs"
+
+[dependencies]
+filmsynth-engine = { path = "../engine" }
+nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de421011f41a6d10fc8c7a6084e4f4dee0143683", features = ["standalone"] }
+nih_plug_egui = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de421011f41a6d10fc8c7a6084e4f4dee0143683" }
+crossbeam = "0.8"
