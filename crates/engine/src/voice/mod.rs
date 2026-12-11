@@ -1,8 +1,11 @@
 //! Voices and per-layer runtime state.
 //!
 //! A `Voice` renders one note of one layer: generator -> filters -> amp envelope -> layer bus.
-//! Modulation is evaluated once per processing chunk (at most `BLOCK` samples) and gains are
-//! ramped linearly across the chunk.
+//! Envelopes, LFOs and the mod matrix are evaluated once per processing chunk (at most `BLOCK`
+//! samples); what they drive is interpolated sample by sample across the chunk: the voice gain
+//! (amp envelope, tremolo, dynamics) is ramped linearly, and both filters glide their
+//! coefficients (cutoff, resonance, drive) from the previous chunk's values to the new ones, so
+//! modulation never steps at the block rate.
 
 use crate::filter::{Filter2, VoiceFilter};
 use crate::gen::{Cine, CineParams};

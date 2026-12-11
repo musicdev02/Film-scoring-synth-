@@ -318,8 +318,9 @@ impl Synth {
     pub fn articulation(&self) -> usize {
         self.art
     }
+    /// Output latency: the voice filters' constant latency plus the limiter lookahead.
     pub fn latency_samples(&self) -> usize {
-        self.fx.limiter_latency()
+        crate::filter::VoiceFilter::LATENCY + self.fx.limiter_latency()
     }
     pub fn set_mpe(&mut self, on: bool) {
         self.mpe = on;

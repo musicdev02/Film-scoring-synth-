@@ -822,3 +822,34 @@ fn live_edit_events_apply() {
     assert!(rms(&d[SR / 4..]) < rms(&a) * 0.05, "mod slot applied");
     assert_eq!(s.preset().layers[0].slots[0].src, Src::ModWheel);
 }
+
+/// LFO and envelope modulation of the filter is applied sample by sample: a fast, deep LFO on
+/// the cutoff of a sine must not add the step "zipper" a once-per-block update produces.
+#[test]
+fn filter_modulation_is_smooth_per_sample() {
+    let mut p = dry();
+    p.layers[0]
+        .choose("f1.type", "svf_lp")
+        .set("f1.cutoff", 500.0)
+        .set("f1.res", 0.6)
+        .set("f1.env", 0.5)
+        .set("e2.a", 0.05)
+        .set("e2.d", 0.3)
+        .set("e2.s", 0.2)
+        .set("lfo1.rate", 9.0)
+        .modulate("lfo1", "f1.cutoff", 0.35);
+    let mut s = synth(&p);
+    s.note_on(81, 110);
+    let x = run(&mut s, SR);
+    let x = &x[SR / 10..];
+    // a once-per-block (64 samples = 750 Hz) update modulates the tone at the block rate,
+    // which shows up as sidebands at k * 750 Hz +- 880 Hz
+    let f0 = goertzel(x, 880.0);
+    let side: f32 = (3..12)
+        .flat_map(|k| [k as f32 * 750.0 - 880.0, k as f32 * 750.0 + 880.0])
+        .map(|f| goertzel(x, f))
+        .sum();
+    let ratio = side / f0;
+    println!("block-rate sidebands {ratio:e}");
+    assert!(ratio < 3.0e-4, "block-rate sidebands {ratio:e}");
+}

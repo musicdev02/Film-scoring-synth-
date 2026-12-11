@@ -654,9 +654,16 @@ pub struct VoiceFilter {
     ap: AllpassChain,
     os: Oversampler2x,
     pub ty: u8,
+    /// Type being faded out after a type change, and samples of fade left.
+    prev: u8,
+    fade: u32,
     drive: f32,
     drive_step: f32,
     drive_left: u32,
+    /// Delays the input of the non-oversampled types by the oversampler's latency, so every type
+    /// has the same latency and changing type never shifts the signal in time.
+    delay: [f32; 16],
+    dpos: usize,
 }
 
 impl Default for VoiceFilter {
@@ -669,14 +676,23 @@ impl Default for VoiceFilter {
             ap: AllpassChain::default(),
             os: Oversampler2x::new(),
             ty: 0,
+            prev: 0,
+            fade: 0,
             drive: 0.0,
             drive_step: 0.0,
             drive_left: 0,
+            delay: [0.0; 16],
+            dpos: 0,
         }
     }
 }
 
 impl VoiceFilter {
+    /// Constant latency of every filter type (samples).
+    pub const LATENCY: usize = Oversampler2x::LATENCY;
+    /// Crossfade length when the filter type changes.
+    const XFADE: u32 = 64;
+
     pub fn reset(&mut self) {
         self.svf.reset();
         self.ladder.reset();
@@ -684,9 +700,24 @@ impl VoiceFilter {
         self.comb.reset();
         self.ap.reset();
         self.os.reset();
+        self.delay = [0.0; 16];
+        self.fade = 0;
     }
 
-    /// Configure for the next `glide` samples (0 = jump). `ty` indexes `params::FILTER_TYPES`.
+    fn reset_type(&mut self, ty: u8) {
+        match ty {
+            1..=5 => self.svf.reset(),
+            6..=8 => {
+                self.ladder.reset();
+                self.os.reset();
+            }
+            9 => self.formant.reset(),
+            10 => self.comb.reset(),
+            11 => self.ap.reset(),
+            _ => {}
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn set(
         &mut self,
@@ -700,8 +731,11 @@ impl VoiceFilter {
         glide: usize,
     ) {
         let n = if ty != self.ty {
-            // entering a different filter: start it clean and on target
-            self.reset();
+            // entering a different filter: start it clean and on target, and crossfade from
+            // the old one (same latency, so the fade is seamless)
+            self.reset_type(ty);
+            self.prev = self.ty;
+            self.fade = if glide == 0 { 0 } else { Self::XFADE };
             0
         } else {
             glide
@@ -724,50 +758,50 @@ impl VoiceFilter {
         }
     }
 
-    pub fn process(&mut self, buf: &mut [f32]) {
-        match self.ty {
-            0 => {}
+    /// One sample of filter type `ty`: `x` is the input, `xd` the latency-aligned input.
+    #[inline]
+    fn run(&mut self, ty: u8, x: f32, xd: f32) -> f32 {
+        match ty {
+            0 => xd,
             1..=5 => {
-                let mode = self.ty - 1;
-                for x in buf.iter_mut() {
-                    if self.drive_left > 0 {
-                        self.drive_left -= 1;
-                        self.drive += self.drive_step;
-                    }
-                    // the shaper fades in over the first 5 % of drive, so sweeping drive
-                    // through zero is seamless instead of switching the clipper in abruptly
-                    let m = (self.drive * 20.0).clamp(0.0, 1.0);
-                    let v = if m > 0.0 {
-                        let g = 1.0 + self.drive * 3.0;
-                        *x + (fast_tanh(*x * g) / g.sqrt() - *x) * m
-                    } else {
-                        *x
-                    };
-                    *x = self.svf.tick(v, mode);
-                }
+                // the shaper fades in over the first 5 % of drive, so sweeping drive through
+                // zero is seamless instead of switching the clipper in abruptly
+                let m = (self.drive * 20.0).clamp(0.0, 1.0);
+                let v = if m > 0.0 {
+                    let g = 1.0 + self.drive * 3.0;
+                    xd + (fast_tanh(xd * g) / g.sqrt() - xd) * m
+                } else {
+                    xd
+                };
+                self.svf.tick(v, ty - 1)
             }
             6..=8 => {
-                let tap = self.ty - 6;
-                let lad = &mut self.ladder;
-                for x in buf.iter_mut() {
-                    *x = self.os.process(*x, |s| lad.tick(s, tap));
-                }
+                let (os, lad) = (&mut self.os, &mut self.ladder);
+                os.process(x, |s| lad.tick(s, ty - 6))
             }
-            9 => {
-                for x in buf.iter_mut() {
-                    *x = self.formant.tick(*x);
-                }
+            9 => self.formant.tick(xd),
+            10 => self.comb.tick(xd),
+            _ => self.ap.tick(xd),
+        }
+    }
+
+    pub fn process(&mut self, buf: &mut [f32]) {
+        for x in buf.iter_mut() {
+            self.delay[self.dpos] = *x;
+            let xd = self.delay[(self.dpos + 16 - Self::LATENCY) & 15];
+            self.dpos = (self.dpos + 1) & 15;
+            if self.drive_left > 0 {
+                self.drive_left -= 1;
+                self.drive += self.drive_step;
             }
-            10 => {
-                for x in buf.iter_mut() {
-                    *x = self.comb.tick(*x);
-                }
+            let mut y = self.run(self.ty, *x, xd);
+            if self.fade > 0 {
+                let t = self.fade as f32 / Self::XFADE as f32;
+                let old = self.run(self.prev, *x, xd);
+                y += (old - y) * t;
+                self.fade -= 1;
             }
-            _ => {
-                for x in buf.iter_mut() {
-                    *x = self.ap.tick(*x);
-                }
-            }
+            *x = y;
         }
     }
 }
@@ -1000,5 +1034,65 @@ mod tests {
         x.iter_mut().for_each(|v| *v = b.tick(*v));
         let g = 20.0 * (rms(&x[4000..]) / (1.0 / 2.0f32.sqrt())).log10();
         assert!((g - 12.0).abs() < 0.5, "gain {g}");
+    }
+
+    fn first_peak(f: &mut VoiceFilter) -> usize {
+        let mut buf = vec![0.0f32; 64];
+        buf[0] = 1.0;
+        f.process(&mut buf);
+        (0..buf.len())
+            .max_by(|&a, &b| buf[a].abs().total_cmp(&buf[b].abs()))
+            .unwrap()
+    }
+
+    /// Every filter type has the same latency, so switching types never shifts the signal.
+    #[test]
+    fn every_filter_type_has_the_same_latency() {
+        let sr = 48000.0;
+        for ty in [0u8, 1, 6, 7] {
+            let mut f = VoiceFilter::default();
+            f.set(ty, 18000.0, 0.0, 0.0, 0.0, 0.0, sr, 0);
+            let pk = first_peak(&mut f);
+            assert!(
+                pk.abs_diff(VoiceFilter::LATENCY) <= 2,
+                "type {ty}: impulse peak at {pk}"
+            );
+        }
+    }
+
+    /// Switching filter type mid-note (SVF <-> ladder, which runs oversampled) crossfades
+    /// instead of jumping.
+    #[test]
+    fn filter_type_switch_is_continuous() {
+        let sr = 48000.0;
+        let x = sine(200.0, sr, 4096);
+        for (a, b) in [(1u8, 6u8), (6, 1), (0, 7), (7, 0)] {
+            let mut f = VoiceFilter::default();
+            let mut out = Vec::new();
+            for (k, chunk) in x.chunks(64).enumerate() {
+                let ty = if k < 32 { a } else { b };
+                f.set(
+                    ty,
+                    6000.0,
+                    0.1,
+                    0.0,
+                    0.0,
+                    0.0,
+                    sr,
+                    if k == 0 { 0 } else { 64 },
+                );
+                let mut c = chunk.to_vec();
+                f.process(&mut c);
+                out.extend(c);
+            }
+            // a 200 Hz sine moves at most ~0.03 per sample; allow for the filters' gain
+            // differences but not a step
+            let jump = out
+                .windows(2)
+                .skip(200)
+                .map(|w| (w[1] - w[0]).abs())
+                .fold(0.0f32, f32::max);
+            assert!(jump < 0.06, "{a}->{b}: jump {jump}");
+        }
     }
 }
