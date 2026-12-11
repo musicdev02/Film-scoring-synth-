@@ -1,0 +1,13 @@
+[package]
+name = "filmsynth-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Command line front-end for the FilmSynth engine"
+
+[[bin]]
+name = "filmsynth"
+path = "src/main.rs"
+
+[dependencies]
+filmsynth-engine = { path = "../engine" }

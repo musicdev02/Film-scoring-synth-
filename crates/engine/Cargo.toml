@@ -1,0 +1,11 @@
+[package]
+name = "filmsynth-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Zero-dependency pure-Rust DSP engine for a film-scoring sound design synthesizer"
+
+[lib]
+name = "filmsynth_engine"
+
+[dependencies]
