@@ -444,6 +444,7 @@ pub fn fmt_value(d: &PDef, v: f32) -> String {
             .join(" ");
     }
     match d.unit {
+        Unit::Hz if d.min <= 0.0 && v < 1.0 => "Off".to_string(),
         Unit::Hz => {
             if v >= 1000.0 {
                 format!("{:.1} kHz", v / 1000.0)

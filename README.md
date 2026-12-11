@@ -1,16 +1,58 @@
 # FilmSynth
 
-A cinematic sound-design synthesizer written in **pure Rust**: no C/C++ dependencies, no FFI, no
-`unsafe` in the DSP. The engine crate has **zero dependencies**. It renders offline to 24-bit or
-32-bit-float WAV from a MIDI file or built-in demo cue, and can play live through an optional
-feature.
+A cinematic sound-design synthesizer written in **pure Rust**, available as a **VST3 / CLAP
+plugin**, a **standalone app** and a command-line renderer. The DSP engine crate has **zero
+dependencies** and no `unsafe`; it also renders offline to 24-bit or 32-bit-float WAV from a MIDI
+file or built-in demo cue.
+
+![FilmSynth: Perform page](docs/images/perform.png)
 
 It is built for film-scoring work: long-attack pads and drones, braams, risers, impacts,
 evolving textures, plucked and bowed strings, hybrid percussion, tension beds, with eight
 performance macros, CC1 dynamics crossfades across layers, keyswitch articulations, a tempo-exact
 arpeggiator / pulse sequencer, and Scala microtuning.
 
-## Build and run
+## Plugin and standalone
+
+```sh
+# Linux needs: libasound2-dev libgl-dev libjack-jackd2-dev libx11-xcb-dev libxcb-icccm4-dev
+#              libxcb-dri2-0-dev libxcursor-dev   (macOS and Windows need only Rust)
+cargo xtask bundle filmsynth-plugin --release     # -> target/bundled/FilmSynth.vst3, FilmSynth.clap
+cargo xtask bundle-universal filmsynth-plugin --release   # macOS: x86_64 + arm64 in one bundle
+target/release/filmsynth-standalone               # standalone app (JACK / ALSA / CoreAudio / WASAPI)
+target/release/filmsynth-standalone --help        # choose backend, sample rate, period size, MIDI
+```
+
+Copy `FilmSynth.vst3` to your VST3 folder (`~/.vst3` on Linux, `~/Library/Audio/Plug-Ins/VST3` on
+macOS, `C:\Program Files\Common Files\VST3` on Windows). Every push to `main` also builds
+Linux, macOS (universal) and Windows bundles in GitHub Actions; download them from the run's
+artifacts.
+
+The VST3 build passes Steinberg's `validator` from the VST3 SDK (47 of 47 tests).
+
+### The interface
+
+| page | what it does |
+|------|--------------|
+| **Header** | preset name and category, previous / next, live voice count, output level, stereo peak meters |
+| **Browser** | search by name, category or description; category chips; 44 factory presets plus your own (**Save as user preset**, stored in `<data dir>/FilmSynth/Presets`) |
+| **Perform** | spectrum analyser with a triggered oscilloscope, the preset's description, the 8 performance macros, and the 6 articulations (also on keyswitches C1 to F1) |
+| **Layers** | one card per layer: mix (level, pan, reverb / delay / chorus sends), filter (type, cutoff, resonance, envelope, drive), amp envelope with a live sketch, and four controls specific to the layer's engine (analog, wavetable, FM, additive, granular, physical, modal, cinematic) |
+| **Effects** | reverb (incl. shimmer and freeze), delay (mode, tempo sync), chorus, drive (mode), master width / bass mono / gain / ceiling |
+| **Keyboard** | play with the mouse (click higher on a key for softer, lower for louder); shows notes from your controller; keyswitch zone in gold; MOD (CC1) and EXP (CC11) strips |
+
+Knobs: drag up / down (hold **Shift** for fine), scroll, double-click to reset.
+
+The macros, the articulation and the output level are host parameters, so they can be automated.
+Layer and effect edits change the current preset; the whole preset (with your edits) is saved in
+the DAW project, and a dot after the preset name marks unsaved changes. Loading a preset sets the
+macros back to 0, because presets are authored with every macro at 0.
+
+| Layers | Effects |
+|--------|---------|
+| ![Layers](docs/images/layers.png) | ![Effects](docs/images/effects.png) |
+
+## Build and run (engine and CLI)
 
 ```sh
 cargo build --release            # needs only a Rust toolchain; no system libraries
@@ -68,7 +110,7 @@ environment where this was written, so treat live playback as untested.
 | filters | ZDF state-variable (LP / HP / BP / notch / peak), 12 and 24 dB ladder with drive (oversampled), formant / vowel morph, comb, allpass chain, second filter |
 | modulation | ADSR with curve, 6-stage looping envelope, 3 LFOs (12 shapes incl. sample-and-hold, smooth random; tempo sync, fade-in), 16-slot-per-layer mod matrix with 25 sources (velocity, key, aftertouch, mod wheel CC1, expression CC11, slide CC74, pitch bend, random, 8 macros, envelopes, LFOs), "via" scaling and 6 curves, MPE-style per-note expression |
 | film features | 8 macros (Tension, Intensity, Darkness, Space, Motion, Weight, Grit, Evolve); up to 8 layers with key / velocity ranges, own filter and FX sends; CC1 (or velocity) dynamics crossfade pp to ff; 6 keyswitch articulations (sustain, staccato, tremolo, pulsing, swell, bright) as patch variants; mono, legato and glide; sustain pedal; 128-voice pool with oldest / quietest / released-first stealing; arpeggiator (up, down, up-down, random, played, chord) and pulse sequencer with swing, gate, humanise, 16 per-step controls; Scala `.scl` / `.kbm` microtuning and A4 reference |
-| effects | 8-line FDN reverb (pre-delay, damping, modulation, shimmer, freeze), stereo / ping-pong tempo delay, chorus / ensemble, flanger, phaser, tape / tube / fold / hard / diode saturation (2x oversampled), bitcrusher, 4-band parametric EQ, transient shaper, compressor, auto-pan / tremolo, stereo width with bass mono, lookahead master limiter |
+| effects | 16-line Hadamard FDN reverb with early reflections and in-loop diffusion (pre-delay, damping, modulation, shimmer, freeze), stereo / ping-pong tempo delay, chorus / ensemble, flanger, phaser, tape / tube / fold / hard / diode saturation (2x oversampled), bitcrusher, 4-band parametric EQ, transient shaper, compressor, auto-pan / tremolo, stereo width with bass mono, lookahead master limiter |
 | presets | 44 factory presets (below), versioned JSON format with validation, exported to `presets/*.json` |
 
 ### Factory presets
@@ -149,12 +191,21 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Known gaps
 
-* No GUI (engine and CLI only).
+* Screenshots and the VST3 validator run were made headless on Linux (Xvfb, software OpenGL); the
+  plugin has not been tried in a DAW on macOS or Windows here. The macOS and Windows builds come
+  from CI.
+* The editor window has a fixed size (1200 x 800 logical pixels).
 * No IR convolution reverb (the FDN reverb is the only reverb).
 * The bowed-string model is stable and in tune up to about 880 Hz fundamentals and degrades above
   roughly 1.7 kHz; it is meant for string registers.
-* Saw / square are table based; PolyBLEP is only used for pulse-width modulation, and the triangle
-  alias floor is around -45 to -60 dB rather than the -90 dB of the saw / square.
+* Saw, square and triangle are band-limited tables (alias products below -95 dB); PolyBLEP is
+  only used for pulse-width modulation.
 * Live playback (`--features realtime`) compiles but has not been tested with real hardware.
 * MPE support is "MPE-ish": per-channel pitch bend / pressure / slide on per-note voices, without
   the MPE configuration messages.
+
+## Licence
+
+The engine and CLI are MIT. The plugin crate (`crates/plugin`) is GPL-3.0-or-later because the
+VST3 bindings it links (`vst3-sys`) are GPLv3. The Barlow typeface embedded in the editor is under
+the SIL Open Font License (`crates/plugin/assets/OFL.txt`).

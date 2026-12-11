@@ -1,11 +1,12 @@
 # FilmSynth architecture
 
-FilmSynth is a pure-Rust synthesizer aimed at film-scoring sound design. The workspace has two
-crates:
+FilmSynth is a pure-Rust synthesizer aimed at film-scoring sound design. The workspace has three
+crates (plus `xtask`, the nih-plug bundler):
 
 | crate | role |
 |-------|------|
 | `crates/engine` (`filmsynth-engine`) | the instrument: oscillators, filters, modulation, voices, effects, presets. **Zero dependencies**, no `unsafe`, no allocation or locking in the audio path after construction. |
+| `crates/plugin` (`filmsynth-plugin`) | VST3 / CLAP plugin and standalone app built with nih-plug, with an egui editor. `lib.rs`: host parameters (8 macros, articulation, output), MIDI to engine events (sample accurate), preset hand-over and the state shared with the editor (lock-free GUI message queue, scope ring buffer, meters, held notes). `ui.rs`: the editor pages. `widgets.rs`: theme and custom-painted knobs / pills. `presets.rs`: factory + user preset library. |
 | `crates/cli` (`filmsynth-cli`, binary `filmsynth`) | WAV writer/reader, Standard MIDI File parser, built-in demo cues, analysis, benchmark, preset tooling. Optional `realtime` feature adds cpal (audio) + midir (MIDI) for live play. |
 
 ## Signal flow
@@ -34,12 +35,12 @@ crates:
 | module | contents |
 |--------|----------|
 | `params.rs` | The parameter registry. Every parameter has an id, name, range, default, unit, scale (linear / log / int / choice) and smoothing class (0 / 5 / 20 / 80 / 300 ms). Layer parameters `L` (173) and global parameters `G` (105) are flat `f32` arrays addressed by enum, so the mod matrix, macros, articulations and preset I/O are all uniform. Also modulation sources (`Src`), curves and `ModSlot`. |
-| `osc/` | `analog` (mip-mapped band-limited saw/square/triangle built by FFT, PolyBLEP PWM, PolyBLAMP triangle, sine), `noise` (white/pink/brown), `wavetable` (12 generated tables x 16 frames x 9 octave mips, morphing), `fm` (4 operators, 8 algorithms, feedback), `additive` (up to 64 partials, spectra, ripple, per-partial decay), `granular` (generated or user sources), `physical` (Karplus-Strong, bowed and blown waveguides, 16-mode modal resonator with 7 sets). |
+| `osc/` | `analog` (mip-mapped band-limited saw/square/triangle built by FFT, PolyBLEP PWM, sine), `noise` (white/pink/brown), `wavetable` (12 generated tables x 16 frames x 9 octave mips, morphing), `fm` (4 operators, 8 algorithms, feedback), `additive` (up to 64 partials, spectra, ripple, per-partial decay), `granular` (generated or user sources), `physical` (Karplus-Strong, bowed and blown waveguides, 16-mode modal resonator with 7 sets). |
 | `filter/` | Zero-delay-feedback state-variable filter, TPT ladder (12/24 dB, tanh drive, 2x oversampled when driven), formant/vowel morph, comb, allpass chain, RBJ biquads, half-band oversampler. |
 | `modulation/` | `env` (exact-timing ADSR with curve, 6-stage multi-envelope with sustain stage and loop), `lfo` (12 shapes incl. S&H, smooth random, tempo sync, fade-in, key retrigger). |
 | `voice/` | A voice: oscillator engine selection, filters, envelopes, LFOs, per-voice mod-matrix evaluation (16 slots per layer, 25 sources, 6 curves, "via" scaling), glide, drift, kill-fade for stealing. |
 | `synth.rs` | The `Synth`: event queue, voice allocation (oldest / quietest / released-first stealing, mono, legato, sustain pedal), layers, keyswitch articulations, macros, parameter smoothing, effects chain, limiter. |
-| `fx/` | `reverb` (8-line FDN), `delay`, `modfx` (chorus, flanger, phaser, auto-pan), `dist` (saturator modes, bitcrusher), `dynamics` (EQ, transient shaper, compressor, lookahead limiter, width). |
+| `fx/` | `reverb` (16-line FDN, Hadamard mixing, in-loop allpass diffusion, early reflections), `delay`, `modfx` (chorus, flanger, phaser, auto-pan), `dist` (saturator modes, bitcrusher), `dynamics` (EQ, transient shaper, compressor, lookahead limiter, width). |
 | `gen/` | Cinematic generators: riser, downer, impact, boom, braam, whoosh, sub drop, glitch/stutter, reverse swell; tempo-synchronised length. |
 | `seq/` | Arpeggiator and pulse sequencer. |
 | `tuning/` | 12-TET with A4 reference, Scala `.scl` + `.kbm` parsing, fractional-pitch interpolation. |
@@ -64,8 +65,9 @@ crates:
   hammers every factory preset with random events and extreme parameter writes.
 * **Determinism.** Every random source is seeded from `SynthConfig::seed`; the same events render to
   the same bits (tested).
-* **Aliasing.** Saw and square come from half-octave mip-mapped tables built by inverse FFT
-  (alias products measured at -95 dB or lower in tests); PWM and triangle use PolyBLEP/PolyBLAMP.
+* **Aliasing.** Saw, square and triangle come from half-octave mip-mapped tables built by inverse
+  FFT (alias products measured at -95 dB or lower in tests); PWM uses PolyBLEP. Modulated delay
+  reads (chorus, flanger, delay, reverb) use cubic Hermite interpolation.
   Saturating stages (ladder drive, saturator) run 2x oversampled.
 
 ## Testing
@@ -75,3 +77,13 @@ crates:
 CC1 crossfade, arpeggiator timing, determinism, limiter ceiling, fuzz), `tests/presets.rs` (every
 factory preset renders finite, below the ceiling and not silent), and `crates/cli/tests/cli.rs`
 (drives the real binary).
+
+## Plugin threading
+
+The audio thread owns the `Synth`. The editor never touches it directly: it sends note, CC and
+parameter messages through a lock-free `ArrayQueue`, and hands over a new preset through a
+`Mutex<Option<Box<Preset>>>` that the audio thread only `try_lock`s. Host parameters are read once
+per block and written to the engine only when they change. The audio thread publishes a mono
+scope ring buffer, peak levels, the voice count, the active articulation and held notes as atomics
+for the editor. The current preset, including edits made in the editor, is persisted as preset
+JSON in the plugin state.

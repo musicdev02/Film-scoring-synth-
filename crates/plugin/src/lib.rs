@@ -481,3 +481,32 @@ impl Vst3Plugin for FilmSynth {
 
 nih_export_clap!(FilmSynth);
 nih_export_vst3!(FilmSynth);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stored_preset_round_trips_and_falls_back() {
+        assert_eq!(stored_or_default("").name, DEFAULT_PRESET);
+        assert_eq!(stored_or_default("not json").name, DEFAULT_PRESET);
+        for p in factory::all() {
+            let back = stored_or_default(&io::to_json(&p));
+            assert_eq!(back.name, p.name);
+            assert_eq!(back.global, p.global);
+            assert_eq!(back.layers.len(), p.layers.len());
+        }
+    }
+
+    #[test]
+    fn value_text_is_readable() {
+        use filmsynth_engine::params::{G, GLOBAL_PARAMS, L, LAYER_PARAMS};
+        let f = |d, v| widgets::fmt_value(d, v);
+        assert_eq!(f(&LAYER_PARAMS[L::F1Cut as usize], 1400.0), "1.4 kHz");
+        assert_eq!(f(&LAYER_PARAMS[L::AmpA as usize], 0.25), "250 ms");
+        assert_eq!(f(&LAYER_PARAMS[L::Pan as usize], -0.5), "L50");
+        assert_eq!(f(&LAYER_PARAMS[L::F1Type as usize], 6.0), "Ladder LP24");
+        assert_eq!(f(&GLOBAL_PARAMS[G::WidthBass as usize], 0.0), "Off");
+        assert_eq!(f(&GLOBAL_PARAMS[G::RevReturn as usize], 0.7), "70%");
+    }
+}
