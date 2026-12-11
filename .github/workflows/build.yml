@@ -58,6 +58,11 @@ jobs:
           for f in target/release/filmsynth-standalone target/release/filmsynth-standalone.exe; do
             [ -f "$f" ] && cp "$f" dist/ || true
           done
+          mac=target/%s/release/filmsynth-standalone
+          if [ -f "$(printf $mac x86_64-apple-darwin)" ] && [ -f "$(printf $mac aarch64-apple-darwin)" ]; then
+            lipo -create -output dist/filmsynth-standalone \
+              "$(printf $mac x86_64-apple-darwin)" "$(printf $mac aarch64-apple-darwin)"
+          fi
           ls -la dist
       - uses: actions/upload-artifact@v4
         with:

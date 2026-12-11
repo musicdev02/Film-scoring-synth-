@@ -28,6 +28,9 @@ macOS, `C:\Program Files\Common Files\VST3` on Windows). Every push to `main` al
 Linux, macOS (universal) and Windows bundles in GitHub Actions; download them from the run's
 artifacts.
 
+The CI builds are not code-signed. On macOS, clear the download quarantine before the first use:
+`xattr -dr com.apple.quarantine FilmSynth.vst3 FilmSynth.clap filmsynth-standalone`.
+
 The VST3 build passes Steinberg's `validator` from the VST3 SDK (47 of 47 tests).
 
 ### The interface
