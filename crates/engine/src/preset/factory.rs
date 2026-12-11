@@ -131,7 +131,7 @@ fn vast_strings() -> Preset {
         "Wide detuned saw ensemble with slow bloom. CC1 opens the filter.",
     );
     hall(&mut p, 7.0, 0.7, 0.5);
-    p.set("chorus.return", 0.4).set("master.gain", 0.390);
+    p.set("chorus.return", 0.4).set("master.gain", 0.386);
     let l = p.add_layer("Strings");
     l.set("osc.uni", 6.0)
         .set("osc.detune", 22.0)
@@ -166,7 +166,7 @@ fn glass_cathedral() -> Preset {
     hall(&mut p, 12.0, 0.9, 0.35);
     p.set("rev.shimmer", 0.35)
         .set("rev.mod_depth", 0.5)
-        .set("master.gain", 0.820);
+        .set("master.gain", 0.792);
     let l = p.add_layer("Glass");
     l.choose("osc.mode", "wavetable")
         .choose("wt.table", "glass")
@@ -233,7 +233,7 @@ fn aurora_wash() -> Preset {
         "Additive vocal-glass spectrum with a slowly rippling partial field.",
     );
     hall(&mut p, 10.0, 0.8, 0.3);
-    p.set("master.gain", 0.827);
+    p.set("master.gain", 0.712);
     let l = p.add_layer("Additive");
     l.choose("osc.mode", "additive")
         .choose("add.spectrum", "glass")
@@ -333,7 +333,7 @@ fn singing_bowl_drone() -> Preset {
         "Continuously excited modal bowl; sustained beating overtones.",
     );
     hall(&mut p, 11.0, 0.8, 0.3);
-    p.set("master.gain", 0.259);
+    p.set("master.gain", 0.218);
     let l = p.add_layer("Bowl");
     l.choose("osc.mode", "modal")
         .choose("md.set", "bowl")
@@ -654,7 +654,7 @@ fn sub_drop() -> Preset {
         "Falling sub-bass drop with downer sweep; ends the trailer beat.",
     );
     hall(&mut p, 3.5, 0.4, 0.6);
-    p.set("master.gain", 0.127).set("width.bass_mono", 200.0);
+    p.set("master.gain", 0.366).set("width.bass_mono", 200.0);
     let l = p.add_layer("Drop");
     l.choose("osc.mode", "cinematic")
         .choose("cine.kind", "subdrop")
@@ -742,7 +742,7 @@ fn granular_cloud() -> Preset {
         "Dense pad-source grain cloud with randomised pitch and slow scan.",
     );
     hall(&mut p, 8.0, 0.8, 0.4);
-    p.set("master.gain", 0.358);
+    p.set("master.gain", 0.350);
     let l = p.add_layer("Grains");
     l.choose("osc.mode", "granular")
         .choose("gr.source", "pad")
@@ -769,7 +769,7 @@ fn frozen_choir() -> Preset {
         "Choir-source granulation, pitched down slightly, stretched into a hovering cloud.",
     );
     hall(&mut p, 11.0, 0.9, 0.35);
-    p.set("rev.shimmer", 0.15).set("master.gain", 0.440);
+    p.set("rev.shimmer", 0.15).set("master.gain", 0.379);
     let l = p.add_layer("Choir Grains");
     l.choose("osc.mode", "granular")
         .choose("gr.source", "choir")
@@ -796,7 +796,7 @@ fn pizzicato() -> Preset {
         "Karplus-Strong pizzicato with velocity-sensitive brightness.",
     );
     hall(&mut p, 2.5, 0.35, 0.6);
-    p.set("master.gain", 2.000);
+    p.set("master.gain", 0.787);
     let l = p.add_layer("Pizz");
     l.choose("osc.mode", "string")
         .set("phy.decay", 1.2)
@@ -818,7 +818,7 @@ fn harp_pluck() -> Preset {
         "Long-ringing plucked string with slight stereo spread.",
     );
     hall(&mut p, 4.5, 0.5, 0.45);
-    p.set("master.gain", 1.204);
+    p.set("master.gain", 0.473);
     let l = p.add_layer("Harp");
     l.choose("osc.mode", "string")
         .set("phy.decay", 4.5)
@@ -838,7 +838,7 @@ fn harp_pluck() -> Preset {
 fn sul_pont_violins() -> Preset {
     let mut p = base("Sul Pont Violins", "Strings", "Bowed strings played near the bridge: bright, glassy and nervous. Keyswitches: tremolo, swell, staccato.");
     hall(&mut p, 5.0, 0.6, 0.45);
-    p.set("master.gain", 0.343).set("chorus.return", 0.3);
+    p.set("master.gain", 1.203).set("chorus.return", 0.3);
     let l = p.add_layer("Violins");
     l.choose("osc.mode", "bowed")
         .set("phy.pos", 0.04)
@@ -870,7 +870,7 @@ fn cello_legato() -> Preset {
         "Mono legato bowed solo with portamento. Overlap notes for glides.",
     );
     hall(&mut p, 4.0, 0.5, 0.5);
-    p.set("master.gain", 0.564);
+    p.set("master.gain", 1.553);
     let l = p.add_layer("Cello");
     l.choose("osc.mode", "bowed")
         .choose("layer.voice_mode", "legato")
@@ -902,7 +902,7 @@ fn taiko_hybrid() -> Preset {
     p.set("comp.threshold", -16.0)
         .set("comp.ratio", 3.0)
         .set("comp.makeup", 3.0)
-        .set("master.gain", 0.957)
+        .set("master.gain", 0.377)
         .set("trans.attack", 0.4);
     let l = p.add_layer("Drum");
     l.choose("osc.mode", "modal")
@@ -941,7 +941,7 @@ fn metal_percussion() -> Preset {
         "Inharmonic FM and modal clangs; anvil-and-chain texture for action cues.",
     );
     hall(&mut p, 3.5, 0.5, 0.4);
-    p.set("master.gain", 0.966).set("trans.attack", 0.3);
+    p.set("master.gain", 0.380).set("trans.attack", 0.3);
     let l = p.add_layer("Clang");
     l.choose("osc.mode", "fm")
         .choose("fm.algo", "parallel")
@@ -1014,7 +1014,7 @@ fn sub_808() -> Preset {
     p.choose("sat.mode", "tube")
         .set("sat.drive", 0.3)
         .set("sat.mix", 0.4)
-        .set("master.gain", 0.237)
+        .set("master.gain", 0.699)
         .set("width.bass_mono", 400.0);
     let l = p.add_layer("Sub");
     l.set("a.wave1", 3.0)
@@ -1166,7 +1166,7 @@ fn heartbeat() -> Preset {
         .set("arp.gate", 0.3)
         .set("master.bpm", 72.0)
         .set("arp.steps", 4.0)
-        .set("master.gain", 0.899)
+        .set("master.gain", 0.354)
         .set("width.bass_mono", 400.0);
     p.arp_steps[0].vel = 1.0;
     p.arp_steps[1].vel = 0.6;
@@ -1228,7 +1228,7 @@ fn music_box_ice() -> Preset {
         "Tiny bar-modal music box with long cold reverb, ideal for lullaby-horror motifs.",
     );
     hall(&mut p, 8.0, 0.8, 0.35);
-    p.set("master.gain", 1.601)
+    p.set("master.gain", 0.715)
         .set("dly.sync", 7.0)
         .set("dly.return", 0.25)
         .set("dly.feedback", 0.4);
@@ -1277,7 +1277,7 @@ fn anxiety_bed() -> Preset {
         "Detuned, tremolo-fluttering saw bed with a resonant sweep; Tension macro makes it worse.",
     );
     hall(&mut p, 6.0, 0.6, 0.5);
-    p.set("master.gain", 0.578)
+    p.set("master.gain", 0.475)
         .set("phaser.mix", 0.3)
         .set("phaser.rate", 0.12);
     let l = p.add_layer("Unease");
@@ -1311,7 +1311,7 @@ fn dread_cluster() -> Preset {
         "Minor-second cluster built into the patch (osc2 a semitone up), dark filter, slow swell.",
     );
     hall(&mut p, 8.0, 0.7, 0.55);
-    p.set("master.gain", 0.370);
+    p.set("master.gain", 0.337);
     let l = p.add_layer("Cluster");
     l.set("osc.uni", 4.0)
         .set("osc.detune", 20.0)
@@ -1344,7 +1344,7 @@ fn dark_fog() -> Preset {
         "Brown-noise fog beneath a barely-audible pad, slow random filtering.",
     );
     hall(&mut p, 12.0, 0.8, 0.6);
-    p.set("master.gain", 0.683);
+    p.set("master.gain", 0.609);
     let l = p.add_layer("Fog");
     l.set("a.noise", 0.8)
         .choose("a.noise_type", "brown")
@@ -1371,7 +1371,7 @@ fn cavern_whispers() -> Preset {
         "Sample-and-hold formant whispers in a cave; breath noise through moving vowels.",
     );
     hall(&mut p, 10.0, 0.9, 0.4);
-    p.set("master.gain", 0.858)
+    p.set("master.gain", 0.810)
         .set("pan.depth", 0.3)
         .set("pan.rate", 0.2);
     let l = p.add_layer("Whisper");
@@ -1403,7 +1403,7 @@ fn microtonal_pad() -> Preset {
         "24-EDO tuning loaded through Scala data: every key is a quarter tone. Eerie and unstable.",
     );
     hall(&mut p, 7.0, 0.7, 0.45);
-    p.set("master.gain", 0.230);
+    p.set("master.gain", 0.227);
     let mut scl = String::from("! 24edo.scl\n24 tone equal temperament\n24\n");
     for i in 1..=24 {
         if i == 24 {
@@ -1435,7 +1435,7 @@ fn trailer_dynamics() -> Preset {
     p.set("comp.threshold", -18.0)
         .set("comp.ratio", 2.5)
         .set("comp.makeup", 2.0)
-        .set("master.gain", 0.425)
+        .set("master.gain", 0.420)
         .set("width.bass_mono", 100.0);
     let a = p.add_layer("Soft Pad");
     a.set("osc.uni", 3.0)
@@ -1488,7 +1488,7 @@ fn fm_brass_hit() -> Preset {
     p.set("comp.threshold", -14.0)
         .set("comp.ratio", 3.0)
         .set("comp.makeup", 2.0)
-        .set("master.gain", 0.601);
+        .set("master.gain", 0.350);
     let l = p.add_layer("Brass");
     l.choose("osc.mode", "fm")
         .choose("fm.algo", "stack")
@@ -1519,7 +1519,7 @@ fn shimmer_freeze() -> Preset {
     p.set("rev.shimmer", 0.5)
         .set("rev.mod_depth", 0.6)
         .choose("rev.freeze", "on")
-        .set("master.gain", 1.366);
+        .set("master.gain", 1.320);
     let l = p.add_layer("Seed");
     l.choose("osc.mode", "wavetable")
         .choose("wt.table", "glass")

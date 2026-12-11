@@ -656,7 +656,7 @@ fn fuzz_all_presets_stay_finite() {
         let mut peak = 0.0f32;
         for step in 0..60 {
             match (rnd() * 8.0) as u32 {
-                0 | 1 | 2 => s.note_on((24.0 + rnd() * 80.0) as u8, (1.0 + rnd() * 126.0) as u8),
+                0..=2 => s.note_on((24.0 + rnd() * 80.0) as u8, (1.0 + rnd() * 126.0) as u8),
                 3 => s.note_off((24.0 + rnd() * 80.0) as u8),
                 4 => s.cc((rnd() * 127.0) as u8, (rnd() * 127.0) as u8),
                 5 => s.pitch_bend((rnd() * 2.0 - 1.0) as f32),

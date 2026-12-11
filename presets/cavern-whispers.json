@@ -1,0 +1,209 @@
+{
+  "format": "filmsynth-preset",
+  "version": 1,
+  "name": "Cavern Whispers",
+  "category": "Dark Ambient",
+  "author": "FilmSynth",
+  "description": "Sample-and-hold formant whispers in a cave; breath noise through moving vowels.",
+  "global": {
+    "master.gain": 0.81,
+    "rev.return": 0.9,
+    "rev.decay": 10,
+    "pan.depth": 0.3,
+    "pan.rate": 0.2
+  },
+  "layers": [
+    {
+      "name": "Whisper",
+      "params": {
+        "layer.level": 1.2,
+        "layer.send_rev": 0.7,
+        "a.level1": 0.2,
+        "a.noise": 1,
+        "a.noise_type": "pink",
+        "f1.type": "formant",
+        "f1.res": 0.7,
+        "f1.vowel": 1,
+        "amp.a": 2.5,
+        "amp.d": 1,
+        "amp.s": 1,
+        "amp.r": 4,
+        "lfo1.shape": "sh",
+        "lfo1.rate": 0.6,
+        "lfo2.shape": "smooth_random",
+        "lfo2.rate": 0.2
+      },
+      "mod": [
+        {
+          "src": "lfo1",
+          "dst": "f1.vowel",
+          "amount": 0.25
+        },
+        {
+          "src": "lfo2",
+          "dst": "f1.gender",
+          "amount": 0.5
+        }
+      ]
+    }
+  ],
+  "macro_map": [
+    {
+      "macro": "tension",
+      "layer": "all",
+      "param": "osc.detune",
+      "amount": 0.25
+    },
+    {
+      "macro": "tension",
+      "layer": "all",
+      "param": "f1.res",
+      "amount": 0.22
+    },
+    {
+      "macro": "tension",
+      "layer": "all",
+      "param": "f1.cutoff",
+      "amount": 0.06
+    },
+    {
+      "macro": "tension",
+      "layer": "all",
+      "param": "trem.depth",
+      "amount": 0.12
+    },
+    {
+      "macro": "intensity",
+      "layer": "all",
+      "param": "layer.level",
+      "amount": 0.12
+    },
+    {
+      "macro": "intensity",
+      "layer": "all",
+      "param": "f1.cutoff",
+      "amount": 0.16
+    },
+    {
+      "macro": "intensity",
+      "layer": "all",
+      "param": "f1.drive",
+      "amount": 0.25
+    },
+    {
+      "macro": "intensity",
+      "layer": "global",
+      "param": "sat.drive",
+      "amount": 0.12
+    },
+    {
+      "macro": "darkness",
+      "layer": "all",
+      "param": "f1.cutoff",
+      "amount": -0.38
+    },
+    {
+      "macro": "darkness",
+      "layer": "all",
+      "param": "f1.res",
+      "amount": -0.05
+    },
+    {
+      "macro": "space",
+      "layer": "global",
+      "param": "rev.return",
+      "amount": 0.25
+    },
+    {
+      "macro": "space",
+      "layer": "global",
+      "param": "rev.decay",
+      "amount": 0.25
+    },
+    {
+      "macro": "space",
+      "layer": "all",
+      "param": "layer.send_rev",
+      "amount": 0.3
+    },
+    {
+      "macro": "space",
+      "layer": "global",
+      "param": "dly.return",
+      "amount": 0.1
+    },
+    {
+      "macro": "motion",
+      "layer": "all",
+      "param": "lfo1.rate",
+      "amount": 0.1
+    },
+    {
+      "macro": "motion",
+      "layer": "all",
+      "param": "trem.depth",
+      "amount": 0.2
+    },
+    {
+      "macro": "motion",
+      "layer": "global",
+      "param": "chorus.return",
+      "amount": 0.15
+    },
+    {
+      "macro": "motion",
+      "layer": "global",
+      "param": "pan.depth",
+      "amount": 0.25
+    },
+    {
+      "macro": "weight",
+      "layer": "global",
+      "param": "eq1.gain",
+      "amount": 0.28
+    },
+    {
+      "macro": "weight",
+      "layer": "all",
+      "param": "a.sub",
+      "amount": 0.35
+    },
+    {
+      "macro": "grit",
+      "layer": "all",
+      "param": "f1.drive",
+      "amount": 0.4
+    },
+    {
+      "macro": "grit",
+      "layer": "global",
+      "param": "sat.drive",
+      "amount": 0.4
+    },
+    {
+      "macro": "grit",
+      "layer": "global",
+      "param": "bit.mix",
+      "amount": 0.25
+    },
+    {
+      "macro": "evolve",
+      "layer": "all",
+      "param": "wt.pos",
+      "amount": 0.5
+    },
+    {
+      "macro": "evolve",
+      "layer": "all",
+      "param": "gr.pos",
+      "amount": 0.5
+    },
+    {
+      "macro": "evolve",
+      "layer": "all",
+      "param": "lfo2.rate",
+      "amount": 0.08
+    }
+  ]
+}
+

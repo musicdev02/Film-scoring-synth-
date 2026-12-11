@@ -11,3 +11,10 @@ path = "src/main.rs"
 
 [dependencies]
 filmsynth-engine = { path = "../engine" }
+cpal = { version = "0.15", optional = true }
+midir = { version = "0.10", optional = true }
+
+[features]
+# Live audio output (cpal) and MIDI input (midir) for `filmsynth play`. Needs ALSA development
+# files on Linux (libasound2-dev); the default build does not touch either crate.
+realtime = ["dep:cpal", "dep:midir"]
