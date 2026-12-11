@@ -41,6 +41,9 @@ pub struct LayerRt {
     pub last_pitch: f32,
     pub held: [(u8, f32); 16],
     pub nheld: usize,
+    /// A mod slot targets the filter drive: new notes then run a ladder filter oversampled
+    /// (as they do whenever the drive is above zero at note start).
+    pub drive_live: bool,
 }
 
 impl LayerRt {
@@ -61,6 +64,7 @@ impl LayerRt {
             last_pitch: 60.0,
             held: [(0, 0.0); 16],
             nheld: 0,
+            drive_live: false,
         }
     }
 }
@@ -250,6 +254,7 @@ impl Voice {
         self.blown.reset(seed ^ 0x99);
         for f in self.filt.iter_mut() {
             f.reset();
+            f.os_ladder = lr.drive_live || p[L::F1Drive as usize] > 0.0;
         }
         for f in self.filt2.iter_mut() {
             f.reset();

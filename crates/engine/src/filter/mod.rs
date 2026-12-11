@@ -12,6 +12,7 @@ pub struct Svf {
     a2: f32,
     a3: f32,
     k: f32,
+    g: f32,
 }
 
 impl Default for Svf {
@@ -23,6 +24,7 @@ impl Default for Svf {
             a2: 0.0,
             a3: 0.0,
             k: 1.4,
+            g: 0.0,
         };
         s.set(1000.0, 0.0, 48000.0);
         s
@@ -38,12 +40,32 @@ pub const SVF_PEAK: u8 = 4;
 impl Svf {
     /// `res` in 0..1: 0 = Butterworth, 1 = near self-oscillation.
     pub fn set(&mut self, fc: f32, res: f32, sr: f32) {
+        let (g, k) = Self::gk(fc, res, sr);
+        self.coefs(g, k);
+    }
+    /// Pre-warped integrator gain and damping for a cutoff / resonance.
+    #[inline]
+    pub fn gk(fc: f32, res: f32, sr: f32) -> (f32, f32) {
         let fc = fc.clamp(10.0, sr * 0.49);
-        let g = (PI * fc / sr).tan();
-        self.k = 1.4 * (1.0 - res.clamp(0.0, 1.0)) + 0.03;
-        self.a1 = 1.0 / (1.0 + g * (g + self.k));
+        (
+            (PI * fc / sr).tan(),
+            1.4 * (1.0 - res.clamp(0.0, 1.0)) + 0.03,
+        )
+    }
+    /// Set the coefficients directly (cheap enough to call every sample for audio-rate sweeps).
+    #[inline(always)]
+    pub fn coefs(&mut self, g: f32, k: f32) {
+        self.g = g;
+        self.k = k;
+        self.a1 = 1.0 / (1.0 + g * (g + k));
         self.a2 = g * self.a1;
         self.a3 = g * self.a2;
+    }
+    pub fn g(&self) -> f32 {
+        self.g
+    }
+    pub fn k(&self) -> f32 {
+        self.k
     }
     pub fn reset(&mut self) {
         self.ic1 = 0.0;
@@ -70,21 +92,31 @@ impl Svf {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Ladder {
     s: [f32; 4],
-    g: f32,
     big_g: f32,
     g4: f32,
     k: f32,
-    drive: f32,
+    inv_den: f32,
+    pub(crate) drive: f32,
 }
 
 impl Ladder {
     pub fn set(&mut self, fc: f32, res: f32, drive: f32, sr: f32) {
-        let fc = fc.clamp(10.0, sr * 0.45);
-        self.g = (PI * fc / sr).tan();
-        self.big_g = self.g / (1.0 + self.g);
-        self.g4 = self.big_g.powi(4);
-        self.k = res.clamp(0.0, 1.0) * 3.95;
+        let (gg, k) = Self::gk(fc, res, sr);
+        self.coefs(gg, k);
         self.drive = 1.0 + drive * 5.0;
+    }
+    /// One-pole gain `G = g / (1 + g)` (pre-warped) and feedback for a cutoff / resonance.
+    #[inline]
+    pub fn gk(fc: f32, res: f32, sr: f32) -> (f32, f32) {
+        let g = (PI * fc.clamp(10.0, sr * 0.45) / sr).tan();
+        (g / (1.0 + g), res.clamp(0.0, 1.0) * 3.95)
+    }
+    #[inline(always)]
+    pub fn coefs(&mut self, big_g: f32, k: f32) {
+        self.big_g = big_g;
+        self.g4 = big_g * big_g * big_g * big_g;
+        self.k = k;
+        self.inv_den = 1.0 / (1.0 + k * self.g4);
     }
     pub fn reset(&mut self) {
         self.s = [0.0; 4];
@@ -95,7 +127,7 @@ impl Ladder {
         let gg = self.big_g;
         let s = (1.0 - gg)
             * (gg * gg * gg * self.s[0] + gg * gg * self.s[1] + gg * self.s[2] + self.s[3]);
-        let u = (x - self.k * s) / (1.0 + self.k * self.g4);
+        let u = (x - self.k * s) * self.inv_den;
         let u = fast_tanh(u * self.drive) / self.drive.sqrt();
         let mut inp = u;
         let mut y = [0.0f32; 4];
@@ -181,8 +213,8 @@ impl Formant {
 pub struct Comb {
     buf: Vec<f32>,
     w: usize,
-    d: f32,
-    fb: f32,
+    pub(crate) d: f32,
+    pub(crate) fb: f32,
     damp: f32,
     lp: f32,
 }
@@ -231,8 +263,8 @@ impl Comb {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct AllpassChain {
     z: [f32; 8],
-    a: f32,
-    fb: f32,
+    pub(crate) a: f32,
+    pub(crate) fb: f32,
     last: f32,
 }
 
@@ -366,35 +398,54 @@ impl Biquad {
     }
 }
 
-const HB_C: usize = 10;
-const HB_N: usize = 2 * HB_C + 1;
+/// Half-band design: Kaiser-windowed sinc (beta 7) with `2 * HB_C + 1` taps. Flat to 20 kHz
+/// (-0.05 dB at 48 kHz) with more than 73 dB rejection above 30 kHz.
+const HB_C: usize = 22;
 
-fn halfband_taps() -> [f32; HB_N] {
-    let mut h = [0.0f32; HB_N];
+fn halfband_taps() -> [f32; 2 * HB_C + 1] {
+    // Kaiser window via the zeroth-order modified Bessel function.
+    fn i0(x: f64) -> f64 {
+        let (mut sum, mut term, mut k) = (1.0f64, 1.0f64, 1.0f64);
+        while term > 1e-12 * sum {
+            term *= (x / (2.0 * k)).powi(2);
+            sum += term;
+            k += 1.0;
+        }
+        sum
+    }
+    let n_taps = 2 * HB_C + 1;
+    let beta = 7.0f64;
+    let mut h = [0.0f32; 2 * HB_C + 1];
     for (i, t) in h.iter_mut().enumerate() {
-        let n = i as i32 - HB_C as i32;
-        let w = 0.42 - 0.5 * (2.0 * PI * i as f32 / (HB_N - 1) as f32).cos()
-            + 0.08 * (4.0 * PI * i as f32 / (HB_N - 1) as f32).cos();
+        let n = i as i64 - HB_C as i64;
+        let r = 2.0 * i as f64 / (n_taps - 1) as f64 - 1.0;
+        let w = i0(beta * (1.0 - r * r).max(0.0).sqrt()) / i0(beta);
         let v = if n == 0 {
             0.5
         } else if n % 2 == 0 {
             0.0
         } else {
-            (PI * n as f32 / 2.0).sin() / (PI * n as f32)
+            (std::f64::consts::PI * n as f64 / 2.0).sin() / (std::f64::consts::PI * n as f64)
         };
-        *t = v * w;
+        *t = (v * w) as f32;
     }
     h
 }
 
-/// 2x oversampler built from a windowed-sinc half-band FIR (latency: 10 samples at base rate).
+/// Polyphase 2x oversampler built from a half-band FIR. Only the non-zero (odd) taps are
+/// evaluated and histories are double-written so every dot product reads a contiguous slice.
+/// Latency: `LATENCY` samples at the base rate.
 #[derive(Clone, Debug)]
 pub struct Oversampler2x {
-    taps: [f32; HB_N],
-    up: [f32; HB_N],
-    down: [f32; HB_N],
-    pu: usize,
-    pd: usize,
+    /// odd taps, scaled by 2 for the zero-stuffed upsampler
+    c_up: [f32; HB_C],
+    c_dn: [f32; HB_C],
+    xh: [f32; 2 * HB_C],
+    xp: usize,
+    eh: [f32; 2 * HB_C],
+    ep: usize,
+    oh: [f32; 2 * HB_C],
+    op: usize,
 }
 
 impl Default for Oversampler2x {
@@ -403,56 +454,99 @@ impl Default for Oversampler2x {
     }
 }
 
+#[inline(always)]
+fn hist_push(h: &mut [f32; 2 * HB_C], p: &mut usize, x: f32) {
+    *p = if *p == 0 { HB_C - 1 } else { *p - 1 };
+    h[*p] = x;
+    h[*p + HB_C] = x;
+}
+
+#[inline(always)]
+fn dot(c: &[f32; HB_C], h: &[f32]) -> f32 {
+    let mut acc = 0.0;
+    for i in 0..HB_C {
+        acc += c[i] * h[i];
+    }
+    acc
+}
+
 impl Oversampler2x {
-    pub const LATENCY: usize = 10;
+    pub const LATENCY: usize = HB_C;
 
     pub fn new() -> Self {
+        let h = halfband_taps();
         Oversampler2x {
-            taps: halfband_taps(),
-            up: [0.0; HB_N],
-            down: [0.0; HB_N],
-            pu: 0,
-            pd: 0,
+            c_up: std::array::from_fn(|i| 2.0 * h[2 * i + 1]),
+            c_dn: std::array::from_fn(|i| h[2 * i + 1]),
+            xh: [0.0; 2 * HB_C],
+            xp: 0,
+            eh: [0.0; 2 * HB_C],
+            ep: 0,
+            oh: [0.0; 2 * HB_C],
+            op: 0,
         }
     }
     pub fn reset(&mut self) {
-        self.up = [0.0; HB_N];
-        self.down = [0.0; HB_N];
-    }
-    #[inline(always)]
-    fn fir(taps: &[f32; HB_N], hist: &[f32; HB_N], pos: usize) -> f32 {
-        // hist is a circular buffer; pos points at the newest sample; tap i has delay i
-        let at = |d: usize| hist[(pos + HB_N - d) % HB_N];
-        let mut acc = taps[HB_C] * at(HB_C);
-        let mut j = 1;
-        while j <= HB_C {
-            acc += taps[HB_C + j] * at(HB_C + j) + taps[HB_C - j] * at(HB_C - j);
-            j += 2;
-        }
-        acc
+        self.xh = [0.0; 2 * HB_C];
+        self.eh = [0.0; 2 * HB_C];
+        self.oh = [0.0; 2 * HB_C];
     }
     /// Process one base-rate sample through `f` running at 2x rate.
     #[inline]
     pub fn process<F: FnMut(f32) -> f32>(&mut self, x: f32, mut f: F) -> f32 {
-        let mut out = 0.0;
-        for phase in 0..2 {
-            // upsample: zero stuffing with gain 2
-            let inp = if phase == 0 { 2.0 * x } else { 0.0 };
-            self.pu = (self.pu + 1) % HB_N;
-            self.up[self.pu] = inp;
-            let hi = Self::fir(&self.taps, &self.up, self.pu);
-            let y = f(hi);
-            self.pd = (self.pd + 1) % HB_N;
-            self.down[self.pd] = y;
-            if phase == 0 {
-                out = Self::fir(&self.taps, &self.down, self.pd);
-            }
-        }
-        out
+        // upsample: the even phase is a pure delay (centre tap), the odd phase the odd taps
+        hist_push(&mut self.xh, &mut self.xp, x);
+        let up_e = self.xh[self.xp + HB_C / 2];
+        let up_o = dot(&self.c_up, &self.xh[self.xp..self.xp + HB_C]);
+        let de = f(up_e);
+        let d_o = f(up_o);
+        // downsample at the even phase: centre tap on the even history, odd taps on the odd one
+        hist_push(&mut self.eh, &mut self.ep, de);
+        let y =
+            0.5 * self.eh[self.ep + HB_C / 2] + dot(&self.c_dn, &self.oh[self.op..self.op + HB_C]);
+        hist_push(&mut self.oh, &mut self.op, d_o);
+        y
+    }
+}
+
+/// First-order antiderivative anti-aliasing for `tanh` (ADAA1): the input drive of the
+/// state-variable filter sits outside its feedback loop, so this removes most of the aliasing of
+/// the saturation at the cost of half a sample of delay.
+#[derive(Clone, Copy, Debug, Default)]
+struct TanhAdaa {
+    x1: f32,
+    f1: f32,
+}
+
+impl TanhAdaa {
+    #[inline(always)]
+    fn ln_cosh(x: f32) -> f32 {
+        let a = x.abs();
+        // ln(cosh x) = |x| + ln(1 + e^-2|x|) - ln 2, accurate and overflow free
+        a + (-2.0 * a).exp().ln_1p() - std::f32::consts::LN_2
+    }
+    #[inline(always)]
+    fn tick(&mut self, x: f32) -> f32 {
+        let fx = Self::ln_cosh(x);
+        let dx = x - self.x1;
+        let y = if dx.abs() < 1.0e-4 {
+            fast_tanh(0.5 * (x + self.x1))
+        } else {
+            (fx - self.f1) / dx
+        };
+        self.x1 = x;
+        self.f1 = fx;
+        y
     }
 }
 
 /// Per-voice multi-mode filter.
+///
+/// Coefficients are given once per control block by `set` and ramped per sample inside
+/// `process`, so fast envelope or LFO sweeps are smooth instead of stepping at the block rate.
+/// A driven ladder runs 2x oversampled (its `tanh` sits inside the feedback loop). Whether it
+/// does is decided when the note starts (`os_ladder`), never mid-note, so drive can be
+/// modulated without switching paths and clicking.
 #[derive(Clone, Debug)]
 pub struct VoiceFilter {
     svf: Svf,
@@ -461,9 +555,15 @@ pub struct VoiceFilter {
     comb: Comb,
     ap: AllpassChain,
     os: Oversampler2x,
+    adaa: TanhAdaa,
     pub ty: u8,
+    /// Run the ladder 2x oversampled (set by the voice at note start).
+    pub os_ladder: bool,
     drive: f32,
-    use_os: bool,
+    primed: bool,
+    /// coefficient ramp: (g, k) for SVF / ladder, (delay, -) for comb, (a, -) for allpass
+    from: (f32, f32),
+    to: (f32, f32),
 }
 
 impl Default for VoiceFilter {
@@ -475,9 +575,13 @@ impl Default for VoiceFilter {
             comb: Comb::default(),
             ap: AllpassChain::default(),
             os: Oversampler2x::new(),
+            adaa: TanhAdaa::default(),
             ty: 0,
+            os_ladder: true,
             drive: 0.0,
-            use_os: false,
+            primed: false,
+            from: (0.0, 0.0),
+            to: (0.0, 0.0),
         }
     }
 }
@@ -490,9 +594,11 @@ impl VoiceFilter {
         self.comb.reset();
         self.ap.reset();
         self.os.reset();
+        self.adaa = TanhAdaa::default();
+        self.primed = false;
     }
 
-    /// Configure for the next block. `ty` indexes `params::FILTER_TYPES`.
+    /// Configure the target for the next block. `ty` indexes `params::FILTER_TYPES`.
     #[allow(clippy::too_many_arguments)]
     pub fn set(
         &mut self,
@@ -504,53 +610,91 @@ impl VoiceFilter {
         gender: f32,
         sr: f32,
     ) {
+        if ty != self.ty {
+            self.primed = false;
+        }
         self.ty = ty;
         self.drive = drive;
-        self.use_os = drive > 0.12;
-        match ty {
-            1..=5 => self.svf.set(cutoff, res, sr),
+        self.to = match ty {
+            1..=5 => Svf::gk(cutoff, res, sr),
             6..=8 => {
-                if self.use_os {
-                    self.ladder.set(cutoff, res, drive, sr * 2.0)
-                } else {
-                    self.ladder.set(cutoff, res, drive, sr)
-                }
+                self.ladder.drive = 1.0 + drive * 5.0;
+                Ladder::gk(cutoff, res, if self.os_ladder { sr * 2.0 } else { sr })
             }
-            9 => self.formant.set(vowel, gender, res, sr),
-            10 => self.comb.set(cutoff, res, sr),
-            11 => self.ap.set(cutoff, res, sr),
-            _ => {}
+            9 => {
+                self.formant.set(vowel, gender, res, sr);
+                (0.0, 0.0)
+            }
+            10 => {
+                self.comb.fb = res.clamp(0.0, 1.0) * 0.97;
+                self.comb.damp = 0.15;
+                ((sr / cutoff.max(20.0)).clamp(2.0, 4090.0), 0.0)
+            }
+            11 => {
+                let t = (PI * cutoff.clamp(20.0, sr * 0.45) / sr).tan();
+                self.ap.fb = res.clamp(0.0, 1.0) * 0.9;
+                ((t - 1.0) / (t + 1.0), 0.0)
+            }
+            _ => (0.0, 0.0),
+        };
+        if !self.primed {
+            self.from = self.to;
+            self.primed = true;
         }
     }
 
     pub fn process(&mut self, buf: &mut [f32]) {
-        let drive = self.drive;
+        let n = buf.len();
+        if n == 0 {
+            return;
+        }
+        let (g0, k0) = self.from;
+        let (g1, k1) = self.to;
+        let ramp = g0 != g1 || k0 != k1;
+        let inv = 1.0 / n as f32;
+        let lerp = |i: usize| {
+            let t = (i + 1) as f32 * inv;
+            (g0 + (g1 - g0) * t, k0 + (k1 - k0) * t)
+        };
         match self.ty {
             0 => {}
             1..=5 => {
                 let mode = self.ty - 1;
-                if drive > 0.0 {
-                    let g = 1.0 + drive * 3.0;
-                    for x in buf.iter_mut() {
-                        *x = self.svf.tick(fast_tanh(*x * g) / g.sqrt(), mode);
+                let drive = self.drive;
+                if !ramp {
+                    self.svf.coefs(g1, k1);
+                }
+                let g = 1.0 + drive * 3.0;
+                let comp = 1.0 / g.sqrt();
+                for (i, x) in buf.iter_mut().enumerate() {
+                    if ramp {
+                        let (g, k) = lerp(i);
+                        self.svf.coefs(g, k);
                     }
-                } else {
-                    for x in buf.iter_mut() {
-                        *x = self.svf.tick(*x, mode);
-                    }
+                    let v = if drive > 0.0 {
+                        self.adaa.tick(*x * g) * comp
+                    } else {
+                        *x
+                    };
+                    *x = self.svf.tick(v, mode);
                 }
             }
             6..=8 => {
                 let tap = self.ty - 6;
-                if self.use_os {
-                    let lad = &mut self.ladder;
-                    for x in buf.iter_mut() {
-                        *x = self.os.process(*x, |s| lad.tick(s, tap));
+                if !ramp {
+                    self.ladder.coefs(g1, k1);
+                }
+                for (i, x) in buf.iter_mut().enumerate() {
+                    if ramp {
+                        let (g, k) = lerp(i);
+                        self.ladder.coefs(g, k);
                     }
-                } else {
-                    for x in buf.iter_mut() {
-                        *x = self.ladder.tick(*x, tap);
-                    }
+                    *x = if self.os_ladder {
+                        let lad = &mut self.ladder;
+                        self.os.process(*x, |s| lad.tick(s, tap))
+                    } else {
+                        self.ladder.tick(*x, tap)
+                    };
                 }
             }
             9 => {
@@ -559,44 +703,70 @@ impl VoiceFilter {
                 }
             }
             10 => {
-                for x in buf.iter_mut() {
+                for (i, x) in buf.iter_mut().enumerate() {
+                    self.comb.d = lerp(i).0;
                     *x = self.comb.tick(*x);
                 }
             }
             _ => {
-                for x in buf.iter_mut() {
+                for (i, x) in buf.iter_mut().enumerate() {
+                    self.ap.a = lerp(i).0;
                     *x = self.ap.tick(*x);
                 }
             }
         }
+        self.from = self.to;
     }
 }
 
-/// Secondary SVF-only filter (serial).
+/// Secondary SVF-only filter (serial), with the same per-sample coefficient ramp.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Filter2 {
     svf: Svf,
     pub ty: u8,
+    primed: bool,
+    from: (f32, f32),
+    to: (f32, f32),
 }
 
 impl Filter2 {
     pub fn set(&mut self, ty: u8, cutoff: f32, res: f32, sr: f32) {
+        if ty != self.ty {
+            self.primed = false;
+        }
         self.ty = ty;
         if ty > 0 {
-            self.svf.set(cutoff, res, sr);
+            self.to = Svf::gk(cutoff, res, sr);
+            if !self.primed {
+                self.from = self.to;
+                self.primed = true;
+            }
         }
     }
     pub fn reset(&mut self) {
         self.svf.reset();
+        self.primed = false;
     }
     pub fn process(&mut self, buf: &mut [f32]) {
-        if self.ty == 0 {
+        if self.ty == 0 || buf.is_empty() {
             return;
         }
         let mode = self.ty - 1;
-        for x in buf.iter_mut() {
-            *x = self.svf.tick(*x, mode);
+        let ((g0, k0), (g1, k1)) = (self.from, self.to);
+        if g0 == g1 && k0 == k1 {
+            self.svf.coefs(g1, k1);
+            for x in buf.iter_mut() {
+                *x = self.svf.tick(*x, mode);
+            }
+        } else {
+            let inv = 1.0 / buf.len() as f32;
+            for (i, x) in buf.iter_mut().enumerate() {
+                let t = (i + 1) as f32 * inv;
+                self.svf.coefs(g0 + (g1 - g0) * t, k0 + (k1 - k0) * t);
+                *x = self.svf.tick(*x, mode);
+            }
         }
+        self.from = self.to;
     }
 }
 
@@ -685,6 +855,74 @@ mod tests {
             .map(|i| (y[i] - x[i - l]).abs())
             .fold(0.0, f32::max);
         assert!(err < 0.05, "err {err}");
+    }
+
+    /// Error (dB relative to the reference) of a resonant sweep driven by 32-sample control blocks
+    /// against the same filter recomputed every sample.
+    fn sweep_error_db(stepped: bool, ty: u8) -> f32 {
+        let sr = 48000.0;
+        let n = 24000;
+        let mut rng = crate::util::Rng::new(7);
+        let x: Vec<f32> = (0..n).map(|_| rng.bipolar() * 0.5).collect();
+        let cut = |i: usize| 80.0 * 128f32.powf(i as f32 / n as f32);
+        let mut r = VoiceFilter::default();
+        let mut yr = vec![0.0f32; n];
+        for i in 0..n {
+            r.set(ty, cut(i), 0.85, 0.0, 0.0, 0.0, sr);
+            let mut s = [x[i]];
+            r.process(&mut s);
+            yr[i] = s[0];
+        }
+        let mut b = VoiceFilter::default();
+        let mut yb = x.clone();
+        for (k, blk) in yb.chunks_mut(32).enumerate() {
+            let c = cut(k * 32 + blk.len() - 1);
+            if stepped {
+                // emulate block-rate stepping: snap the ramp start to the new target
+                b.set(ty, c, 0.85, 0.0, 0.0, 0.0, sr);
+                b.from = b.to;
+            } else {
+                b.set(ty, c, 0.85, 0.0, 0.0, 0.0, sr);
+            }
+            b.process(blk);
+        }
+        let err: f32 = (2000..n).map(|i| (yb[i] - yr[i]).powi(2)).sum();
+        let sig: f32 = (2000..n).map(|i| yr[i].powi(2)).sum();
+        10.0 * (err / sig).log10()
+    }
+
+    #[test]
+    fn block_rate_sweeps_follow_per_sample_sweeps() {
+        for ty in [1u8, 6, 10, 11] {
+            let ramp = sweep_error_db(false, ty);
+            let step = sweep_error_db(true, ty);
+            assert!(ramp < -50.0, "type {ty}: ramped sweep error {ramp:.1} dB");
+            assert!(
+                ramp < step - 15.0,
+                "type {ty}: ramp {ramp:.1} dB vs step {step:.1} dB"
+            );
+        }
+    }
+
+    #[test]
+    fn oversampler_rejects_images() {
+        // a 15 kHz sine through a squarer at 2x: the 30 kHz product must not fold back to 18 kHz
+        let sr = 48000.0;
+        let n = 1 << 14;
+        let f = sr * 5120.0 / n as f32; // bin-centred, 15 kHz
+        let x = sine(f, sr, n);
+        let mut os = Oversampler2x::new();
+        let y: Vec<f64> = x.iter().map(|&v| os.process(v, |s| s * s) as f64).collect();
+        let (mut re, mut im) = (y.clone(), vec![0.0f64; n]);
+        crate::util::fft(&mut re, &mut im, false);
+        let mag = |k: usize| (re[k] * re[k] + im[k] * im[k]).sqrt();
+        let alias = mag(n - 2 * 5120); // 48k - 30k = 18k
+        let dc = mag(0);
+        assert!(
+            20.0 * (alias / dc).log10() < -60.0,
+            "alias {:.1} dB",
+            20.0 * (alias / dc).log10()
+        );
     }
 
     #[test]

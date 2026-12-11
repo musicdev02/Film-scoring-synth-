@@ -526,6 +526,7 @@ param_table! { G, GLOBAL_PARAMS, NG;
     RevShimmer => lin("rev.shimmer", "Shimmer", 0.0, 1.0, 0.0, Unit::None, 3),
     RevFreeze => choice("rev.freeze", "Freeze", OFF_ON, 0),
     RevWidth => lin("rev.width", "Width", 0.0, 1.0, 1.0, Unit::None, 2),
+    RevBass => log("rev.bass", "Bass Decay", 0.25, 2.5, 1.0, Unit::Ratio, 4),
     // delay
     DlyReturn => lin("dly.return", "Delay Return", 0.0, 2.0, 0.5, Unit::None, 2),
     DlyTime => log("dly.time", "Delay Time", 1.0, 2000.0, 375.0, Unit::Ms, 3),
@@ -811,7 +812,7 @@ pub fn is_modulatable(layer_param: usize) -> bool {
 }
 
 /// One modulation matrix slot: any source to any layer parameter.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ModSlot {
     pub src: Src,
     pub via: Src,

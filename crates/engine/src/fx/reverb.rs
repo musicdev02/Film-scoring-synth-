@@ -1,6 +1,11 @@
 //! Large algorithmic reverb: 16-line feedback delay network with modulated lines, Hadamard
-//! mixing, in-loop allpass diffusion, early reflections, input diffusion, pre-delay, damping,
-//! low-cut, shimmer (octave-up feedback) and freeze.
+//! mixing, in-loop allpass diffusion, early reflections, input diffusion, pre-delay, low-cut,
+//! shimmer (octave-up feedback) and freeze.
+//!
+//! Decay is frequency dependent and consistent across the network (Jot's absorbent delay lines):
+//! every line gets its own gain and one-pole damping computed from its length, so the mid-band
+//! RT60 equals `decay`, the high-frequency RT60 is a fixed fraction of it (set by `damp`) and the
+//! bass RT60 is `decay * bass`, whatever the room size.
 
 use crate::util::{flush, sin_turns, DelayLine, TAU};
 
@@ -24,6 +29,8 @@ pub struct ReverbParams {
     pub shimmer: f32,
     pub freeze: bool,
     pub width: f32,
+    /// Low-frequency decay multiplier (below about 250 Hz).
+    pub bass: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -95,6 +102,9 @@ pub struct Reverb {
     /// smooth wash instead of a flutter of discrete repeats.
     loop_ap: Vec<Allpass>,
     damp_lp: [f32; N],
+    bass_lp: [f32; N],
+    damp_p: [f32; N],
+    bass_b: [f32; N],
     mod_ph: [f32; N],
     pre: [DelayLine; 2],
     ap_l: Vec<Allpass>,
@@ -167,6 +177,9 @@ impl Reverb {
                 .map(|ms| Allpass::new((ms * 0.001 * sr) as usize))
                 .collect(),
             damp_lp: [0.0; N],
+            bass_lp: [0.0; N],
+            damp_p: [0.0; N],
+            bass_b: [1.0; N],
             mod_ph: std::array::from_fn(|i| (i as f32 * 0.618_034).fract()),
             pre: [
                 DelayLine::new((sr * 0.6) as usize),
@@ -211,7 +224,11 @@ impl Reverb {
         }
         let target_freeze = if p.freeze { 1.0 } else { 0.0 };
         let fk = 1.0 - (-1.0 / (0.05 * sr)).exp();
-        let damp_k = (0.04 + 0.9 * p.damp * p.damp).clamp(0.0, 0.97); // one-pole: higher = darker
+        // RT60 at 8 kHz as a fraction of the mid-band RT60
+        let hf_ratio = (0.92 * (1.0 - 0.95 * p.damp.clamp(0.0, 1.0).powf(0.75))).max(0.04);
+        let cos_w = (TAU * 8000.0f32.min(0.45 * sr) / sr).cos();
+        let bass_k = 1.0 - (-TAU * 250.0 / sr).exp();
+        let bass = p.bass.clamp(0.1, 4.0);
         let hp_k = 1.0 - (-TAU * p.lowcut / sr).exp();
         let mod_amp = p.mod_depth * 0.0018 * sr; // up to ~1.8 ms
         let ap_g = 0.25 + 0.5 * p.diffusion;
@@ -225,7 +242,22 @@ impl Reverb {
         for i in 0..N {
             // the in-loop allpass adds its own delay to the recirculation time
             let loop_s = (lens[i] + LOOP_AP_MS[i] * 0.001 * sr) / sr;
-            self.gains[i] = 10.0f32.powf(-3.0 * loop_s / p.decay.max(0.1));
+            let decay = p.decay.max(0.1);
+            let g = 10.0f32.powf(-3.0 * loop_s / decay);
+            self.gains[i] = g;
+            // one-pole (1 - p) / (1 - p z^-1) whose loss at 8 kHz turns the line gain g into
+            // g^(1 / hf_ratio): solve |H(w)|^2 = a for p
+            let a = g.powf(2.0 * (1.0 / hf_ratio - 1.0));
+            self.damp_p[i] = if a >= 0.9999 {
+                0.0
+            } else {
+                let b = 1.0 - a * cos_w;
+                let c = 1.0 - a;
+                ((b - (b * b - c * c).max(0.0).sqrt()) / c).clamp(0.0, 0.995)
+            };
+            // low shelf: the bass band decays with gain g_lo instead of g
+            let g_lo = 10.0f32.powf(-3.0 * loop_s / (decay * bass));
+            self.bass_b[i] = g_lo / g - 1.0;
         }
         let rate_inc = p.mod_rate / sr;
         for s in 0..n {
@@ -270,14 +302,17 @@ impl Reverb {
             }
             ol *= 0.36;
             or *= 0.36;
-            // damping + in-loop diffusion + gain
+            // frequency-dependent absorption + in-loop diffusion + gain
             let mut z = [0.0f32; N];
-            let k = damp_k * (1.0 - fz);
             let lg = loop_g * (1.0 - fz);
+            let thaw = 1.0 - fz;
             for i in 0..N {
+                let k = self.damp_p[i] * thaw;
                 self.damp_lp[i] = flush(self.damp_lp[i] * k + y[i] * (1.0 - k));
-                let g = self.gains[i] * (1.0 - fz) + 0.99995 * fz;
-                z[i] = self.loop_ap[i].tick(self.damp_lp[i], lg) * g;
+                self.bass_lp[i] = flush(self.bass_lp[i] + bass_k * (y[i] - self.bass_lp[i]));
+                let shaped = self.damp_lp[i] + self.bass_b[i] * thaw * self.bass_lp[i];
+                let g = self.gains[i] * thaw + 0.99995 * fz;
+                z[i] = self.loop_ap[i].tick(shaped, lg) * g;
             }
             hadamard(&mut z);
             for i in 0..N {
@@ -326,6 +361,7 @@ mod tests {
             shimmer: 0.0,
             freeze: false,
             width: 1.0,
+            bass: 1.0,
         }
     }
 
@@ -352,6 +388,79 @@ mod tests {
 
     fn rms(x: &[f32]) -> f32 {
         (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt()
+    }
+
+    /// Octave-band T30 (Schroeder backward integration of a band-passed impulse response),
+    /// extrapolated to 60 dB.
+    fn band_rt(ir: &[f32], fc: f32) -> f32 {
+        use crate::filter::{Biquad, BqType};
+        let sr = 48000.0;
+        let (mut hp, mut lp, mut hp2, mut lp2) = (
+            Biquad::default(),
+            Biquad::default(),
+            Biquad::default(),
+            Biquad::default(),
+        );
+        hp.set(BqType::LowCut, fc / 1.41, 0.0, 0.707, sr);
+        hp2.set(BqType::LowCut, fc / 1.41, 0.0, 0.707, sr);
+        lp.set(BqType::HighCut, fc * 1.41, 0.0, 0.707, sr);
+        lp2.set(BqType::HighCut, fc * 1.41, 0.0, 0.707, sr);
+        let e: Vec<f64> = ir
+            .iter()
+            .map(|&x| (lp2.tick(lp.tick(hp2.tick(hp.tick(x))))) as f64)
+            .map(|y| y * y)
+            .collect();
+        let mut sch = vec![0.0f64; e.len()];
+        let mut acc = 0.0;
+        for i in (0..e.len()).rev() {
+            acc += e[i];
+            sch[i] = acc;
+        }
+        let db = |i: usize| 10.0 * (sch[i] / sch[0]).log10();
+        let t5 = (0..e.len()).find(|&i| db(i) < -5.0).unwrap();
+        let t35 = (0..e.len()).find(|&i| db(i) < -35.0).unwrap_or(e.len() - 1);
+        ((t35 - t5) as f32 / sr) * 2.0
+    }
+
+    #[test]
+    fn decay_is_consistent_across_bands_and_sizes() {
+        let rts = |decay: f32, damp: f32, bass: f32| {
+            let mut p = params();
+            p.decay = decay;
+            p.damp = damp;
+            p.bass = bass;
+            p.mod_depth = 0.0;
+            let (l, _) = run(&p, decay * 1.6 + 1.0, true);
+            [125.0, 500.0, 8000.0].map(|f| band_rt(&l, f))
+        };
+        let short = rts(3.0, 0.4, 1.0);
+        let long = rts(12.0, 0.4, 1.0);
+        for (r, decay) in [(short, 3.0), (long, 12.0)] {
+            assert!(
+                (r[1] / decay - 1.0).abs() < 0.12,
+                "mid RT {} for {decay}",
+                r[1]
+            );
+            assert!(
+                (r[0] / decay - 1.0).abs() < 0.12,
+                "bass RT {} for {decay}",
+                r[0]
+            );
+        }
+        // the HF decay is the same fraction of the decay time for short and long tails
+        let (hs, hl) = (short[2] / short[1], long[2] / long[1]);
+        assert!(
+            hs < 0.7 && (hs - hl).abs() < 0.08,
+            "HF ratio {hs:.2} vs {hl:.2}"
+        );
+        // heavy damping darkens the top without eating the mids
+        let dark = rts(12.0, 0.8, 1.0);
+        assert!(dark[2] / dark[1] < 0.4 && dark[1] > 10.0, "{dark:?}");
+        // bass multiplier
+        let warm = rts(4.0, 0.4, 2.0);
+        let thin = rts(4.0, 0.4, 0.5);
+        assert!(warm[0] > warm[1] * 1.3, "{warm:?}");
+        assert!(thin[0] < thin[1] * 0.85, "{thin:?}");
     }
 
     #[test]

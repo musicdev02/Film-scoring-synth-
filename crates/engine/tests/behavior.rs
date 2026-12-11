@@ -685,3 +685,108 @@ fn fuzz_all_presets_stay_finite() {
         let _ = G::MasterGain;
     }
 }
+
+#[test]
+fn live_routing_edits_keep_notes_sounding() {
+    use filmsynth_engine::preset::MacroMap;
+    let mut s = synth(&dry());
+    s.note_on(60, 100);
+    run(&mut s, 4800);
+    let voices = s.active_voices();
+    assert!(voices > 0);
+    // mod slot: LFO1 -> pitch, audible as vibrato, without retriggering the note
+    s.schedule(
+        0,
+        Event::SetModSlot {
+            layer: 0,
+            slot: 3,
+            value: ModSlot {
+                src: Src::Lfo1,
+                via: Src::None,
+                dst: L::Pitch as u16,
+                amount: 0.05,
+                curve: Curve::Linear,
+            },
+        },
+    );
+    // a slot aimed at a non-modulatable target is stored disabled
+    s.schedule(
+        0,
+        Event::SetModSlot {
+            layer: 0,
+            slot: 4,
+            value: ModSlot {
+                src: Src::Lfo1,
+                via: Src::None,
+                dst: L::Level as u16,
+                amount: 0.5,
+                curve: Curve::Linear,
+            },
+        },
+    );
+    let n = s.preset().macro_maps.len();
+    let map = MacroMap {
+        macro_idx: 0,
+        layer: -1,
+        param: G::MasterGain as u16,
+        amount: -0.5,
+    };
+    s.schedule(
+        0,
+        Event::SetMacroMap {
+            index: n as u8,
+            map,
+        },
+    );
+    run(&mut s, 4800);
+    assert_eq!(s.active_voices(), voices, "edits must not cut notes");
+    assert_eq!(s.preset().macro_maps.len(), n + 1);
+    assert_eq!(s.preset().layers[0].slots[3].src, Src::Lfo1);
+    assert_eq!(s.preset().layers[0].slots[4].src, Src::None);
+    // the new assignment acts: macro 1 up lowers the master gain
+    let before = run(&mut s, 9600);
+    s.set_macro(0, 1.0);
+    run(&mut s, 24000);
+    let after = run(&mut s, 9600);
+    let rms = |x: &[f32]| (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt();
+    assert!(
+        rms(&after) < rms(&before) * 0.7,
+        "{} {}",
+        rms(&before),
+        rms(&after)
+    );
+    s.schedule(0, Event::RemoveMacroMap { index: n as u8 });
+    run(&mut s, 256);
+    assert_eq!(s.preset().macro_maps.len(), n);
+}
+
+#[test]
+fn arp_step_edits_and_playhead() {
+    use filmsynth_engine::seq::ArpStep;
+    let mut p = dry();
+    p.choose("arp.mode_on", "arp").set("arp.steps", 4.0);
+    let mut s = synth(&p);
+    assert_eq!(s.arp_step(), None);
+    s.schedule(
+        0,
+        Event::SetArpStep {
+            index: 1,
+            step: ArpStep {
+                on: false,
+                ..ArpStep::default()
+            },
+        },
+    );
+    s.note_on(60, 100);
+    let mut seen = [false; 4];
+    for _ in 0..40 {
+        run(&mut s, 1200);
+        if let Some(i) = s.arp_step() {
+            seen[i] = true;
+        }
+    }
+    assert!(
+        seen.iter().all(|&x| x),
+        "playhead visits every step: {seen:?}"
+    );
+}

@@ -121,6 +121,12 @@ impl Arp {
         self.running
     }
 
+    /// Index of the step that fired last, while the sequencer runs (for a playhead display).
+    pub fn last_step(&self, steps: usize) -> Option<usize> {
+        (self.running && self.step_count > 0)
+            .then(|| ((self.step_count - 1) as usize) % steps.clamp(1, MAX_STEPS))
+    }
+
     pub fn note_on(&mut self, note: u8, vel: u8, latch: bool, now: u64) {
         if latch && self.phys == 0 {
             self.nheld = 0;

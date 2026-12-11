@@ -2,7 +2,7 @@
 
 use crate::fx::FxChain;
 use crate::params::*;
-use crate::preset::{Preset, MAX_LAYERS, NUM_ARTICULATIONS};
+use crate::preset::{MacroMap, Preset, MAX_LAYERS, NUM_ARTICULATIONS};
 use crate::seq::{Actions, Arp, ArpAction, ArpParams, ArpStep};
 use crate::tuning::Tuning;
 use crate::util::{sanitize, BLOCK};
@@ -64,7 +64,29 @@ pub enum Event {
     },
     SetArticulation(u8),
     SetBpm(f32),
+    /// Replace one mod-matrix slot of a layer (no voice is interrupted).
+    SetModSlot {
+        layer: u8,
+        slot: u8,
+        value: ModSlot,
+    },
+    /// Replace macro assignment `index`; `index` equal to the current count appends one.
+    SetMacroMap {
+        index: u8,
+        map: MacroMap,
+    },
+    RemoveMacroMap {
+        index: u8,
+    },
+    SetArpStep {
+        index: u8,
+        step: ArpStep,
+    },
 }
+
+/// Most macro assignments a preset can hold (storage is reserved up front, so edits on the audio
+/// thread never allocate).
+pub const MAX_MACRO_MAPS: usize = 64;
 
 #[derive(Clone, Copy)]
 struct Timed {
@@ -274,15 +296,8 @@ impl Synth {
         if p.layers.is_empty() {
             self.layers[0].active = true;
         }
-        self.lmaps.clear();
-        self.gmaps.clear();
-        for m in &p.macro_maps {
-            if m.layer == -1 {
-                self.gmaps.push((m.param, m.macro_idx, m.amount));
-            } else {
-                self.lmaps.push((m.layer, m.param, m.macro_idx, m.amount));
-            }
-        }
+        self.preset.macro_maps.reserve(MAX_MACRO_MAPS);
+        self.refresh_routing();
         self.arp_steps = p.arp_steps;
         self.art = 0;
         self.rebuild_targets();
@@ -292,16 +307,9 @@ impl Synth {
         });
         self.gcur = self.gtgt;
         self.geff = self.gtgt;
-        for (i, lr) in self.layers.iter_mut().enumerate() {
+        for lr in self.layers.iter_mut() {
             if lr.active {
                 lr.last_level = lr.tgt[L::Level as usize];
-            }
-            let d = &mut self.mod_dsts[i];
-            d.clear();
-            for s in lr.slots.iter() {
-                if s.src != Src::None && !d.contains(&s.dst) {
-                    d.push(s.dst);
-                }
             }
         }
         // tuning
@@ -312,6 +320,39 @@ impl Synth {
             v.pending = None;
         }
         self.arp.reset();
+    }
+
+    /// Derive the macro lookup tables, the mod-matrix destination lists and the per-layer drive
+    /// flag from the preset's assignments and the layers' slots. Allocation free as long as the
+    /// assignments fit `MAX_MACRO_MAPS`.
+    fn refresh_routing(&mut self) {
+        self.lmaps.clear();
+        self.gmaps.clear();
+        for m in &self.preset.macro_maps {
+            if m.layer == -1 {
+                self.gmaps.push((m.param, m.macro_idx, m.amount));
+            } else {
+                self.lmaps.push((m.layer, m.param, m.macro_idx, m.amount));
+            }
+        }
+        let drive = L::F1Drive as u16;
+        for (i, lr) in self.layers.iter_mut().enumerate() {
+            let d = &mut self.mod_dsts[i];
+            d.clear();
+            for s in lr.slots.iter() {
+                if s.src != Src::None && !d.contains(&s.dst) {
+                    d.push(s.dst);
+                }
+            }
+            // macros are excluded on purpose: they move slowly and a note started with the macro
+            // already up sees a non-zero drive at note start anyway
+            lr.drive_live = d.contains(&drive);
+        }
+    }
+
+    /// The step the arpeggiator / pulse sequencer played last, while it runs.
+    pub fn arp_step(&self) -> Option<usize> {
+        self.arp.last_step(self.geff[G::ArpSteps as usize] as usize)
     }
 
     fn rebuild_tuning(&mut self) {
@@ -649,6 +690,44 @@ impl Synth {
             Event::SetBpm(b) => {
                 self.gbase[G::Bpm as usize] = GLOBAL_PARAMS[G::Bpm as usize].clamp(b);
                 self.gtgt[G::Bpm as usize] = self.gbase[G::Bpm as usize];
+            }
+            Event::SetModSlot { layer, slot, value } => {
+                let (li, si) = (layer as usize, slot as usize);
+                if li < MAX_LAYERS && si < NSLOTS && (value.dst as usize) < NL {
+                    let mut v = value;
+                    if !is_modulatable(v.dst as usize) {
+                        v.src = Src::None;
+                    }
+                    self.layers[li].slots[si] = v;
+                    if let Some(l) = self.preset.layers.get_mut(li) {
+                        l.slots[si] = v;
+                    }
+                    self.refresh_routing();
+                }
+            }
+            Event::SetMacroMap { index, map } => {
+                let i = index as usize;
+                let n = if map.layer == -1 { NG } else { NL };
+                let maps = &mut self.preset.macro_maps;
+                if (map.param as usize) < n && map.macro_idx < 8 {
+                    if i < maps.len() {
+                        maps[i] = map;
+                    } else if i == maps.len() && i < MAX_MACRO_MAPS {
+                        maps.push(map);
+                    }
+                    self.refresh_routing();
+                }
+            }
+            Event::RemoveMacroMap { index } => {
+                if (index as usize) < self.preset.macro_maps.len() {
+                    self.preset.macro_maps.remove(index as usize);
+                    self.refresh_routing();
+                }
+            }
+            Event::SetArpStep { index, step } => {
+                if let Some(s) = self.arp_steps.get_mut(index as usize) {
+                    *s = step;
+                }
             }
         }
     }

@@ -290,6 +290,7 @@ impl FxChain {
                 shimmer: gi(G::RevShimmer),
                 freeze: gi(G::RevFreeze) > 0.5,
                 width: gi(G::RevWidth),
+                bass: gi(G::RevBass),
             },
             &rin_l[..n],
             &rin_r[..n],
