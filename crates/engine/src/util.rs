@@ -161,7 +161,7 @@ impl DcBlocker {
     }
 }
 
-/// Simple circular delay line with linear / allpass interpolation. Fixed capacity.
+/// Circular delay line with cubic Hermite interpolation. Fixed capacity.
 #[derive(Clone, Debug)]
 pub struct DelayLine {
     buf: Vec<f32>,
@@ -187,14 +187,26 @@ impl DelayLine {
         self.buf[self.pos] = x;
     }
     /// Read `d` samples back (d >= 0); d = 0 is the most recently pushed sample.
+    ///
+    /// 4-point cubic Hermite interpolation: unlike linear interpolation it keeps the top octave
+    /// when a modulated read position sits between samples (chorus, flanger, reverb lines), so
+    /// modulation does not dull the sound or add a fluttering low-pass. Falls back to linear for
+    /// d < 1, where the sample after the read point has not been written yet.
     #[inline(always)]
     pub fn read(&self, d: f32) -> f32 {
-        let d = d.clamp(0.0, (self.mask - 2) as f32);
+        let d = d.clamp(0.0, (self.mask - 3) as f32);
         let di = d as usize;
         let f = d - di as f32;
-        let a = self.buf[(self.pos.wrapping_sub(di)) & self.mask];
-        let b = self.buf[(self.pos.wrapping_sub(di + 1)) & self.mask];
-        a + (b - a) * f
+        let at = |k: usize| self.buf[(self.pos.wrapping_sub(k)) & self.mask];
+        let (y0, y1) = (at(di), at(di + 1));
+        if di == 0 {
+            return y0 + (y1 - y0) * f;
+        }
+        let (ym1, y2) = (at(di - 1), at(di + 2));
+        let c1 = 0.5 * (y1 - ym1);
+        let c2 = ym1 - 2.5 * y0 + 2.0 * y1 - 0.5 * y2;
+        let c3 = 0.5 * (y2 - ym1) + 1.5 * (y0 - y1);
+        ((c3 * f + c2) * f + c1) * f + y0
     }
     #[inline(always)]
     pub fn read_int(&self, d: usize) -> f32 {
@@ -285,6 +297,32 @@ pub fn magnitude_spectrum_rect(x: &[f32]) -> Vec<f64> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn delay_read_is_exact_on_integers_and_keeps_highs_between() {
+        let mut d = DelayLine::new(64);
+        for i in 0..40 {
+            d.push(i as f32);
+        }
+        assert_eq!(d.read(0.0), 39.0);
+        assert_eq!(d.read(5.0), 34.0);
+        assert!((d.read(5.5) - 33.5).abs() < 1e-5, "ramp is reproduced");
+        // a sine at 0.4 * Nyquist read half way between samples: linear interpolation loses
+        // 1.8 dB (cos(0.2 pi)), the cubic read must stay within 0.6 dB
+        let w = 0.4 * PI;
+        let mut d = DelayLine::new(64);
+        let (mut e_in, mut e_out) = (0.0f32, 0.0f32);
+        for i in 0..2000 {
+            let x = (w * i as f32).sin();
+            d.push(x);
+            if i > 100 {
+                e_in += x * x;
+                e_out += d.read(10.5).powi(2);
+            }
+        }
+        let db = 10.0 * (e_out / e_in).log10();
+        assert!(db > -0.6, "cubic read level {db} dB");
+    }
+
     use super::*;
 
     #[test]
