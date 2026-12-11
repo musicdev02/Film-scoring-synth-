@@ -330,12 +330,12 @@ impl Synth {
     /// Load a preset (allocates; call from a control thread or between blocks). Real-time hosts
     /// build a [`PreparedPreset`] elsewhere and hand it to [`Synth::install_preset`] instead.
     pub fn load_preset(&mut self, p: &Preset) {
-        drop(self.install_preset(PreparedPreset::new(p.clone())));
+        self.install_preset(&mut PreparedPreset::new(p.clone()));
     }
 
-    /// Switch to a prepared preset without allocating or freeing: the previous preset's data is
-    /// returned so the caller can drop it off the audio thread.
-    pub fn install_preset(&mut self, mut pp: PreparedPreset) -> PreparedPreset {
+    /// Switch to a prepared preset without allocating or freeing: the data is swapped, so on
+    /// return `pp` holds the previous preset for the caller to drop off the audio thread.
+    pub fn install_preset(&mut self, pp: &mut PreparedPreset) {
         std::mem::swap(&mut self.preset, &mut pp.preset);
         std::mem::swap(&mut self.tuning, &mut pp.tuning);
         std::mem::swap(&mut self.lmaps, &mut pp.lmaps);
@@ -381,7 +381,6 @@ impl Synth {
             v.pending = None;
         }
         self.arp.reset();
-        pp
     }
 
     /// Destinations of a layer's mod matrix (capacity reserved: no allocation).

@@ -26,7 +26,7 @@ const BLOCK: usize = 512;
 pub fn render(tracks: &[Track], opt: &Options) -> (Vec<f32>, Vec<f32>) {
     let last = tracks
         .iter()
-        .flat_map(|t| t.events.last().map(|e| e.0))
+        .flat_map(|t| t.events.iter().map(|e| e.0))
         .max()
         .unwrap_or(0);
     let min_len = last as usize + (opt.tail * opt.sample_rate) as usize;

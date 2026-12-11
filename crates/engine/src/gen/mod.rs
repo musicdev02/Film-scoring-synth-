@@ -249,9 +249,11 @@ impl Cine {
                 lp_cut = 400.0 * (1.0 + 40.0 * u0 * u0);
             }
         }
+        // sweep the filters sample by sample across the chunk (snap on the first chunk)
+        let glide = if self.t == 0.0 { 0 } else { n };
         for c in 0..2 {
-            self.bp[c].set(nz_cut, nz_q, sr);
-            self.lp[c].set(lp_cut.min(sr * 0.45), 0.2, sr);
+            self.bp[c].glide_to(nz_cut, nz_q, sr, glide);
+            self.lp[c].glide_to(lp_cut.min(sr * 0.45), 0.2, sr, glide);
         }
         if p.kind == KIND_GLITCH {
             self.render_glitch(out_l, out_r, amp0, amp1, vel);

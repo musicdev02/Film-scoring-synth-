@@ -40,20 +40,33 @@ The VST3 build passes Steinberg's `validator` from the VST3 SDK (47 of 47 tests)
 | **Header** | preset name and category, previous / next, live voice count, output level, stereo peak meters |
 | **Browser** | search by name, category or description; category chips; 44 factory presets plus your own (**Save as user preset**, stored in `<data dir>/FilmSynth/Presets`) |
 | **Perform** | spectrum analyser with a triggered oscilloscope, the preset's description, the 8 performance macros, and the 6 articulations (also on keyswitches C1 to F1) |
-| **Layers** | one card per layer: mix (level, pan, reverb / delay / chorus sends), filter (type, cutoff, resonance, envelope, drive), amp envelope with a live sketch, and four controls specific to the layer's engine (analog, wavetable, FM, additive, granular, physical, modal, cinematic) |
-| **Effects** | reverb (incl. shimmer and freeze), delay (mode, tempo sync), chorus, drive (mode), master width / bass mono / gain / ceiling |
-| **Keyboard** | play with the mouse (click higher on a key for softer, lower for louder); shows notes from your controller; keyswitch zone in gold; MOD (CC1) and EXP (CC11) strips |
+| **Layers** | add / remove layers (up to 8) and edit every layer parameter: engine, voice mode, unison, key / velocity / dynamics zones, all engine controls, filter 1 and filter 2, amp envelope, envelope 2, the 6-stage looping envelope 3, LFOs 1 to 3, tremolo; a user WAV loader for granular layers |
+| **Mod** | the 16-slot mod matrix of the selected layer (source, via, destination, amount, curve) and the macro routing table (any macro to any layer or global parameter) |
+| **Play** | arpeggiator / pulse sequencer with a 16-step editor (on, velocity, gate, transpose, chance, tie), tuning (A4, Scala `.scl` / `.kbm` loader), polyphony, voice stealing and keyswitches |
+| **Effects** | every effect with all its controls and an on / off switch for the inserts: reverb (incl. shimmer and freeze), delay, chorus, drive, bit crusher, 4-band EQ, transient shaper, flanger, phaser, auto-pan, compressor (insert or master position), master width / bass mono / gain / ceiling |
+| **Keyboard** | play with the mouse (click higher on a key for softer, lower for louder); shows notes from your controller; keyswitch zone in gold; PB (pitch bend, springs back), MOD (CC1), EXP (CC11) and SUS (sustain pedal) strips |
 
 Knobs: drag up / down (hold **Shift** for fine), scroll, double-click to reset.
 
-The macros, the articulation and the output level are host parameters, so they can be automated.
-Layer and effect edits change the current preset; the whole preset (with your edits) is saved in
-the DAW project, and a dot after the preset name marks unsaved changes. Loading a preset sets the
-macros back to 0, because presets are authored with every macro at 0.
+Host parameters (automatable, sample accurate): the 8 macros, the articulation, the output level,
+every global parameter (all effects, master, sequencer, tuning reference) and the core sound
+parameters of each of the 8 layers (mix, sends, pitch, engine core, filters, amp envelope, LFO
+rates). Editing one of these in the editor records automation; the rest of the patch (mod matrix,
+routing, envelopes 2 / 3, ...) is edited in the editor and saved with the preset. The whole preset
+(with your edits) is saved in the DAW project, and a dot after the preset name marks unsaved
+changes. Loading a preset leaves the macros where they are, so macro automation keeps working.
+
+The window can be resized by dragging its bottom-right corner (the size is saved with the project)
+and follows the host's display scale. It redraws only on input, on parameter changes and at up to
+30 frames per second while sound is playing, so an idle editor uses next to no CPU or GPU.
 
 | Layers | Effects |
 |--------|---------|
 | ![Layers](docs/images/layers.png) | ![Effects](docs/images/effects.png) |
+
+| Mod | Play |
+|-----|------|
+| ![Mod](docs/images/mod.png) | ![Play](docs/images/play.png) |
 
 ## Build and run (engine and CLI)
 
@@ -137,7 +150,7 @@ environment where this was written, so treat live playback as untested.
 | Microtonal | Quarter-Tone Pad (24-EDO via embedded Scala data) |
 | Hybrid | Trailer Dynamics (3 layers on a CC1 crossfade), FM Brass Hit |
 
-Macros are at 0 when a preset loads, so each patch sounds as authored; raising a macro moves the
+Presets are authored with every macro at 0; raising a macro moves the
 patch toward the named character. Keyswitches live at note 24 (+ articulation index) by default
 (`ks.base`). Several presets use CC1 for dynamics and CC11 for expression.
 
@@ -197,7 +210,6 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 * Screenshots and the VST3 validator run were made headless on Linux (Xvfb, software OpenGL); the
   plugin has not been tried in a DAW on macOS or Windows here. The macOS and Windows builds come
   from CI.
-* The editor window has a fixed size (1200 x 800 logical pixels).
 * No IR convolution reverb (the FDN reverb is the only reverb).
 * The bowed-string model is stable and in tune up to about 880 Hz fundamentals and degrades above
   roughly 1.7 kHz; it is meant for string registers.

@@ -17,5 +17,9 @@ path = "src/main.rs"
 [dependencies]
 filmsynth-engine = { path = "../engine" }
 nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de421011f41a6d10fc8c7a6084e4f4dee0143683", features = ["standalone"] }
-nih_plug_egui = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de421011f41a6d10fc8c7a6084e4f4dee0143683" }
+# The editor hosts egui itself (src/editor.rs, adapted from nih_plug_egui) so it can repaint
+# only when something changed instead of every frame. Same revisions nih_plug_egui pins.
+egui-baseview = { git = "https://github.com/BillyDM/egui-baseview.git", rev = "ec70c3fe6b2f070dcacbc22924431edbe24bd1c0", features = ["opengl", "default_fonts"] }
+baseview = { git = "https://github.com/RustAudio/baseview.git", rev = "9a0b42c09d712777b2edb4c5e0cb6baf21e988f0" }
+raw-window-handle = "0.5"
 crossbeam = "0.8"

@@ -1,10 +1,10 @@
 //! Custom-painted widgets and the colour theme.
 
-use filmsynth_engine::params::{PDef, Scale, Unit};
-use nih_plug_egui::egui::{
+use egui_baseview::egui::{
     self, epaint::PathShape, Align2, Color32, CornerRadius, FontId, Pos2, Rect, Response, Sense,
     Shape, Stroke, StrokeKind, Ui, Vec2,
 };
+use filmsynth_engine::params::{PDef, Scale, Unit, DIV_NAMES};
 use std::f32::consts::PI;
 
 pub mod col {
@@ -450,7 +450,16 @@ pub fn fmt_value(d: &PDef, v: f32) -> String {
             .collect::<Vec<_>>()
             .join(" ");
     }
+    if is_division(d) {
+        let i = (v.round().max(0.0) as usize).min(DIV_NAMES.len() - 1);
+        return if i == 0 {
+            "Free".into()
+        } else {
+            DIV_NAMES[i].into()
+        };
+    }
     match d.unit {
+        Unit::Semi if d.scale == Scale::Int => format!("{:+} st", v.round() as i64),
         Unit::Hz if d.min <= 0.0 && v < 1.0 => "Off".to_string(),
         Unit::Hz => {
             if v >= 1000.0 {
@@ -488,4 +497,11 @@ pub fn fmt_value(d: &PDef, v: f32) -> String {
         Unit::None if d.min < 0.0 => format!("{v:+.2}"),
         _ => d.display(v),
     }
+}
+
+/// Integer parameters that select a tempo division (index into `DIV_NAMES`).
+pub fn is_division(d: &PDef) -> bool {
+    d.scale == Scale::Int
+        && d.max as usize == DIV_NAMES.len() - 1
+        && (d.id.ends_with(".sync") || d.id == "arp.rate")
 }

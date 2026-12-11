@@ -188,12 +188,12 @@ impl Default for MultiEnv {
 }
 
 impl MultiEnv {
+    /// Start (or retrigger) from the current level, so a retrigger never steps.
     pub fn note_on(&mut self) {
         self.state = MState::Run;
         self.stage = 0;
         self.t = 0.0;
-        self.from = 0.0;
-        self.level = 0.0;
+        self.from = self.level;
         self.held = true;
     }
     pub fn note_off(&mut self) {
@@ -214,7 +214,11 @@ impl MultiEnv {
             guard += 1;
             match self.state {
                 MState::Idle => return 0.0,
-                MState::Hold => return self.level,
+                MState::Hold => {
+                    // follow level changes while holding, like the ADSR sustain
+                    self.level = p.levels[self.stage];
+                    return self.level;
+                }
                 MState::Release => {
                     let r = p.rel.max(1.0e-4);
                     let step = dt.min(r - self.t);
@@ -366,5 +370,63 @@ mod tests {
         e.note_on();
         let l = e.advance(&pr, 2.0);
         assert!((l - 0.5).abs() < 1e-5);
+    }
+
+    fn mp() -> MultiParams {
+        MultiParams {
+            times: [0.1; 6],
+            levels: [1.0, 0.5, 0.8, 0.2, 0.6, 0.0],
+            sus: 3,
+            loop_start: 1,
+            loop_end: 6,
+            looping: false,
+            rel: 0.2,
+        }
+    }
+
+    /// A retrigger (mono / legato re-attack) continues from the current level.
+    #[test]
+    fn multi_env_retrigger_does_not_step() {
+        let p = mp();
+        let mut e = MultiEnv::default();
+        e.note_on();
+        let before = e.advance(&p, 0.25);
+        assert!(before > 0.4);
+        e.note_on();
+        let after = e.advance(&p, 1.0e-4);
+        assert!((after - before).abs() < 0.01, "{before} -> {after}");
+    }
+
+    /// The hold level follows its parameter, and a loop keeps cycling while held.
+    #[test]
+    fn multi_env_hold_tracks_level_and_loops() {
+        let mut p = mp();
+        let mut e = MultiEnv::default();
+        e.note_on();
+        assert!((e.advance(&p, 1.0) - 0.8).abs() < 1e-6);
+        p.levels[2] = 0.3;
+        assert!((e.advance(&p, 0.01) - 0.3).abs() < 1e-6);
+        e.note_off();
+        e.advance(&p, 0.3);
+        assert_eq!(e.advance(&p, 0.01), 0.0);
+
+        let mut p = mp();
+        p.looping = true;
+        p.sus = 0;
+        p.loop_start = 2;
+        p.loop_end = 4;
+        let mut e = MultiEnv::default();
+        e.note_on();
+        let mut lo = 1.0f32;
+        let mut hi = 0.0f32;
+        for _ in 0..2000 {
+            let l = e.advance(&p, 0.001);
+            if e.stage >= 1 {
+                lo = lo.min(l);
+                hi = hi.max(l);
+            }
+        }
+        // stages 2..4 cycle between 0.2 and 0.8 for two seconds
+        assert!(lo < 0.25 && hi > 0.75, "{lo} {hi}");
     }
 }

@@ -5,7 +5,9 @@ use crate::util::Rng;
 
 pub const MAX_STEPS: usize = 16;
 const MAX_HELD: usize = 32;
-const MAX_ACTIONS: usize = 40;
+/// Room for a full step of the largest chord (a retrigger note-off, an eviction note-off and a
+/// note-on per held note) on top of a full set of pending note-offs.
+const MAX_ACTIONS: usize = 4 * MAX_HELD;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ArpStep {
@@ -220,7 +222,8 @@ impl Arp {
         }
         let dur = Self::step_duration(p, sr);
         let mut guard = 0;
-        while self.step_time(p, dur) <= nowf && guard < 8 {
+        // never start a step whose actions might not fit: it fires on the next call instead
+        while self.step_time(p, dur) <= nowf && guard < 8 && MAX_ACTIONS - out.n >= 3 * MAX_HELD {
             guard += 1;
             if self.nheld == 0 {
                 // nothing held: stop running once idle
@@ -255,7 +258,7 @@ impl Arp {
         order[..self.nheld].copy_from_slice(&self.held[..self.nheld]);
         let n = self.nheld;
         if p.pattern != 4 {
-            order[..n].sort_by_key(|h| h.0);
+            order[..n].sort_unstable_by_key(|h| h.0);
         }
         let gate = (p.gate * step.gate + if step.tie { 0.1 } else { 0.0 }).clamp(0.05, 1.5);
         let off_t = t + dur * gate as f64;
@@ -279,11 +282,18 @@ impl Arp {
                 this.pending_off[k] = this.pending_off[this.npend - 1];
                 this.npend -= 1;
             }
-            out.push(ArpAction::On(nn, vel));
-            if this.npend < MAX_HELD {
-                this.pending_off[this.npend] = (nn, off_t);
-                this.npend += 1;
+            // table full: end the note due first rather than leave the new one hanging
+            if this.npend == MAX_HELD {
+                let k = (0..this.npend)
+                    .min_by(|&a, &b| this.pending_off[a].1.total_cmp(&this.pending_off[b].1))
+                    .unwrap_or(0);
+                out.push(ArpAction::Off(this.pending_off[k].0));
+                this.pending_off[k] = this.pending_off[this.npend - 1];
+                this.npend -= 1;
             }
+            out.push(ArpAction::On(nn, vel));
+            this.pending_off[this.npend] = (nn, off_t);
+            this.npend += 1;
         };
         if p.mode == 2 || p.pattern == 5 {
             for k in 0..n {
@@ -467,5 +477,48 @@ mod tests {
         a = Actions::default();
         arp.tick(6000, &p, &steps, 48000.0, &mut a);
         assert!(!arp.is_running());
+    }
+
+    /// Big chords in pulse mode with overlapping gates: every note-on gets its note-off (no
+    /// action is dropped) and stopping leaves nothing sounding.
+    #[test]
+    fn big_overlapping_chords_never_hang() {
+        let sr = 48000.0;
+        let mut p = params(6);
+        p.mode = 2;
+        p.gate = 1.5;
+        let steps = [ArpStep::default(); MAX_STEPS];
+        let mut a = Arp::new(3);
+        for k in 0..MAX_HELD as u8 {
+            a.note_on(30 + 2 * k, 100, false, 0);
+        }
+        // octave transposition on odd steps so retriggers and new notes mix
+        let mut st = steps;
+        for (i, s) in st.iter_mut().enumerate() {
+            s.transpose = if i % 2 == 1 { 1 } else { 0 };
+        }
+        let mut sounding = [0i32; 128];
+        let mut out = Actions::default();
+        let mut now = 0u64;
+        for _ in 0..400 {
+            out.n = 0;
+            a.tick(now, &p, &st, sr, &mut out);
+            for act in out.iter() {
+                match *act {
+                    ArpAction::On(n, _) => sounding[n as usize] += 1,
+                    ArpAction::Off(n) => sounding[n as usize] -= 1,
+                }
+            }
+            assert!(sounding.iter().all(|c| (0..=1).contains(c)), "{sounding:?}");
+            now += a.next_event_in(now, &p, sr).clamp(1, 4800);
+        }
+        out.n = 0;
+        a.stop(&mut out);
+        for act in out.iter() {
+            if let ArpAction::Off(n) = *act {
+                sounding[n as usize] -= 1;
+            }
+        }
+        assert!(sounding.iter().all(|c| *c == 0), "{sounding:?}");
     }
 }

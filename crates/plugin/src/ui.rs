@@ -1,32 +1,47 @@
-//! The editor: header with preset navigation and meters, preset browser, PERFORM / LAYERS /
-//! EFFECTS pages, a spectrum visualiser and a playable keyboard.
+//! The editor: header with preset navigation and meters, preset browser, PERFORM / LAYERS / MOD /
+//! PLAY / EFFECTS pages, a spectrum visualiser, performance controls and a playable keyboard.
+//!
+//! The window is resizable (drag the bottom-right corner) and follows the host's DPI scale. The
+//! UI is only redrawn on input, on parameter / preset changes, and at up to 30 Hz while sound is
+//! playing, so an idle editor costs next to nothing.
 
+use crate::editor;
 use crate::presets::{self, Entry};
 use crate::widgets::{
     self, alpha, bold, caption, card, col, font, gradient_rect, mix, pill, MACRO_COLORS,
 };
-use crate::{FsParams, GuiMsg, Shared, SCOPE_LEN};
-use filmsynth_engine::params::{PDef, G, GLOBAL_PARAMS, L, LAYER_PARAMS, OSC_MODES};
-use filmsynth_engine::preset::{io, Preset, ARTICULATION_NAMES, MACRO_NAMES};
-use filmsynth_engine::util::fft;
-use nih_plug::prelude::{Editor, Param, ParamSetter};
-use nih_plug_egui::create_egui_editor;
-use nih_plug_egui::egui::{
+use crate::{read, write, FsParams, GuiMsg, Shared, SCOPE_LEN};
+use egui_baseview::egui::{
     self, Align2, Color32, Context, CornerRadius, FontData, FontDefinitions, FontFamily, Pos2,
     Rect, Sense, Shape, Stroke, StrokeKind, Ui, UiBuilder, Vec2,
 };
+use filmsynth_engine::params::{
+    is_modulatable, Curve, PDef, Scale, Src, CURVE_NAMES, G, GLOBAL_PARAMS, L, LAYER_PARAMS,
+    NSLOTS, OSC_MODES, SRC_NAMES,
+};
+use filmsynth_engine::preset::{
+    LayerPatch, MacroMap, Preset, ARTICULATION_NAMES, MACRO_NAMES, MAX_LAYERS,
+};
+use filmsynth_engine::synth::{PreparedPreset, MAX_MACRO_MAPS};
+use filmsynth_engine::tuning::Tuning;
+use filmsynth_engine::util::fft;
+use nih_plug::prelude::{Editor, Param, ParamSetter};
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub const WIDTH: u32 = 1200;
 pub const HEIGHT: u32 = 800;
+pub const MIN_W: u32 = 980;
+pub const MIN_H: u32 = 660;
 
 const HEADER_H: f32 = 68.0;
 const FOOTER_H: f32 = 132.0;
 const BROWSER_W: f32 = 268.0;
 const PAD: f32 = 16.0;
 const BANDS: usize = 160;
+/// Redraw interval while sound is playing.
+const ACTIVE_FRAME: Duration = Duration::from_millis(33);
 
 pub fn title_case(s: &str) -> String {
     s.split([' ', '_'])
@@ -42,14 +57,51 @@ pub fn title_case(s: &str) -> String {
         .join(" ")
 }
 
-/// (title, accent, [(parameter, bipolar)])
-type KnobGroup<'a> = (&'a str, Color32, Vec<(L, bool)>);
-
 #[derive(PartialEq, Clone, Copy)]
 enum Tab {
     Perform,
     Layers,
+    Mod,
+    Play,
     Effects,
+}
+
+/// An engine parameter edited by a control: global, or (layer, index).
+#[derive(Clone, Copy)]
+enum P {
+    G(usize),
+    L(usize, usize),
+}
+
+impl P {
+    fn def(self) -> &'static PDef {
+        match self {
+            P::G(g) => &GLOBAL_PARAMS[g],
+            P::L(_, i) => &LAYER_PARAMS[i],
+        }
+    }
+    fn layer_index(self) -> (i8, usize) {
+        match self {
+            P::G(g) => (-1, g),
+            P::L(l, i) => (l as i8, i),
+        }
+    }
+}
+
+/// Global parameters whose id starts with one of `prefixes`.
+fn globals(prefixes: &[&str]) -> Vec<P> {
+    (0..GLOBAL_PARAMS.len())
+        .filter(|&g| prefixes.iter().any(|p| GLOBAL_PARAMS[g].id.starts_with(p)))
+        .map(P::G)
+        .collect()
+}
+
+/// Parameters of layer `li` whose id starts with one of `prefixes`.
+fn layer_params(li: usize, prefixes: &[&str]) -> Vec<P> {
+    (0..LAYER_PARAMS.len())
+        .filter(|&i| prefixes.iter().any(|p| LAYER_PARAMS[i].id.starts_with(p)))
+        .map(|i| P::L(li, i))
+        .collect()
 }
 
 struct State {
@@ -60,60 +112,81 @@ struct State {
     cur: Preset,
     cur_index: Option<usize>,
     modified: bool,
-    json_dirty: bool,
+    /// GUI edits not yet written to the preset store (written when the mouse is released).
+    dirty: bool,
     gen_seen: u32,
+    /// Last observed value of every host parameter.
+    host_seen: Vec<f32>,
+    /// Host parameters with an open edit gesture.
+    gestures: Vec<usize>,
+    /// Bring the host parameters in line with `cur` on the next frame.
+    need_align: bool,
     search: String,
     cat: Option<String>,
     tab: Tab,
+    layer_sel: usize,
     spec: Vec<f32>,
     re: Vec<f64>,
     im: Vec<f64>,
     scope: Vec<f32>,
+    last_spec: Instant,
     saving: bool,
     save_name: String,
     status: Option<(String, Instant)>,
     mouse_note: Option<u8>,
     modwheel: f32,
     expression: f32,
+    bend: f32,
+    sustain: bool,
+    grain_path: String,
+    scl_path: String,
+    kbm_path: String,
 }
 
 pub fn create(params: Arc<FsParams>, shared: Arc<Shared>) -> Option<Box<dyn Editor>> {
     let lib = presets::load_library();
     let cats = presets::categories(&lib);
-    let cur = crate::stored_or_default(&params.preset_json.lock().unwrap());
+    let cur = params.current_preset();
+    let host_seen = params.engine.iter().map(|h| h.param.value()).collect();
     let state = State {
         cur_index: lib.iter().position(|e| e.preset.name == cur.name),
+        gen_seen: params.store.gen.load(Relaxed),
         params: params.clone(),
         shared,
         lib,
         cats,
         cur,
         modified: false,
-        json_dirty: false,
-        gen_seen: u32::MAX,
+        dirty: false,
+        host_seen,
+        gestures: Vec::new(),
+        need_align: true,
         search: String::new(),
         cat: None,
         tab: Tab::Perform,
+        layer_sel: 0,
         spec: vec![-120.0; BANDS],
         re: vec![0.0; SCOPE_LEN],
         im: vec![0.0; SCOPE_LEN],
         scope: vec![0.0; SCOPE_LEN],
+        last_spec: Instant::now(),
         saving: false,
         save_name: String::new(),
         status: None,
         mouse_note: None,
         modwheel: 0.0,
         expression: 1.0,
+        bend: 0.0,
+        sustain: false,
+        grain_path: String::new(),
+        scl_path: String::new(),
+        kbm_path: String::new(),
     };
-    create_egui_editor(
-        params.editor_state.clone(),
+    editor::create(
+        params.editor.clone(),
         state,
         |ctx, _| setup_style(ctx),
-        |ctx, setter, st| {
-            st.sync_from_host();
-            st.frame(ctx, setter);
-            ctx.request_repaint();
-        },
+        |ctx, setter, st| st.frame(ctx, setter),
     )
 }
 
@@ -181,34 +254,93 @@ fn setup_style(ctx: &Context) {
 }
 
 impl State {
-    /// Pick up a preset restored by the host (state load) while the editor is open.
-    fn sync_from_host(&mut self) {
-        let gen = self.shared.preset_gen.load(Relaxed);
+    /// Pick up a preset restored by the host and parameter changes made by the host (automation,
+    /// generic editor). Returns true if anything changed.
+    fn sync_from_host(&mut self) -> bool {
+        let mut changed = false;
+        let gen = self.params.store.gen.load(Relaxed);
         if gen != self.gen_seen {
             self.gen_seen = gen;
-            self.cur = crate::stored_or_default(&self.params.preset_json.lock().unwrap());
+            self.cur = self.params.current_preset();
             self.cur_index = self.lib.iter().position(|e| e.preset.name == self.cur.name);
             self.modified = false;
+            self.dirty = false;
+            self.need_align = true;
+            changed = true;
+        }
+        for (i, hp) in self.params.engine.iter().enumerate() {
+            let v = hp.param.value();
+            if v != self.host_seen[i] {
+                self.host_seen[i] = v;
+                changed = true;
+                let ev = hp.def().denorm(v);
+                if hp.layer < 0 {
+                    self.cur.global[hp.index as usize] = ev;
+                } else if let Some(l) = self.cur.layers.get_mut(hp.layer as usize) {
+                    l.p[hp.index as usize] = ev;
+                }
+            }
+        }
+        changed
+    }
+
+    /// Set every host parameter that differs from `cur` (layers the preset lacks get their
+    /// defaults), so automation lanes and the host's generic editor show the real sound.
+    fn align_host(&mut self, setter: &ParamSetter) {
+        self.end_gestures(setter);
+        for hp in &self.params.engine {
+            let d = hp.def();
+            let v = if hp.layer < 0 {
+                self.cur.global[hp.index as usize]
+            } else {
+                self.cur
+                    .layers
+                    .get(hp.layer as usize)
+                    .map_or(d.def, |l| l.p[hp.index as usize])
+            };
+            let n = d.norm(v);
+            if (hp.param.unmodulated_normalized_value() - n).abs() > 1e-5 {
+                setter.begin_set_parameter(&hp.param);
+                setter.set_parameter_normalized(&hp.param, n);
+                setter.end_set_parameter(&hp.param);
+            }
         }
     }
 
+    /// Hand a complete preset to the audio thread (built here, swapped in there) and make it
+    /// the stored state.
+    fn install(&mut self, p: Preset, setter: &ParamSetter) {
+        // a full queue means the audio thread is not running: the newest preset wins
+        drop(
+            self.shared
+                .presets_in
+                .force_push(Box::new(PreparedPreset::new(p.clone()))),
+        );
+        *write(&self.params.store.preset) = p.clone();
+        for t in &self.params.touched {
+            t.store(false, Relaxed);
+        }
+        self.cur = p;
+        self.dirty = false;
+        self.layer_sel = self.layer_sel.min(self.cur.layers.len().saturating_sub(1));
+        self.align_host(setter);
+    }
+
+    /// Load a library preset. The macros keep their values (they are performance controls,
+    /// possibly automated by the host).
     fn load(&mut self, idx: usize, setter: &ParamSetter) {
         let Some(e) = self.lib.get(idx) else { return };
         let p = e.preset.clone();
-        *self.params.preset_json.lock().unwrap() = io::to_json(&p);
-        *self.shared.pending.lock().unwrap() = Some(Box::new(p.clone()));
-        self.cur = p;
+        self.install(p, setter);
         self.cur_index = Some(idx);
         self.modified = false;
-        self.json_dirty = false;
-        // presets are authored with every macro at zero
-        for m in self.params.macros() {
-            if m.value() != 0.0 {
-                setter.begin_set_parameter(m);
-                setter.set_parameter(m, 0.0);
-                setter.end_set_parameter(m);
-            }
-        }
+    }
+
+    /// Re-install the edited preset (structural edits: layers, tuning).
+    fn reinstall(&mut self, setter: &ParamSetter) {
+        let p = self.cur.clone();
+        self.install(p, setter);
+        self.modified = true;
     }
 
     fn filtered(&self) -> Vec<usize> {
@@ -243,29 +375,63 @@ impl State {
         self.load(list[pos], setter);
     }
 
-    fn set_global(&mut self, g: usize, v: f32) {
-        let v = GLOBAL_PARAMS[g].clamp(v);
-        self.cur.global[g] = v;
-        self.shared.send(GuiMsg::Param {
-            layer: -1,
-            param: g as u16,
-            value: v,
-        });
-        self.modified = true;
-        self.json_dirty = true;
+    fn get(&self, p: P) -> f32 {
+        match p {
+            P::G(g) => self.cur.global[g],
+            P::L(l, i) => self
+                .cur
+                .layers
+                .get(l)
+                .map_or(LAYER_PARAMS[i].def, |x| x.p[i]),
+        }
     }
 
-    fn set_layer(&mut self, li: usize, i: usize, v: f32) {
-        let v = LAYER_PARAMS[i].clamp(v);
-        if let Some(l) = self.cur.layers.get_mut(li) {
-            l.p[i] = v;
+    /// Edit an engine parameter: through the host when it is a host parameter (so the edit is
+    /// recorded as automation), directly otherwise.
+    fn set(&mut self, setter: &ParamSetter, p: P, v: f32) {
+        let d = p.def();
+        let v = d.clamp(v);
+        match p {
+            P::G(g) => self.cur.global[g] = v,
+            P::L(l, i) => match self.cur.layers.get_mut(l) {
+                Some(x) => x.p[i] = v,
+                None => return,
+            },
+        }
+        self.modified = true;
+        self.dirty = true;
+        let (layer, idx) = p.layer_index();
+        if let Some(hi) = self.params.host_index(layer, idx) {
+            let hp = &self.params.engine[hi].param;
+            if !self.gestures.contains(&hi) {
+                setter.begin_set_parameter(hp);
+                self.gestures.push(hi);
+            }
+            setter.set_parameter_normalized(hp, d.norm(v));
+        } else {
             self.shared.send(GuiMsg::Param {
-                layer: li as i8,
-                param: i as u16,
+                layer,
+                param: idx as u16,
                 value: v,
             });
-            self.modified = true;
-            self.json_dirty = true;
+        }
+    }
+
+    /// Close edit gestures and commit GUI edits to the saved state once the mouse is up (a
+    /// cheap clone; the preset is serialised only when the host saves).
+    fn commit(&mut self, ctx: &Context, setter: &ParamSetter) {
+        if !ctx.input(|i| i.pointer.any_down()) {
+            self.end_gestures(setter);
+            if self.dirty {
+                self.dirty = false;
+                *write(&self.params.store.preset) = self.cur.clone();
+            }
+        }
+    }
+
+    fn end_gestures(&mut self, setter: &ParamSetter) {
+        for hi in self.gestures.drain(..) {
+            setter.end_set_parameter(&self.params.engine[hi].param);
         }
     }
 
@@ -276,12 +442,19 @@ impl State {
     // ------------------------------------------------------------------------------ frame
 
     fn frame(&mut self, ctx: &Context, setter: &ParamSetter) {
-        // commit GUI edits to the persisted state once the mouse is released
-        if self.json_dirty && !ctx.input(|i| i.pointer.any_down()) {
-            *self.params.preset_json.lock().unwrap() = io::to_json(&self.cur);
-            self.json_dirty = false;
+        self.shared.collect_garbage();
+        let changed = self.sync_from_host();
+        if self.need_align {
+            self.need_align = false;
+            self.align_host(setter);
         }
-        self.update_spectrum();
+        let playing = self.shared.voices.load(Relaxed) > 0
+            || self.shared.peak(0).max(self.shared.peak(1)) > 1e-4;
+        let active = playing || self.spec.iter().any(|s| *s > -110.0);
+        if active && self.last_spec.elapsed() >= ACTIVE_FRAME {
+            self.last_spec = Instant::now();
+            self.update_spectrum();
+        }
 
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(col::BG0))
@@ -325,7 +498,27 @@ impl State {
                 self.browser(ui, browser, setter);
                 self.main(ui, main, setter);
                 self.footer(ui, footer);
+                editor::resize_corner(
+                    ui,
+                    &self.params.editor,
+                    Vec2::new(MIN_W as f32, MIN_H as f32),
+                );
             });
+
+        self.commit(ctx, setter);
+
+        // input repaints by itself; otherwise redraw only when something changed or plays
+        if changed {
+            ctx.request_repaint();
+        } else if active {
+            ctx.request_repaint_after(ACTIVE_FRAME);
+        }
+        if let Some((_, t)) = &self.status {
+            let left = Duration::from_secs(4).saturating_sub(t.elapsed());
+            if !left.is_zero() {
+                ctx.request_repaint_after(left);
+            }
+        }
     }
 
     // ------------------------------------------------------------------------------ header
@@ -649,7 +842,7 @@ impl State {
                     .iter()
                     .position(|e| e.user && e.preset.name == name);
                 self.modified = false;
-                self.json_dirty = true;
+                self.dirty = true;
                 self.saving = false;
                 self.flash(format!("Saved \u{201C}{name}\u{201D}"));
             }
@@ -668,9 +861,11 @@ impl State {
             for (t, name) in [
                 (Tab::Perform, "Perform"),
                 (Tab::Layers, "Layers"),
+                (Tab::Mod, "Mod"),
+                (Tab::Play, "Play"),
                 (Tab::Effects, "Effects"),
             ] {
-                if pill(ui, &widgets::spaced(name), self.tab == t, col::GOLD, 112.0).clicked() {
+                if pill(ui, &widgets::spaced(name), self.tab == t, col::GOLD, 96.0).clicked() {
                     self.tab = t;
                 }
             }
@@ -705,8 +900,10 @@ impl State {
         let body = Rect::from_min_max(r.min + Vec2::new(0.0, 42.0), r.max);
         match self.tab {
             Tab::Perform => self.perform(ui, body, setter),
-            Tab::Layers => self.layers(ui, body),
-            Tab::Effects => self.effects(ui, body),
+            Tab::Layers => self.layers(ui, body, setter),
+            Tab::Mod => self.mod_page(ui, body, setter),
+            Tab::Play => self.play_page(ui, body, setter),
+            Tab::Effects => self.effects(ui, body, setter),
         }
     }
 
@@ -982,457 +1179,919 @@ impl State {
         }
     }
 
+    // ------------------------------------------------------------------------------ controls
+
+    /// A control for any engine parameter: a knob for continuous values, a menu for choices, a
+    /// number field for integers (note names for key ranges). Every control is one cell high,
+    /// so wrapped rows line up.
+    fn ctl(&mut self, ui: &mut Ui, setter: &ParamSetter, p: P, accent: Color32) {
+        let d = p.def();
+        let v = self.get(p);
+        let label = short_label(d.name);
+        match d.scale {
+            Scale::Lin | Scale::Log => {
+                let bip = d.min < 0.0 && d.max > 0.0;
+                let k = widgets::knob(
+                    ui,
+                    36.0,
+                    d.norm(v),
+                    d.norm(d.def),
+                    &label,
+                    &widgets::fmt_value(d, v),
+                    accent,
+                    bip,
+                );
+                if let Some(n) = k.value {
+                    self.set(setter, p, d.denorm(n));
+                }
+            }
+            Scale::Choice => {
+                let mut new = None;
+                cell(ui, &label, |ui| {
+                    egui::ComboBox::from_id_salt(("param", p.layer_index()))
+                        .width(CELL_W - 10.0)
+                        .height(320.0)
+                        .selected_text(widgets::fmt_value(d, v))
+                        .show_ui(ui, |ui| {
+                            for i in 0..d.choices.len() {
+                                let t = widgets::fmt_value(d, i as f32);
+                                if ui.selectable_label(v.round() as usize == i, t).clicked() {
+                                    new = Some(i as f32);
+                                }
+                            }
+                        });
+                });
+                if let Some(n) = new {
+                    self.set(setter, p, n);
+                }
+            }
+            Scale::Int => {
+                let mut x = v;
+                let is_note = matches!(
+                    p,
+                    P::L(_, i) if i == L::KeyLo as usize || i == L::KeyHi as usize
+                ) || matches!(p, P::G(g) if g == G::KsBase as usize);
+                cell(ui, &label, |ui| {
+                    let mut dv = egui::DragValue::new(&mut x)
+                        .range(d.min..=d.max)
+                        .speed(0.15);
+                    if is_note {
+                        dv = dv
+                            .custom_formatter(|n, _| note_name(n.round().clamp(0.0, 127.0) as u8))
+                            .custom_parser(parse_note);
+                    } else {
+                        dv = dv
+                            .custom_formatter(|n, _| widgets::fmt_value(d, n as f32))
+                            .custom_parser(|s| parse_int(d, s));
+                    }
+                    ui.add_sized([CELL_W - 10.0, 22.0], dv);
+                });
+                if x != v {
+                    self.set(setter, p, x);
+                }
+            }
+        }
+    }
+
+    /// A titled card holding a wrapped row of controls, with an optional on/off switch.
+    fn section(
+        &mut self,
+        ui: &mut Ui,
+        setter: &ParamSetter,
+        title: &str,
+        accent: Color32,
+        on: Option<P>,
+        ps: &[P],
+    ) {
+        section_frame(ui, |ui| {
+            let enabled = self.section_head(ui, setter, title, accent, on);
+            ui.horizontal_wrapped(|ui| {
+                if !enabled {
+                    ui.multiply_opacity(0.45);
+                }
+                for p in ps {
+                    self.ctl(ui, setter, *p, accent);
+                }
+            });
+        });
+    }
+
+    /// Section title plus its on/off switch; returns whether the section is on.
+    fn section_head(
+        &mut self,
+        ui: &mut Ui,
+        setter: &ParamSetter,
+        title: &str,
+        accent: Color32,
+        on: Option<P>,
+    ) -> bool {
+        let mut enabled = true;
+        ui.horizontal(|ui| {
+            ui.label(
+                egui::RichText::new(widgets::spaced(title))
+                    .font(bold(11.0))
+                    .color(accent),
+            );
+            if let Some(o) = on {
+                enabled = self.get(o) > 0.5;
+                if pill(
+                    ui,
+                    if enabled { "On" } else { "Off" },
+                    enabled,
+                    accent,
+                    48.0,
+                )
+                .on_hover_text("Bypass")
+                .clicked()
+                {
+                    self.set(setter, o, if enabled { 0.0 } else { 1.0 });
+                }
+            }
+        });
+        enabled
+    }
+
+    /// Layer selector; with `edit`, also add / remove buttons.
+    fn layer_strip(&mut self, ui: &mut Ui, r: Rect, setter: &ParamSetter, edit: bool) {
+        let n = self.cur.layers.len();
+        self.layer_sel = self.layer_sel.min(n.saturating_sub(1));
+        let mut sui = ui.new_child(UiBuilder::new().id_salt("layer-strip").max_rect(r));
+        sui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            for li in 0..n {
+                let name = format!("{}  {}", li + 1, self.cur.layers[li].name);
+                if pill(ui, &name, self.layer_sel == li, layer_color(li), 0.0).clicked() {
+                    self.layer_sel = li;
+                }
+            }
+            if !edit {
+                return;
+            }
+            if n < MAX_LAYERS
+                && pill(ui, "+  Add", false, col::GOLD, 0.0)
+                    .on_hover_text("Add a layer with default settings")
+                    .clicked()
+            {
+                let l = LayerPatch {
+                    name: format!("Layer {}", n + 1),
+                    ..LayerPatch::default()
+                };
+                self.cur.layers.push(l);
+                self.layer_sel = n;
+                self.reinstall(setter);
+            }
+            if n > 1
+                && pill(ui, "Remove", false, col::ROSE, 0.0)
+                    .on_hover_text("Remove the selected layer")
+                    .clicked()
+            {
+                self.remove_layer(self.layer_sel, setter);
+            }
+        });
+    }
+
+    fn remove_layer(&mut self, li: usize, setter: &ParamSetter) {
+        self.cur.layers.remove(li);
+        // routing that points at layers keeps pointing at the same layers
+        let fix = |l: &mut i8| -> bool {
+            if *l == li as i8 {
+                return false;
+            }
+            if *l > li as i8 {
+                *l -= 1;
+            }
+            true
+        };
+        self.cur.macro_maps.retain_mut(|m| fix(&mut m.layer));
+        for a in &mut self.cur.articulations {
+            a.overrides.retain_mut(|o| fix(&mut o.layer));
+        }
+        // user grain sources move with their layers
+        let paths: Vec<String> = {
+            let mut g = write(&self.params.store.grain_paths);
+            g.remove(li);
+            g.push(String::new());
+            g.clone()
+        };
+        for (i, path) in paths.iter().enumerate().skip(li) {
+            if let Ok((s, sr)) = crate::load_grain_wav(path) {
+                drop(self.shared.grains_in.force_push((i as u8, s, sr)));
+            }
+        }
+        self.reinstall(setter);
+    }
+
     // ------------------------------------------------------------------------------ layers
 
-    fn layers(&mut self, ui: &mut Ui, r: Rect) {
-        let n = self.cur.layers.len();
-        let mut child = ui.new_child(UiBuilder::new().id_salt("layers-page").max_rect(r));
+    fn layers(&mut self, ui: &mut Ui, r: Rect, setter: &ParamSetter) {
+        let strip = Rect::from_min_size(r.min, Vec2::new(r.width(), 30.0));
+        self.layer_strip(ui, strip, setter, true);
+        let li = self.layer_sel;
+        if li >= self.cur.layers.len() {
+            return;
+        }
+        let accent = layer_color(li);
+        let body = Rect::from_min_max(r.min + Vec2::new(0.0, 40.0), r.max);
+        let mut child = ui.new_child(UiBuilder::new().id_salt("layers-page").max_rect(body));
         egui::ScrollArea::vertical()
-            .id_salt("layers-scroll")
+            .id_salt(("layer-scroll", li))
             .auto_shrink([false, false])
             .show(&mut child, |ui| {
-                for li in 0..n {
-                    let w = ui.available_width() - 4.0;
-                    let (lr, _) = ui.allocate_exact_size(Vec2::new(w, 226.0), Sense::hover());
-                    self.layer_card(ui, lr, li);
-                    ui.add_space(10.0);
+                let l = |ps: &[L]| ps.iter().map(|p| P::L(li, *p as usize)).collect::<Vec<_>>();
+                section_frame(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            egui::RichText::new(widgets::spaced("Layer name"))
+                                .font(bold(11.0))
+                                .color(accent),
+                        );
+                        let mut name = self.cur.layers[li].name.clone();
+                        if ui
+                            .add(egui::TextEdit::singleline(&mut name).desired_width(220.0))
+                            .changed()
+                        {
+                            self.cur.layers[li].name = name;
+                            self.modified = true;
+                            self.dirty = true;
+                        }
+                    });
+                });
+                self.section(
+                    ui,
+                    setter,
+                    "Voice",
+                    accent,
+                    None,
+                    &l(&[
+                        L::OscMode,
+                        L::VoiceMode,
+                        L::Uni,
+                        L::Detune,
+                        L::Spread,
+                        L::Phase,
+                        L::Glide,
+                        L::Transpose,
+                        L::Tune,
+                        L::Pitch,
+                        L::PbRange,
+                        L::VelSens,
+                        L::Gain,
+                        L::VoicePan,
+                        L::Drift,
+                    ]),
+                );
+                self.section(
+                    ui,
+                    setter,
+                    "Mix",
+                    col::BLUE,
+                    None,
+                    &l(&[L::Level, L::Pan, L::SendRev, L::SendDly, L::SendCho]),
+                );
+                self.section(
+                    ui,
+                    setter,
+                    "Key, velocity and dynamics zones",
+                    col::GOLD,
+                    None,
+                    &l(&[
+                        L::KeyLo,
+                        L::KeyHi,
+                        L::VelLo,
+                        L::VelHi,
+                        L::DynSrc,
+                        L::DynLo,
+                        L::DynHi,
+                        L::DynFade,
+                        L::ArtMask,
+                    ]),
+                );
+                let mode = OSC_MODES
+                    [(self.get(P::L(li, L::OscMode as usize)) as usize).min(OSC_MODES.len() - 1)];
+                let prefixes: &[&str] = match mode {
+                    "analog" => &["a."],
+                    "wavetable" => &["wt."],
+                    "fm" => &["fm."],
+                    "additive" => &["add."],
+                    "granular" => &["gr."],
+                    "string" | "bowed" | "blown" => &["phy."],
+                    "modal" => &["md.", "phy.decay", "phy.damp", "phy.bright"],
+                    _ => &["cine."],
+                };
+                self.section(
+                    ui,
+                    setter,
+                    &format!("{} engine", title_case(mode)),
+                    accent,
+                    None,
+                    &layer_params(li, prefixes),
+                );
+                if mode == "granular" {
+                    self.grain_loader(ui, setter, li, accent);
                 }
+                self.section(
+                    ui,
+                    setter,
+                    "Filter 1",
+                    col::TEAL,
+                    None,
+                    &layer_params(li, &["f1."]),
+                );
+                self.section(
+                    ui,
+                    setter,
+                    "Filter 2",
+                    col::TEAL,
+                    None,
+                    &layer_params(li, &["f2."]),
+                );
+                self.section(
+                    ui,
+                    setter,
+                    "Amp envelope",
+                    col::GOLD,
+                    None,
+                    &l(&[L::AmpA, L::AmpD, L::AmpS, L::AmpR, L::AmpCurve]),
+                );
+                self.section(
+                    ui,
+                    setter,
+                    "Envelope 2",
+                    col::AMBER,
+                    None,
+                    &layer_params(li, &["e2."]),
+                );
+                self.section(
+                    ui,
+                    setter,
+                    "Envelope 3  (6-stage, looping)",
+                    col::AMBER,
+                    None,
+                    &layer_params(li, &["e3."]),
+                );
+                for (k, c) in [(1, col::VIOLET), (2, col::BLUE), (3, col::ROSE)] {
+                    self.section(
+                        ui,
+                        setter,
+                        &format!("LFO {k}"),
+                        c,
+                        None,
+                        &layer_params(li, &[&format!("lfo{k}.")]),
+                    );
+                }
+                self.section(
+                    ui,
+                    setter,
+                    "Tremolo",
+                    col::VIOLET,
+                    None,
+                    &layer_params(li, &["trem."]),
+                );
             });
     }
 
-    /// A clickable selector for a choice / integer parameter; returns the new value.
-    fn choice_pill(
-        ui: &mut Ui,
-        at: Rect,
-        d: &PDef,
-        v: f32,
-        text: &str,
-        accent: Color32,
-        on: bool,
-    ) -> Option<f32> {
-        let mut pui = ui.new_child(UiBuilder::new().max_rect(at));
-        let resp = pill(&mut pui, text, on, accent, at.width()).on_hover_text(format!(
-            "{}: click for next, right-click for previous",
-            d.name
-        ));
-        let span = (d.max - d.min).round() as i32 + 1;
-        let step = if resp.clicked() {
-            1
-        } else if resp.secondary_clicked() {
-            -1
-        } else {
-            0
-        };
-        (step != 0).then(|| ((v - d.min).round() as i32 + step).rem_euclid(span) as f32 + d.min)
+    /// Path entry for a granular layer's user WAV source.
+    fn grain_loader(&mut self, ui: &mut Ui, setter: &ParamSetter, li: usize, accent: Color32) {
+        let cur = read(&self.params.store.grain_paths)
+            .get(li)
+            .cloned()
+            .unwrap_or_default();
+        section_frame(ui, |ui| {
+            ui.label(
+                egui::RichText::new(widgets::spaced("User grain source"))
+                    .font(bold(11.0))
+                    .color(accent),
+            );
+            ui.horizontal(|ui| {
+                let hint = if cur.is_empty() {
+                    "/path/to/sample.wav".to_string()
+                } else {
+                    cur.clone()
+                };
+                let te = ui.add(
+                    egui::TextEdit::singleline(&mut self.grain_path)
+                        .hint_text(hint)
+                        .desired_width(360.0),
+                );
+                let enter = te.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                if ui.button("Load WAV").clicked() || enter {
+                    self.load_grain(li, setter);
+                }
+            });
+            ui.label(
+                egui::RichText::new(if cur.is_empty() {
+                    "Loads a mono or stereo WAV and selects the \u{201C}user\u{201D} source.".into()
+                } else {
+                    format!("Loaded: {cur}")
+                })
+                .color(col::DIM)
+                .size(12.0),
+            );
+        });
     }
 
-    fn layer_card(&mut self, ui: &mut Ui, r: Rect, li: usize) {
-        let accent = MACRO_COLORS[(li * 3 + 4) % 8];
-        card(ui.painter(), r);
-        let lp = self.cur.layers[li].p;
-        let mode = (lp[L::OscMode as usize] as usize).min(OSC_MODES.len() - 1);
-        let p = ui.painter().clone();
-        let badge = r.min + Vec2::new(30.0, 32.0);
-        p.circle_filled(badge, 14.0, alpha(accent, 0.16));
-        p.circle_stroke(badge, 14.0, Stroke::new(1.5_f32, accent));
-        p.text(
-            badge,
-            Align2::CENTER_CENTER,
-            format!("{}", li + 1),
-            bold(13.0),
-            accent,
-        );
-        let name_g = ui.fonts(|f| {
-            f.layout(
-                self.cur.layers[li].name.clone(),
-                bold(15.0),
-                col::TEXT,
-                100.0,
-            )
+    fn load_grain(&mut self, li: usize, setter: &ParamSetter) {
+        let path = self.grain_path.trim().to_string();
+        match crate::load_grain_wav(&path) {
+            Ok((s, sr)) => {
+                drop(self.shared.grains_in.force_push((li as u8, s, sr)));
+                if let Some(slot) = write(&self.params.store.grain_paths).get_mut(li) {
+                    *slot = path.clone();
+                }
+                let d = &LAYER_PARAMS[L::GrSource as usize];
+                if let Some(u) = d.choice_index("user") {
+                    self.set(setter, P::L(li, L::GrSource as usize), u as f32);
+                }
+                self.flash(format!("Loaded {path}"));
+            }
+            Err(e) => self.flash(format!("Could not load: {e}")),
+        }
+    }
+
+    // ------------------------------------------------------------------------------ mod
+
+    fn mod_page(&mut self, ui: &mut Ui, r: Rect, setter: &ParamSetter) {
+        let strip = Rect::from_min_size(r.min, Vec2::new(r.width(), 30.0));
+        self.layer_strip(ui, strip, setter, false);
+        let li = self.layer_sel;
+        if li >= self.cur.layers.len() {
+            return;
+        }
+        let body = Rect::from_min_max(r.min + Vec2::new(0.0, 40.0), r.max);
+        let mut child = ui.new_child(UiBuilder::new().id_salt("mod-page").max_rect(body));
+        egui::ScrollArea::vertical()
+            .id_salt("mod-scroll")
+            .auto_shrink([false, false])
+            .show(&mut child, |ui| {
+                section_frame(ui, |ui| {
+                    ui.label(
+                        egui::RichText::new(widgets::spaced(&format!(
+                            "Mod matrix \u{00B7} layer {}",
+                            li + 1
+                        )))
+                        .font(bold(11.0))
+                        .color(layer_color(li)),
+                    );
+                    egui::Grid::new(("slots", li))
+                        .num_columns(6)
+                        .spacing([10.0, 4.0])
+                        .show(ui, |ui| {
+                            for h in ["", "Source", "Via", "Destination", "Amount", "Curve"] {
+                                ui.label(egui::RichText::new(h).color(col::DIM).size(12.0));
+                            }
+                            ui.end_row();
+                            for s in 0..NSLOTS {
+                                let old = self.cur.layers[li].slots[s];
+                                let mut v = old;
+                                ui.label(
+                                    egui::RichText::new(format!("{}", s + 1)).color(col::FAINT),
+                                );
+                                src_combo(ui, ("src", li, s), &mut v.src);
+                                src_combo(ui, ("via", li, s), &mut v.via);
+                                dst_combo(ui, ("dst", li, s), &mut v.dst);
+                                ui.add(
+                                    egui::DragValue::new(&mut v.amount)
+                                        .range(-1.0..=1.0)
+                                        .speed(0.005)
+                                        .fixed_decimals(3),
+                                );
+                                let mut c = v.curve as usize;
+                                name_combo(ui, ("curve", li, s), &CURVE_NAMES, &mut c, 90.0);
+                                v.curve = Curve::from_index(c);
+                                ui.end_row();
+                                if v != old {
+                                    self.cur.layers[li].slots[s] = v;
+                                    self.shared.send(GuiMsg::Slot {
+                                        layer: li as u8,
+                                        slot: s as u8,
+                                        value: v,
+                                    });
+                                    self.modified = true;
+                                    self.dirty = true;
+                                }
+                            }
+                        });
+                });
+                self.macro_routing(ui);
+            });
+    }
+
+    /// Macro -> parameter assignments (shared by all layers).
+    fn macro_routing(&mut self, ui: &mut Ui) {
+        section_frame(ui, |ui| {
+            ui.label(
+                egui::RichText::new(widgets::spaced("Macro routing"))
+                    .font(bold(11.0))
+                    .color(col::GOLD),
+            );
+            let nl = self.cur.layers.len();
+            let mut remove = None;
+            egui::Grid::new("macro-maps")
+                .num_columns(5)
+                .spacing([10.0, 4.0])
+                .show(ui, |ui| {
+                    for h in ["Macro", "Target", "Parameter", "Amount", ""] {
+                        ui.label(egui::RichText::new(h).color(col::DIM).size(12.0));
+                    }
+                    ui.end_row();
+                    for i in 0..self.cur.macro_maps.len() {
+                        let old = self.cur.macro_maps[i];
+                        let mut m = old;
+                        let mut mi = m.macro_idx as usize;
+                        name_combo(ui, ("mm-macro", i), &MACRO_NAMES, &mut mi, 100.0);
+                        m.macro_idx = mi as u8;
+                        let target = |l: i8| match l {
+                            -2 => "All layers".to_string(),
+                            -1 => "Global".to_string(),
+                            l => format!("Layer {}", l + 1),
+                        };
+                        egui::ComboBox::from_id_salt(("mm-target", i))
+                            .width(100.0)
+                            .selected_text(target(m.layer))
+                            .show_ui(ui, |ui| {
+                                for l in -2..nl as i8 {
+                                    ui.selectable_value(&mut m.layer, l, target(l));
+                                }
+                            });
+                        if (m.layer == -1) != (old.layer == -1) {
+                            m.param = if m.layer == -1 {
+                                G::RevReturn as u16
+                            } else {
+                                L::F1Cut as u16
+                            };
+                        }
+                        if m.layer == -1 {
+                            global_combo(ui, ("mm-param", i), &mut m.param);
+                        } else {
+                            let mut p = m.param;
+                            dst_combo(ui, ("mm-param", i), &mut p);
+                            m.param = p;
+                        }
+                        ui.add(
+                            egui::DragValue::new(&mut m.amount)
+                                .range(-1.0..=1.0)
+                                .speed(0.005)
+                                .fixed_decimals(3),
+                        );
+                        if ui
+                            .small_button("\u{2715}")
+                            .on_hover_text("Remove")
+                            .clicked()
+                        {
+                            remove = Some(i);
+                        }
+                        ui.end_row();
+                        if m != old {
+                            self.cur.macro_maps[i] = m;
+                            self.shared.send(GuiMsg::MacroMap {
+                                idx: i as u8,
+                                map: Some(m),
+                            });
+                            self.modified = true;
+                            self.dirty = true;
+                        }
+                    }
+                });
+            if let Some(i) = remove {
+                self.cur.macro_maps.remove(i);
+                self.shared.send(GuiMsg::MacroMap {
+                    idx: i as u8,
+                    map: None,
+                });
+                self.modified = true;
+                self.dirty = true;
+            }
+            let n = self.cur.macro_maps.len();
+            if n < MAX_MACRO_MAPS && ui.button("+  Add routing").clicked() {
+                let m = MacroMap {
+                    macro_idx: 0,
+                    layer: -2,
+                    param: L::F1Cut as u16,
+                    amount: 0.25,
+                };
+                self.cur.macro_maps.push(m);
+                self.shared.send(GuiMsg::MacroMap {
+                    idx: n as u8,
+                    map: Some(m),
+                });
+                self.modified = true;
+                self.dirty = true;
+            }
         });
-        p.galley(r.min + Vec2::new(52.0, 22.0), name_g, col::TEXT);
-        p.text(
-            r.min + Vec2::new(18.0, 62.0),
-            Align2::LEFT_TOP,
-            widgets::spaced(OSC_MODES[mode]),
-            bold(10.5),
-            accent,
-        );
+    }
 
-        let (lo, hi) = (lp[L::KeyLo as usize] as u8, lp[L::KeyHi as usize] as u8);
-        let range = if lo == 0 && hi >= 127 {
-            "Full keyboard".to_string()
-        } else {
-            format!("{}\u{2013}{}", note_name(lo), note_name(hi))
-        };
-        let vm = filmsynth_engine::params::VOICE_MODES[(lp[L::VoiceMode as usize] as usize).min(2)];
-        let info = [
-            ("Keys", range),
-            ("Voice", title_case(vm)),
-            ("Unison", format!("{}", lp[L::Uni as usize] as i32)),
-        ];
-        for (k, (a, b)) in info.iter().enumerate() {
-            let y = r.min.y + 86.0 + k as f32 * 18.0;
-            p.text(
-                Pos2::new(r.min.x + 18.0, y),
-                Align2::LEFT_TOP,
-                *a,
-                font(11.0),
-                col::FAINT,
-            );
-            p.text(
-                Pos2::new(r.min.x + 150.0, y),
-                Align2::RIGHT_TOP,
-                b,
-                font(11.5),
-                col::DIM,
-            );
-        }
-        // amp envelope sketch (log-ish time axis)
-        let g = Rect::from_min_size(
-            Pos2::new(r.min.x + 18.0, r.max.y - 64.0),
-            Vec2::new(132.0, 48.0),
-        );
-        p.rect_filled(g, CornerRadius::same(6), col::BG1);
-        let t = |s: f32| (1.0 + s * 4.0).ln();
-        let (a, d, sus, rel) = (
-            lp[L::AmpA as usize],
-            lp[L::AmpD as usize],
-            lp[L::AmpS as usize],
-            lp[L::AmpR as usize],
-        );
-        let hold = 0.6;
-        let total = t(a) + t(d) + hold + t(rel);
-        let sx = |x: f32| g.min.x + 6.0 + (g.width() - 12.0) * x / total;
-        let sy = |y: f32| g.max.y - 6.0 - (g.height() - 12.0) * y;
-        let pts = vec![
-            Pos2::new(sx(0.0), sy(0.0)),
-            Pos2::new(sx(t(a)), sy(1.0)),
-            Pos2::new(sx(t(a) + t(d)), sy(sus)),
-            Pos2::new(sx(t(a) + t(d) + hold), sy(sus)),
-            Pos2::new(sx(total), sy(0.0)),
-        ];
-        let mut m = egui::Mesh::default();
-        for (i, q) in pts.iter().enumerate() {
-            m.colored_vertex(*q, alpha(accent, 0.28));
-            m.colored_vertex(Pos2::new(q.x, sy(0.0)), alpha(accent, 0.02));
-            if i > 0 {
-                let k = (i * 2) as u32;
-                m.add_triangle(k - 2, k - 1, k);
-                m.add_triangle(k - 1, k + 1, k);
-            }
-        }
-        p.add(Shape::mesh(m));
-        p.add(Shape::line(pts, Stroke::new(1.6_f32, accent)));
+    // ------------------------------------------------------------------------------ play
 
-        // knob groups: two rows
-        let x0 = r.min.x + 172.0;
-        let wide = r.max.x - x0 - 12.0;
-        let row_h = 102.0;
-        let character: [L; 4] = match OSC_MODES[mode] {
-            "analog" => [L::Detune, L::Spread, L::Sub, L::Noise],
-            "wavetable" => [L::WtPos, L::WtFine, L::Detune, L::Spread],
-            "fm" => [L::FmFb, L::FmLevel2, L::FmLevel3, L::FmRatio2],
-            "additive" => [L::AddTilt, L::AddOdd, L::AddStretch, L::AddRipple],
-            "granular" => [L::GrDensity, L::GrSize, L::GrPosJit, L::GrPitchJit],
-            "string" | "bowed" | "blown" => [L::PhyBright, L::PhyDamp, L::PhyDecay, L::PhyPressure],
-            "modal" => [L::MdStrike, L::PhyDecay, L::MdStretch, L::PhyBright],
-            _ => [L::CineTone, L::CineDrive, L::CineNoise, L::CineSpan],
-        };
-        let groups: [KnobGroup; 4] = [
-            (
-                "Mix",
-                col::BLUE,
-                vec![
-                    (L::Level, false),
-                    (L::Pan, true),
-                    (L::SendRev, false),
-                    (L::SendDly, false),
-                    (L::SendCho, false),
-                ],
-            ),
-            (
-                "Filter",
-                col::TEAL,
-                vec![
-                    (L::F1Cut, false),
-                    (L::F1Res, false),
-                    (L::F1EnvAmt, true),
-                    (L::F1Drive, false),
-                ],
-            ),
-            (
-                "Amp envelope",
-                col::GOLD,
-                vec![
-                    (L::AmpA, false),
-                    (L::AmpD, false),
-                    (L::AmpS, false),
-                    (L::AmpR, false),
-                ],
-            ),
-            (
-                OSC_MODES[mode],
-                accent,
-                character
-                    .iter()
-                    .map(|c| (*c, matches!(c, L::AddOdd | L::MdStretch | L::WtFine)))
-                    .collect(),
-            ),
-        ];
-        let slot = wide / 9.0;
-        for (gi, (title, c, knobs)) in groups.iter().enumerate() {
-            let row = gi / 2;
-            let col_start = if gi % 2 == 0 {
-                0.0
-            } else if row == 0 {
-                5.0
+    fn play_page(&mut self, ui: &mut Ui, r: Rect, setter: &ParamSetter) {
+        let mut child = ui.new_child(UiBuilder::new().id_salt("play-page").max_rect(r));
+        egui::ScrollArea::vertical()
+            .id_salt("play-scroll")
+            .auto_shrink([false, false])
+            .show(&mut child, |ui| {
+                self.section(
+                    ui,
+                    setter,
+                    "Arpeggiator / pulse sequencer",
+                    col::TEAL,
+                    None,
+                    &globals(&["arp."]),
+                );
+                self.step_editor(ui);
+                self.tuning(ui, setter);
+                self.section(
+                    ui,
+                    setter,
+                    "Voices and keyswitches",
+                    col::BLUE,
+                    None,
+                    &[
+                        P::G(G::Polyphony as usize),
+                        P::G(G::Steal as usize),
+                        P::G(G::KsOn as usize),
+                        P::G(G::KsBase as usize),
+                    ],
+                );
+            });
+    }
+
+    fn step_editor(&mut self, ui: &mut Ui) {
+        let used = self.cur.global[G::ArpSteps as usize] as usize;
+        section_frame(ui, |ui| {
+            ui.label(
+                egui::RichText::new(widgets::spaced("Steps"))
+                    .font(bold(11.0))
+                    .color(col::TEAL),
+            );
+            egui::ScrollArea::horizontal()
+                .id_salt("steps-scroll")
+                .show(ui, |ui| {
+                    egui::Grid::new("arp-steps")
+                        .spacing([4.0, 4.0])
+                        .show(ui, |ui| {
+                            let rows = ["", "On", "Velocity", "Gate", "Transpose", "Chance", "Tie"];
+                            for (row, name) in rows.iter().enumerate() {
+                                ui.label(egui::RichText::new(*name).color(col::DIM).size(12.0));
+                                for i in 0..self.cur.arp_steps.len() {
+                                    let old = self.cur.arp_steps[i];
+                                    let mut s = old;
+                                    let w = [44.0, 22.0];
+                                    match row {
+                                        0 => {
+                                            let c = if i < used { col::TEXT } else { col::FAINT };
+                                            ui.label(
+                                                egui::RichText::new(format!("{}", i + 1)).color(c),
+                                            );
+                                        }
+                                        1 => {
+                                            ui.checkbox(&mut s.on, "");
+                                        }
+                                        2 => {
+                                            ui.add_sized(
+                                                w,
+                                                egui::DragValue::new(&mut s.vel)
+                                                    .range(0.0..=1.5)
+                                                    .speed(0.01)
+                                                    .fixed_decimals(2),
+                                            );
+                                        }
+                                        3 => {
+                                            ui.add_sized(
+                                                w,
+                                                egui::DragValue::new(&mut s.gate)
+                                                    .range(0.1..=2.0)
+                                                    .speed(0.01)
+                                                    .fixed_decimals(2),
+                                            );
+                                        }
+                                        4 => {
+                                            ui.add_sized(
+                                                w,
+                                                egui::DragValue::new(&mut s.transpose)
+                                                    .range(-24..=24)
+                                                    .speed(0.1),
+                                            );
+                                        }
+                                        5 => {
+                                            ui.add_sized(
+                                                w,
+                                                egui::DragValue::new(&mut s.prob)
+                                                    .range(0.0..=1.0)
+                                                    .speed(0.01)
+                                                    .fixed_decimals(2),
+                                            );
+                                        }
+                                        _ => {
+                                            ui.checkbox(&mut s.tie, "");
+                                        }
+                                    }
+                                    if s != old {
+                                        self.cur.arp_steps[i] = s;
+                                        self.shared.send(GuiMsg::ArpStep {
+                                            idx: i as u8,
+                                            step: s,
+                                        });
+                                        self.modified = true;
+                                        self.dirty = true;
+                                    }
+                                }
+                                ui.end_row();
+                            }
+                        });
+                });
+        });
+    }
+
+    /// Scala scale / keyboard mapping loader (the files' text is stored in the preset).
+    fn tuning(&mut self, ui: &mut Ui, setter: &ParamSetter) {
+        section_frame(ui, |ui| {
+            self.section_head(ui, setter, "Tuning", col::VIOLET, None);
+            ui.horizontal_wrapped(|ui| {
+                self.ctl(ui, setter, P::G(G::A4 as usize), col::VIOLET);
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("Scale (.scl)");
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.scl_path)
+                                .hint_text("/path/to/scale.scl")
+                                .desired_width(300.0),
+                        );
+                    });
+                    ui.horizontal(|ui| {
+                        ui.label("Mapping (.kbm)");
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.kbm_path)
+                                .hint_text("optional")
+                                .desired_width(285.0),
+                        );
+                    });
+                    ui.horizontal(|ui| {
+                        if ui.button("Load Scala").clicked() {
+                            self.load_scala(setter);
+                        }
+                        if self.cur.scl.is_some() && ui.button("Equal temperament").clicked() {
+                            self.cur.scl = None;
+                            self.cur.kbm = None;
+                            self.reinstall(setter);
+                            self.flash("12-tone equal temperament");
+                        }
+                    });
+                    let desc = match &self.cur.scl {
+                        Some(s) => format!(
+                            "Scale: {}{}",
+                            scl_description(s),
+                            if self.cur.kbm.is_some() {
+                                " (with mapping)"
+                            } else {
+                                ""
+                            }
+                        ),
+                        None => "12-tone equal temperament".into(),
+                    };
+                    ui.label(egui::RichText::new(desc).color(col::DIM).size(12.0));
+                });
+            });
+        });
+    }
+
+    fn load_scala(&mut self, setter: &ParamSetter) {
+        let rd =
+            |p: &str| std::fs::read_to_string(p.trim()).map_err(|e| format!("{}: {e}", p.trim()));
+        let res = rd(&self.scl_path).and_then(|scl| {
+            let kbm = if self.kbm_path.trim().is_empty() {
+                None
             } else {
-                4.0
+                Some(rd(&self.kbm_path)?)
             };
-            let gx = x0 + slot * col_start;
-            let gy = r.min.y + 14.0 + row as f32 * (row_h + 4.0);
-            let gw = slot * knobs.len() as f32;
-            p.text(
-                Pos2::new(gx + 8.0, gy),
-                Align2::LEFT_TOP,
-                widgets::spaced(title),
-                bold(10.0),
-                alpha(*c, 0.85),
-            );
-            p.line_segment(
-                [
-                    Pos2::new(gx + 8.0, gy + 15.0),
-                    Pos2::new(gx + gw - 8.0, gy + 15.0),
-                ],
-                Stroke::new(1.0_f32, alpha(col::LINE, 0.8)),
-            );
-            if *title == "Filter" {
-                let d = &LAYER_PARAMS[L::F1Type as usize];
-                let v = lp[L::F1Type as usize];
-                let text = widgets::fmt_value(d, v);
-                let w = ui.fonts(|f| {
-                    f.layout_no_wrap(text.clone(), bold(12.0), col::TEXT)
-                        .size()
-                        .x
-                }) + 22.0;
-                let at = Rect::from_min_size(Pos2::new(gx + 72.0, gy - 7.0), Vec2::new(w, 22.0));
-                if let Some(nv) = Self::choice_pill(ui, at, d, v, &text, *c, false) {
-                    self.set_layer(li, L::F1Type as usize, nv);
-                }
+            Tuning::from_scl(&scl, kbm.as_deref(), 440.0)?;
+            Ok((scl, kbm))
+        });
+        match res {
+            Ok((scl, kbm)) => {
+                let d = scl_description(&scl);
+                self.cur.scl = Some(scl);
+                self.cur.kbm = kbm;
+                self.reinstall(setter);
+                self.flash(format!("Tuning: {d}"));
             }
-            for (k, (pl, bip)) in knobs.iter().enumerate() {
-                let pi = *pl as usize;
-                let kr = Rect::from_min_size(
-                    Pos2::new(gx + slot * k as f32, gy + 22.0),
-                    Vec2::new(slot, row_h - 22.0),
-                );
-                let mut kui = ui.new_child(
-                    UiBuilder::new()
-                        .max_rect(kr)
-                        .layout(egui::Layout::top_down(egui::Align::Center)),
-                );
-                let d = &LAYER_PARAMS[pi];
-                let v = lp[pi];
-                let ko = widgets::knob(
-                    &mut kui,
-                    40.0,
-                    d.norm(v),
-                    d.norm(d.def),
-                    &short_label(d.name),
-                    &widgets::fmt_value(d, v),
-                    *c,
-                    *bip,
-                );
-                if let Some(nv) = ko.value {
-                    self.set_layer(li, pi, d.denorm(nv));
-                }
-            }
+            Err(e) => self.flash(format!("Could not load scale: {e}")),
         }
     }
 
     // ------------------------------------------------------------------------------ effects
 
-    fn effects(&mut self, ui: &mut Ui, r: Rect) {
-        let gap = PAD;
-        let row_h = (r.height() - 2.0 * gap) / 3.0;
-        let rows: [Rect; 3] = std::array::from_fn(|i| {
-            Rect::from_min_size(
-                Pos2::new(r.min.x, r.min.y + i as f32 * (row_h + gap)),
-                Vec2::new(r.width(), row_h),
-            )
-        });
-        let split = |row: Rect, frac: f32| {
-            let w = (row.width() - gap) * frac;
+    fn effects(&mut self, ui: &mut Ui, r: Rect, setter: &ParamSetter) {
+        let mut child = ui.new_child(UiBuilder::new().id_salt("fx-page").max_rect(r));
+        let g = |x: G| Some(P::G(x as usize));
+        let fx: [(&str, Color32, &[&str], Option<P>); 12] = [
+            ("Reverb", col::VIOLET, &["rev."], None),
+            ("Delay", col::BLUE, &["dly."], None),
+            ("Chorus", col::TEAL, &["chorus."], None),
+            ("Drive", col::AMBER, &["sat."], g(G::SatOn)),
+            ("Bit crusher", col::ROSE, &["bit."], g(G::BitOn)),
             (
-                Rect::from_min_size(row.min, Vec2::new(w, row.height())),
-                Rect::from_min_max(Pos2::new(row.min.x + w + gap, row.min.y), row.max),
-            )
-        };
-        self.fx_card(
-            ui,
-            rows[0],
-            "Reverb",
-            col::VIOLET,
-            &[
-                G::RevReturn,
-                G::RevPre,
-                G::RevSize,
-                G::RevDecay,
-                G::RevDamp,
-                G::RevLow,
-                G::RevModDepth,
-                G::RevShimmer,
-                G::RevWidth,
-            ],
-            &[G::RevFreeze],
-        );
-        let (a, b) = split(rows[1], 0.6);
-        self.fx_card(
-            ui,
-            a,
-            "Delay",
-            col::BLUE,
-            &[G::DlyReturn, G::DlyTime, G::DlyFb, G::DlyDamp, G::DlyToRev],
-            &[G::DlyMode, G::DlySync],
-        );
-        self.fx_card(
-            ui,
-            b,
-            "Chorus",
-            col::TEAL,
-            &[G::ChReturn, G::ChRate, G::ChDepth],
-            &[],
-        );
-        let (a, b) = split(rows[2], 0.5);
-        self.fx_card(
-            ui,
-            a,
-            "Drive",
-            col::AMBER,
-            &[G::SatDrive, G::SatTone, G::SatMix],
-            &[G::SatMode],
-        );
-        self.fx_card(
-            ui,
-            b,
-            "Master",
-            col::GOLD,
-            &[G::WidthAmt, G::WidthBass, G::MasterGain, G::Ceiling],
-            &[],
-        );
-    }
-
-    fn fx_card(
-        &mut self,
-        ui: &mut Ui,
-        r: Rect,
-        title: &str,
-        accent: Color32,
-        knobs: &[G],
-        choices: &[G],
-    ) {
-        card(ui.painter(), r);
-        caption(ui.painter(), r.min + Vec2::new(16.0, 14.0), title, accent);
-        // choice selectors in the caption row, right-aligned
-        let mut x = r.max.x - 14.0;
-        for g in choices.iter().rev() {
-            let gi = *g as usize;
-            let d = &GLOBAL_PARAMS[gi];
-            let v = self.cur.global[gi];
-            let text = if *g == G::DlySync {
-                if v < 0.5 {
-                    "Free".to_string()
-                } else {
-                    format!(
-                        "Sync {}",
-                        filmsynth_engine::params::DIV_NAMES[(v as usize).min(17)]
-                    )
+                "Equaliser",
+                col::GOLD,
+                &["eq1.", "eq2.", "eq3.", "eq4."],
+                g(G::EqOn),
+            ),
+            ("Transient shaper", col::AMBER, &["trans."], g(G::TrOn)),
+            ("Flanger", col::TEAL, &["flanger."], g(G::FlOn)),
+            ("Phaser", col::VIOLET, &["phaser."], g(G::PhOn)),
+            ("Auto-pan", col::BLUE, &["pan."], g(G::PanOn)),
+            ("Compressor", col::ROSE, &["comp."], g(G::CompOn)),
+            (
+                "Master",
+                col::GOLD,
+                &["master.gain", "master.ceiling", "width."],
+                None,
+            ),
+        ];
+        egui::ScrollArea::vertical()
+            .id_salt("fx-scroll")
+            .auto_shrink([false, false])
+            .show(&mut child, |ui| {
+                for (title, c, prefixes, on) in fx {
+                    let mut ps = globals(prefixes);
+                    if let Some(P::G(o)) = on {
+                        ps.retain(|p| !matches!(p, P::G(x) if *x == o));
+                    }
+                    self.section(ui, setter, title, c, on, &ps);
                 }
-            } else if *g == G::RevFreeze {
-                if v > 0.5 {
-                    "Freeze on".into()
-                } else {
-                    "Freeze".into()
-                }
-            } else {
-                widgets::fmt_value(d, v)
-            };
-            let w = ui.fonts(|f| {
-                f.layout_no_wrap(text.clone(), bold(12.0), col::TEXT)
-                    .size()
-                    .x
-            }) + 26.0;
-            let pr = Rect::from_min_size(Pos2::new(x - w, r.min.y + 8.0), Vec2::new(w, 26.0));
-            let on = *g == G::RevFreeze && v > 0.5;
-            if let Some(nv) = Self::choice_pill(ui, pr, d, v, &text, accent, on) {
-                self.set_global(gi, nv);
-            }
-            x -= w + 6.0;
-        }
-        let x0 = r.min.x + 8.0;
-        let slot = ((r.width() - 16.0) / knobs.len() as f32).min(104.0);
-        let dia = (r.height() - 86.0).clamp(36.0, 58.0);
-        for (k, g) in knobs.iter().enumerate() {
-            let gi = *g as usize;
-            let d = &GLOBAL_PARAMS[gi];
-            let v = self.cur.global[gi];
-            let kr = Rect::from_min_size(
-                Pos2::new(x0 + slot * k as f32, r.min.y + 44.0),
-                Vec2::new(slot, r.height() - 48.0),
-            );
-            let mut kui = ui.new_child(
-                UiBuilder::new()
-                    .max_rect(kr)
-                    .layout(egui::Layout::top_down(egui::Align::Center)),
-            );
-            let ko = widgets::knob(
-                &mut kui,
-                dia,
-                d.norm(v),
-                d.norm(d.def),
-                &short_label(d.name),
-                &widgets::fmt_value(d, v),
-                accent,
-                false,
-            );
-            if let Some(nv) = ko.value {
-                self.set_global(gi, d.denorm(nv));
-            }
-        }
+            });
     }
 
     // ------------------------------------------------------------------------------ footer
 
     fn footer(&mut self, ui: &mut Ui, r: Rect) {
         let inner = r.shrink2(Vec2::new(PAD, 14.0));
-        // mod wheel and expression strips
+        // pitch bend (springs back), mod wheel, expression, sustain pedal
+        let strips = [
+            (
+                "PB",
+                col::VIOLET,
+                "Pitch bend: drag, springs back on release",
+            ),
+            ("MOD", col::GOLD, "Mod wheel (CC 1)"),
+            ("EXP", col::TEAL, "Expression (CC 11)"),
+            ("SUS", col::ROSE, "Sustain pedal (CC 64): click to toggle"),
+        ];
         let mut x = inner.min.x;
-        for (i, (name, cc)) in [("MOD", 1u8), ("EXP", 11u8)].into_iter().enumerate() {
+        for (i, (name, c, tip)) in strips.into_iter().enumerate() {
             let sr =
                 Rect::from_min_size(Pos2::new(x, inner.min.y), Vec2::new(26.0, inner.height()));
+            let track = Rect::from_min_max(sr.min, Pos2::new(sr.max.x, sr.max.y - 14.0));
             let resp = ui.interact(sr, ui.id().with(("strip", i)), Sense::click_and_drag());
-            let val = if i == 0 {
-                &mut self.modwheel
-            } else {
-                &mut self.expression
-            };
-            if resp.dragged() || resp.clicked() {
-                if let Some(pp) = resp.interact_pointer_pos() {
-                    let track = sr.shrink2(Vec2::new(0.0, 4.0));
-                    let t = ((track.max.y - 14.0 - pp.y) / (track.height() - 14.0)).clamp(0.0, 1.0);
-                    if (t - *val).abs() > 1.0 / 254.0 {
-                        *val = t;
+            let at = resp
+                .interact_pointer_pos()
+                .map(|pp| ((track.max.y - pp.y) / track.height()).clamp(0.0, 1.0));
+            match i {
+                0 => {
+                    let b = match (resp.is_pointer_button_down_on(), at) {
+                        (true, Some(t)) => t * 2.0 - 1.0,
+                        _ => 0.0,
+                    };
+                    if b != self.bend {
+                        self.bend = b;
+                        self.shared.send(GuiMsg::PitchBend(b));
+                    }
+                }
+                1 | 2 => {
+                    if let (true, Some(t)) = (resp.dragged() || resp.clicked(), at) {
+                        let (val, cc) = if i == 1 {
+                            (&mut self.modwheel, 1)
+                        } else {
+                            (&mut self.expression, 11)
+                        };
+                        if (t - *val).abs() > 1.0 / 254.0 {
+                            *val = t;
+                            self.shared.send(GuiMsg::Cc {
+                                cc,
+                                val: (t * 127.0).round() as u8,
+                            });
+                        }
+                    }
+                }
+                _ => {
+                    if resp.clicked() {
+                        self.sustain = !self.sustain;
                         self.shared.send(GuiMsg::Cc {
-                            cc,
-                            val: (t * 127.0).round() as u8,
+                            cc: 64,
+                            val: if self.sustain { 127 } else { 0 },
                         });
                     }
                 }
             }
-            let v = *val;
+            // value range drawn: from the centre for the bend, from the bottom otherwise
+            let (lo, hi) = match i {
+                0 => {
+                    let t = 0.5 + 0.5 * self.bend;
+                    (t.min(0.5), t.max(0.5))
+                }
+                1 => (0.0, self.modwheel),
+                2 => (0.0, self.expression),
+                _ => (0.0, if self.sustain { 1.0 } else { 0.0 }),
+            };
             let p = ui.painter();
-            let track = Rect::from_min_max(sr.min, Pos2::new(sr.max.x, sr.max.y - 14.0));
             p.rect_filled(track, CornerRadius::same(6), col::BG1);
             p.rect_stroke(
                 track,
@@ -1440,16 +2099,27 @@ impl State {
                 Stroke::new(1.0_f32, col::LINE),
                 StrokeKind::Inside,
             );
-            let fill = Rect::from_min_max(
-                Pos2::new(track.min.x, track.max.y - track.height() * v),
-                track.max,
-            );
-            let c = if i == 0 { col::GOLD } else { col::TEAL };
-            p.rect_filled(fill.shrink(2.0), CornerRadius::same(4), alpha(c, 0.55));
+            let y = |t: f32| track.max.y - track.height() * t;
+            let fill =
+                Rect::from_min_max(Pos2::new(track.min.x, y(hi)), Pos2::new(track.max.x, y(lo)));
+            if hi > lo {
+                p.rect_filled(fill.shrink(2.0), CornerRadius::same(4), alpha(c, 0.55));
+            }
+            let mark = if i == 0 {
+                y(0.5 + 0.5 * self.bend)
+            } else {
+                y(hi)
+            };
             p.line_segment(
                 [
-                    Pos2::new(fill.min.x + 4.0, fill.min.y + 2.0),
-                    Pos2::new(fill.max.x - 4.0, fill.min.y + 2.0),
+                    Pos2::new(
+                        track.min.x + 4.0,
+                        mark.clamp(track.min.y + 2.0, track.max.y - 2.0),
+                    ),
+                    Pos2::new(
+                        track.max.x - 4.0,
+                        mark.clamp(track.min.y + 2.0, track.max.y - 2.0),
+                    ),
                 ],
                 Stroke::new(2.0_f32, c),
             );
@@ -1460,6 +2130,7 @@ impl State {
                 bold(9.5),
                 col::DIM,
             );
+            resp.on_hover_text(tip);
             x += 34.0;
         }
         let kb = Rect::from_min_max(Pos2::new(x + 6.0, inner.min.y), inner.max);
@@ -1469,12 +2140,11 @@ impl State {
     fn keyboard(&mut self, ui: &mut Ui, r: Rect) {
         const LO: u8 = 21; // A0
         const HI: u8 = 108; // C8
-        let is_black = |n: u8| matches!(n % 12, 1 | 3 | 6 | 8 | 10);
-        let whites: Vec<u8> = (LO..=HI).filter(|n| !is_black(*n)).collect();
-        let ww = r.width() / whites.len() as f32;
+        let w0 = white_index(LO);
+        let ww = r.width() / (white_index(HI) - w0 + 1) as f32;
         let bh = r.height() * 0.62;
         let white_rect = |n: u8| -> Rect {
-            let i = whites.iter().position(|w| *w == n).unwrap_or(0);
+            let i = white_index(n) - w0;
             Rect::from_min_size(
                 Pos2::new(r.min.x + i as f32 * ww, r.min.y),
                 Vec2::new(ww, r.height()),
@@ -1488,22 +2158,22 @@ impl State {
             )
         };
         let resp = ui.interact(r, ui.id().with("keyboard"), Sense::click_and_drag());
+        // constant-time hit test: the white key under x, then its black neighbours
         let hit = |pos: Pos2| -> Option<(u8, f32)> {
             if !r.contains(pos) {
                 return None;
             }
-            for n in LO..=HI {
-                if is_black(n) && black_rect(n).contains(pos) {
-                    let b = black_rect(n);
-                    return Some((n, (pos.y - b.min.y) / b.height()));
+            let wi = w0 + ((pos.x - r.min.x) / ww).floor().max(0.0) as i32;
+            let n = white_note(wi).clamp(LO, HI);
+            if pos.y < r.min.y + bh {
+                for b in [n.checked_add(1), n.checked_sub(1)].into_iter().flatten() {
+                    if (LO..=HI).contains(&b) && is_black(b) && black_rect(b).contains(pos) {
+                        let k = black_rect(b);
+                        return Some((b, (pos.y - k.min.y) / k.height()));
+                    }
                 }
             }
-            for &n in &whites {
-                if white_rect(n).contains(pos) {
-                    return Some((n, (pos.y - r.min.y) / r.height()));
-                }
-            }
-            None
+            Some((n, (pos.y - r.min.y) / r.height()))
         };
         let down = resp.is_pointer_button_down_on();
         let target = if down {
@@ -1525,8 +2195,7 @@ impl State {
         let ks_on = self.cur.global[G::KsOn as usize] > 0.5;
         let ks = self.cur.global[G::KsBase as usize] as u8;
         let held = |n: u8| self.shared.notes[n as usize].load(Relaxed);
-        // layer key ranges as a thin colour band above the keys
-        for &n in &whites {
+        for n in (LO..=HI).filter(|n| !is_black(*n)) {
             let k = white_rect(n).shrink2(Vec2::new(0.6, 0.0));
             let v = held(n);
             let is_ks = ks_on && n >= ks && n < ks + 6;
@@ -1545,14 +2214,7 @@ impl State {
             } else {
                 mix(base, Color32::from_rgb(160, 168, 184), 0.5)
             };
-            let mut m = egui::Mesh::default();
-            m.colored_vertex(k.left_top(), top);
-            m.colored_vertex(k.right_top(), top);
-            m.colored_vertex(k.right_bottom(), bot);
-            m.colored_vertex(k.left_bottom(), bot);
-            m.add_triangle(0, 1, 2);
-            m.add_triangle(0, 2, 3);
-            p.add(Shape::mesh(m));
+            gradient_rect(&p, k, top, bot);
             p.rect_stroke(
                 k,
                 CornerRadius {
@@ -1578,10 +2240,7 @@ impl State {
                 );
             }
         }
-        for n in LO..=HI {
-            if !is_black(n) {
-                continue;
-            }
+        for n in (LO..=HI).filter(|n| is_black(*n)) {
             let k = black_rect(n);
             let v = held(n);
             let is_ks = ks_on && n >= ks && n < ks + 6;
@@ -1597,32 +2256,21 @@ impl State {
             } else {
                 Color32::from_rgb(8, 9, 12)
             };
+            let round = CornerRadius {
+                nw: 0,
+                ne: 0,
+                sw: 3,
+                se: 3,
+            };
             p.rect_filled(
                 k.translate(Vec2::new(1.5, 2.0)),
-                CornerRadius {
-                    nw: 0,
-                    ne: 0,
-                    sw: 3,
-                    se: 3,
-                },
+                round,
                 Color32::from_black_alpha(110),
             );
-            let mut m = egui::Mesh::default();
-            m.colored_vertex(k.left_top(), bot);
-            m.colored_vertex(k.right_top(), bot);
-            m.colored_vertex(k.right_bottom(), top);
-            m.colored_vertex(k.left_bottom(), top);
-            m.add_triangle(0, 1, 2);
-            m.add_triangle(0, 2, 3);
-            p.add(Shape::mesh(m));
+            gradient_rect(&p, k, bot, top);
             p.rect_stroke(
                 k,
-                CornerRadius {
-                    nw: 0,
-                    ne: 0,
-                    sw: 3,
-                    se: 3,
-                },
+                round,
                 Stroke::new(1.0_f32, Color32::from_rgb(4, 4, 6)),
                 StrokeKind::Inside,
             );
@@ -1658,6 +2306,155 @@ impl State {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
     }
+}
+
+fn is_black(n: u8) -> bool {
+    matches!(n % 12, 1 | 3 | 6 | 8 | 10)
+}
+
+/// Index of the white key at or below note `n`, counted from C-1.
+fn white_index(n: u8) -> i32 {
+    const W: [i32; 12] = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6];
+    (n / 12) as i32 * 7 + W[(n % 12) as usize]
+}
+
+/// Note of the white key with index `wi` (inverse of [`white_index`]).
+fn white_note(wi: i32) -> u8 {
+    const N: [i32; 7] = [0, 2, 4, 5, 7, 9, 11];
+    let wi = wi.max(0);
+    ((wi / 7) * 12 + N[(wi % 7) as usize]).min(127) as u8
+}
+
+const CELL_W: f32 = 112.0;
+
+/// A labelled cell the height of a knob, for menus and number fields.
+fn cell(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui)) {
+    ui.allocate_ui_with_layout(
+        Vec2::new(CELL_W, 66.0),
+        egui::Layout::top_down(egui::Align::Center),
+        |ui| {
+            ui.set_min_size(Vec2::new(CELL_W, 66.0));
+            ui.add_space(10.0);
+            add(ui);
+            ui.label(egui::RichText::new(label).font(bold(12.0)).color(col::TEXT));
+        },
+    );
+}
+
+/// A full-width card for one group of controls.
+fn section_frame(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    egui::Frame::new()
+        .fill(col::PANEL)
+        .stroke(Stroke::new(1.0_f32, col::LINE))
+        .corner_radius(CornerRadius::same(10))
+        .inner_margin(12.0)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            add(ui);
+        });
+    ui.add_space(8.0);
+}
+
+fn layer_color(li: usize) -> Color32 {
+    MACRO_COLORS[(li * 3 + 4) % 8]
+}
+
+fn name_combo(ui: &mut Ui, id: impl std::hash::Hash, names: &[&str], i: &mut usize, w: f32) {
+    egui::ComboBox::from_id_salt(id)
+        .width(w)
+        .selected_text(title_case(names.get(*i).copied().unwrap_or("?")))
+        .show_ui(ui, |ui| {
+            for (k, n) in names.iter().enumerate() {
+                ui.selectable_value(i, k, title_case(n));
+            }
+        });
+}
+
+fn src_combo(ui: &mut Ui, id: impl std::hash::Hash, s: &mut Src) {
+    let mut i = *s as usize;
+    egui::ComboBox::from_id_salt(id)
+        .width(110.0)
+        .height(320.0)
+        .selected_text(title_case(SRC_NAMES[i]))
+        .show_ui(ui, |ui| {
+            for (k, n) in SRC_NAMES.iter().enumerate() {
+                ui.selectable_value(&mut i, k, title_case(n));
+            }
+        });
+    *s = Src::from_index(i);
+}
+
+/// Modulatable layer parameter.
+fn dst_combo(ui: &mut Ui, id: impl std::hash::Hash, dst: &mut u16) {
+    egui::ComboBox::from_id_salt(id)
+        .width(170.0)
+        .height(320.0)
+        .selected_text(if is_modulatable(*dst as usize) {
+            LAYER_PARAMS.get(*dst as usize).map_or("?", |d| d.name)
+        } else {
+            "\u{2014}"
+        })
+        .show_ui(ui, |ui| {
+            for (k, d) in LAYER_PARAMS.iter().enumerate() {
+                if is_modulatable(k) {
+                    ui.selectable_value(dst, k as u16, d.name);
+                }
+            }
+        });
+}
+
+fn global_combo(ui: &mut Ui, id: impl std::hash::Hash, dst: &mut u16) {
+    egui::ComboBox::from_id_salt(id)
+        .width(170.0)
+        .height(320.0)
+        .selected_text(GLOBAL_PARAMS.get(*dst as usize).map_or("?", |d| d.name))
+        .show_ui(ui, |ui| {
+            for (k, d) in GLOBAL_PARAMS.iter().enumerate() {
+                if !d.id.starts_with("macro.") && k != G::Bpm as usize {
+                    ui.selectable_value(dst, k as u16, d.name);
+                }
+            }
+        });
+}
+
+/// The description line of a Scala file (first non-comment line).
+fn scl_description(scl: &str) -> String {
+    scl.lines()
+        .map(str::trim)
+        .find(|l| !l.starts_with('!'))
+        .filter(|l| !l.is_empty())
+        .unwrap_or("untitled scale")
+        .to_string()
+}
+
+/// Parse an integer parameter typed as shown ("1/8T", "+3 st", "12").
+fn parse_int(d: &PDef, s: &str) -> Option<f64> {
+    let s = s.trim();
+    if widgets::is_division(d) {
+        if let Some(i) = filmsynth_engine::params::DIV_NAMES
+            .iter()
+            .position(|n| n.eq_ignore_ascii_case(s))
+        {
+            return Some(i as f64);
+        }
+    }
+    s.trim_end_matches(|c: char| c.is_alphabetic() || c == ' ')
+        .parse::<f64>()
+        .ok()
+}
+
+fn parse_note(s: &str) -> Option<f64> {
+    const N: [&str; 12] = [
+        "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
+    ];
+    let s = s.trim();
+    if let Ok(v) = s.parse::<f64>() {
+        return Some(v);
+    }
+    let split = s.find(|c: char| c == '-' || c.is_ascii_digit())?;
+    let (name, oct) = s.split_at(split);
+    let k = N.iter().position(|n| n.eq_ignore_ascii_case(name))? as f64;
+    Some((oct.parse::<f64>().ok()? + 1.0) * 12.0 + k)
 }
 
 fn chip(ui: &mut Ui, text: &str, selected: bool) -> egui::Response {
@@ -1700,7 +2497,7 @@ fn chip(ui: &mut Ui, text: &str, selected: bool) -> egui::Response {
     resp
 }
 
-fn apply_host<P: Param>(setter: &ParamSetter, p: &P, k: &widgets::KnobOut) {
+fn apply_host<T: Param>(setter: &ParamSetter, p: &T, k: &widgets::KnobOut) {
     if k.started {
         setter.begin_set_parameter(p);
     }
@@ -1770,7 +2567,117 @@ fn short_label(name: &str) -> String {
         "Mode Stretch" => "Stretch",
         "Noise Mix" => "Noise",
         "Sweep Span" => "Span",
+        "Phase Randomisation" => "Phase",
+        "Velocity Sensitivity" => "Vel Sens",
+        "Random Voice Pan" => "Voice Pan",
+        "Analog Drift" => "Drift",
+        "Voice Gain" => "Gain",
+        "Pitch Offset" => "Pitch",
+        "Glide Time" => "Glide",
+        "Dynamics Low" => "Dyn Low",
+        "Dynamics High" => "Dyn High",
+        "Dynamics Fade" => "Dyn Fade",
+        "Dynamics Source" => "Dyn Source",
+        "Feedback Saturation" => "Saturation",
+        "Modulation Rate" => "Mod Rate",
+        "Reverse Probability" => "Reverse",
+        "Partial Decay Tilt" => "Decay Tilt",
+        "Partial Decay Time" => "Decay Time",
+        "Continuous Excitation" => "Excitation",
+        "Bow Speed / Breath" => "Bow / Breath",
         other => other,
     };
-    s.to_string()
+    // the section title already says which module a control belongs to
+    let s = [
+        "LFO1 ",
+        "LFO2 ",
+        "LFO3 ",
+        "Env2 ",
+        "Env3 ",
+        "Filter 2 ",
+        "Flanger ",
+        "Phaser ",
+        "Comp ",
+        "Auto-pan ",
+        "Arp ",
+        "Chorus ",
+        "Tremolo ",
+        "EQ1 ",
+        "EQ2 ",
+        "EQ3 ",
+        "EQ4 ",
+        "Transient ",
+        "Crusher ",
+        "Saturation ",
+    ]
+    .iter()
+    .find_map(|p| s.strip_prefix(p))
+    .unwrap_or(s);
+    let mut c = s.chars();
+    let t: String = c.by_ref().take(13).collect();
+    if c.next().is_some() {
+        format!("{}\u{2026}", t.trim_end())
+    } else {
+        t
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn white_key_index_round_trips() {
+        let whites: Vec<u8> = (0..=127).filter(|n| !is_black(*n)).collect();
+        for (i, &n) in whites.iter().enumerate() {
+            assert_eq!(white_index(n), i as i32);
+            assert_eq!(white_note(i as i32), n);
+        }
+        // a black key shares the index of the white key below it
+        assert_eq!(white_index(61), white_index(60));
+    }
+
+    #[test]
+    fn note_names_parse() {
+        for n in [0u8, 21, 60, 61, 108, 127] {
+            assert_eq!(parse_note(&note_name(n)), Some(n as f64));
+        }
+        assert_eq!(parse_note("64"), Some(64.0));
+        assert_eq!(parse_note("H3"), None);
+    }
+
+    #[test]
+    fn parameter_groups_are_complete() {
+        // every effect parameter is reachable from the effects page
+        let fx = globals(&[
+            "rev.",
+            "dly.",
+            "chorus.",
+            "sat.",
+            "bit.",
+            "eq",
+            "trans.",
+            "flanger.",
+            "phaser.",
+            "pan.",
+            "comp.",
+            "master.gain",
+            "master.ceiling",
+            "width.",
+        ]);
+        for g in [
+            G::BitBits,
+            G::Eq4Q,
+            G::TrSustain,
+            G::FlFb,
+            G::PhStages,
+            G::PanMode,
+            G::CompKnee,
+            G::CompPos,
+        ] {
+            assert!(fx.iter().any(|p| matches!(p, P::G(x) if *x == g as usize)));
+        }
+        assert_eq!(layer_params(0, &["e3."]).len(), 17);
+        assert_eq!(layer_params(0, &["lfo2."]).len(), 7);
+    }
 }

@@ -1,16 +1,19 @@
 //! Live playback: cpal audio output + midir MIDI input. Compiled only with `--features realtime`.
 //!
-//! The audio callback owns the synth. MIDI (and anything else) reaches it through an
-//! `std::sync::mpsc` channel that the callback drains with `try_recv`, so the audio thread never
-//! blocks on a lock and never allocates.
+//! The audio callback owns the synth. MIDI (and anything else) reaches it through a bounded
+//! `std::sync::mpsc::sync_channel` (a preallocated ring buffer) that the callback drains with
+//! `try_recv`, so the audio thread never blocks on a lock and never allocates or frees. (An
+//! unbounded channel is a linked list whose blocks the receiver frees.)
 
 use crate::args::Args;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample};
 use filmsynth_engine::{Event, Synth, SynthConfig};
-use std::sync::mpsc::{channel, Receiver};
+use std::sync::mpsc::{sync_channel, Receiver};
 
 const MAX_FRAMES: usize = 16384;
+/// Events buffered between the MIDI thread and the audio callback (extra events are dropped).
+const QUEUE: usize = 4096;
 
 fn decode_midi(bytes: &[u8]) -> Option<Event> {
     let st = *bytes.first()?;
@@ -121,7 +124,7 @@ pub fn main(args: &Args) -> Result<(), String> {
         ..Default::default()
     });
     synth.load_preset(&preset);
-    let (tx, rx) = channel::<Event>();
+    let (tx, rx) = sync_channel::<Event>(QUEUE);
     let stream = match format {
         SampleFormat::F32 => build_stream::<f32>(&device, &config, synth, rx)?,
         SampleFormat::I16 => build_stream::<i16>(&device, &config, synth, rx)?,
@@ -134,7 +137,7 @@ pub fn main(args: &Args) -> Result<(), String> {
     let _conn = if ports.is_empty() {
         eprintln!("no MIDI input ports found; playing a test chord instead");
         for n in [48u8, 55, 60, 63] {
-            let _ = tx.send(Event::NoteOn {
+            let _ = tx.try_send(Event::NoteOn {
                 ch: 0,
                 note: n,
                 vel: 90,
@@ -156,7 +159,7 @@ pub fn main(args: &Args) -> Result<(), String> {
                     "filmsynth-in",
                     move |_, bytes, _| {
                         if let Some(ev) = decode_midi(bytes) {
-                            let _ = tx2.send(ev);
+                            let _ = tx2.try_send(ev);
                         }
                     },
                     (),

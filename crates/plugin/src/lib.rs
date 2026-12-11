@@ -1,28 +1,84 @@
 //! FilmSynth as a VST3 / CLAP plugin and standalone application (nih-plug).
 //!
-//! Host-automatable parameters are the eight performance macros, the articulation and the output
-//! level. Everything else (layers, effects) is edited in the GUI directly on the current preset,
-//! which is saved with the plugin state as preset JSON, so a project reopens exactly as it was.
+//! Host-automatable parameters: the eight performance macros, the articulation, the output
+//! level, every global (effects, master, sequencer) parameter and the core sound parameters of
+//! each of the eight layers. The full current preset (including edits made in the GUI) is saved
+//! with the plugin state as preset JSON, so a project reopens exactly as it was.
+//!
+//! Threading: the GUI builds presets and user grain sources off the audio thread and hands them
+//! over through lock-free queues; the audio thread swaps them in and hands the old data back the
+//! same way, so it never allocates, frees or locks.
 
 // nih-plug's VST3 export expands a vst3-sys macro whose trailing `;` rustc flags at our call site
 #![allow(semicolon_in_expressions_from_non_local_macros)]
 
 use crossbeam::queue::ArrayQueue;
-use filmsynth_engine::preset::{factory, io, Preset, ARTICULATION_NAMES, MACRO_NAMES};
-use filmsynth_engine::{Event, Synth, SynthConfig};
+use filmsynth_engine::params::{G, GLOBAL_PARAMS, L, LAYER_PARAMS, NG, NL};
+use filmsynth_engine::preset::json::Json;
+use filmsynth_engine::preset::{
+    factory, io, MacroMap, Preset, ARTICULATION_NAMES, MACRO_NAMES, MAX_LAYERS,
+};
+use filmsynth_engine::seq::ArpStep;
+use filmsynth_engine::synth::PreparedPreset;
+use filmsynth_engine::{params::ModSlot, wav, Event, Synth, SynthConfig};
 use nih_plug::prelude::*;
-use nih_plug_egui::EguiState;
-use std::sync::atomic::{AtomicU32, AtomicU8, AtomicUsize, Ordering::Relaxed};
-use std::sync::{Arc, Mutex};
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, AtomicUsize, Ordering::Relaxed};
+use std::sync::{Arc, RwLock};
 
+mod editor;
 mod presets;
 mod ui;
 mod widgets;
+
+pub use editor::EditorState;
 
 /// Preset loaded by a fresh instance.
 pub const DEFAULT_PRESET: &str = "Vast Strings";
 /// Length of the scope / spectrum ring buffer (power of two).
 pub const SCOPE_LEN: usize = 4096;
+
+/// Layer parameters exposed to the host for every layer (the rest are edited in the GUI and
+/// saved in the preset).
+pub const LAYER_HOST_PARAMS: &[L] = &[
+    L::Level,
+    L::Pan,
+    L::SendRev,
+    L::SendDly,
+    L::SendCho,
+    L::Transpose,
+    L::Tune,
+    L::Glide,
+    L::Gain,
+    L::Pitch,
+    L::Detune,
+    L::Spread,
+    L::WtPos,
+    L::GrPos,
+    L::GrDensity,
+    L::GrSize,
+    L::PhyBright,
+    L::F1Cut,
+    L::F1Res,
+    L::F1Drive,
+    L::F1EnvAmt,
+    L::F2Cut,
+    L::F2Res,
+    L::AmpA,
+    L::AmpD,
+    L::AmpS,
+    L::AmpR,
+    L::TremDepth,
+    L::Lfo1Rate,
+    L::Lfo2Rate,
+    L::Lfo3Rate,
+];
+
+/// Global parameters that are not host parameters: tempo comes from the host transport and the
+/// macros are host parameters of their own.
+fn global_is_host(g: usize) -> bool {
+    g != G::Bpm as usize && !(G::Macro1 as usize..=G::Macro8 as usize).contains(&g)
+}
 
 /// A message from the GUI to the audio thread (lock-free queue).
 #[derive(Clone, Copy, Debug)]
@@ -41,7 +97,28 @@ pub enum GuiMsg {
         cc: u8,
         val: u8,
     },
+    /// -1..1
+    PitchBend(f32),
+    Slot {
+        layer: u8,
+        slot: u8,
+        value: ModSlot,
+    },
+    MacroMap {
+        idx: u8,
+        map: Option<MacroMap>,
+    },
+    ArpStep {
+        idx: u8,
+        step: ArpStep,
+    },
     AllNotesOff,
+}
+
+/// Data the audio thread is done with, sent back to be freed elsewhere.
+pub enum Garbage {
+    Preset(Box<PreparedPreset>),
+    Samples(Vec<f32>),
 }
 
 /// State shared between the audio thread and the editor.
@@ -57,11 +134,13 @@ pub struct Shared {
     /// Articulation the engine is using (it can change through keyswitches).
     pub art: AtomicUsize,
     pub sample_rate: AtomicU32,
-    /// A preset waiting to be loaded by the audio thread.
-    pub pending: Mutex<Option<Box<Preset>>>,
+    /// Presets prepared by the GUI, waiting to be installed by the audio thread.
+    pub presets_in: ArrayQueue<Box<PreparedPreset>>,
+    /// User grain sources (layer, mono samples, sample rate) waiting for the audio thread.
+    pub grains_in: ArrayQueue<(u8, Vec<f32>, f32)>,
+    /// Old presets / sample buffers coming back from the audio thread.
+    pub garbage: ArrayQueue<Garbage>,
     pub gui_q: ArrayQueue<GuiMsg>,
-    /// Incremented whenever the persisted preset changes from outside the GUI (state restore).
-    pub preset_gen: AtomicU32,
 }
 
 impl Shared {
@@ -74,9 +153,10 @@ impl Shared {
             notes: (0..128).map(|_| AtomicU8::new(0)).collect(),
             art: AtomicUsize::new(0),
             sample_rate: AtomicU32::new(48000),
-            pending: Mutex::new(None),
-            gui_q: ArrayQueue::new(1024),
-            preset_gen: AtomicU32::new(0),
+            presets_in: ArrayQueue::new(4),
+            grains_in: ArrayQueue::new(MAX_LAYERS),
+            garbage: ArrayQueue::new(64),
+            gui_q: ArrayQueue::new(2048),
         }
     }
     pub fn peak(&self, ch: usize) -> f32 {
@@ -85,38 +165,69 @@ impl Shared {
     pub fn send(&self, m: GuiMsg) {
         let _ = self.gui_q.push(m);
     }
+    /// Free whatever the audio thread handed back (call from a non-audio thread).
+    pub fn collect_garbage(&self) {
+        while self.garbage.pop().is_some() {}
+    }
 }
 
-#[derive(Params)]
+/// The preset the plugin saves: the GUI keeps it current; the host serialises it only when it
+/// saves the project. Never touched by the audio thread.
+pub struct PresetStore {
+    pub preset: RwLock<Preset>,
+    /// User grain-source WAV paths, one per layer ("" = none).
+    pub grain_paths: RwLock<Vec<String>>,
+    /// Bumped whenever the stored preset changes from outside the GUI (state restore).
+    pub gen: AtomicU32,
+}
+
+/// An engine parameter exposed to the host. The host value is the engine parameter's
+/// normalised value (0..1), so every range / scale maps exactly.
+pub struct HostParam {
+    pub param: FloatParam,
+    pub id: String,
+    /// -1 = global
+    pub layer: i8,
+    pub index: u16,
+}
+
+impl HostParam {
+    pub fn def(&self) -> &'static filmsynth_engine::params::PDef {
+        if self.layer < 0 {
+            &GLOBAL_PARAMS[self.index as usize]
+        } else {
+            &LAYER_PARAMS[self.index as usize]
+        }
+    }
+    /// Engine value for the current host value.
+    pub fn engine_value(&self) -> f32 {
+        self.def().denorm(self.param.value())
+    }
+}
+
 pub struct FsParams {
-    #[persist = "editor-state"]
-    pub editor_state: Arc<EguiState>,
-    /// The full current preset as JSON (including GUI edits).
-    #[persist = "preset-json"]
-    pub preset_json: Arc<Mutex<String>>,
-
-    #[id = "tension"]
+    pub editor: Arc<EditorState>,
+    pub store: PresetStore,
     pub m1: FloatParam,
-    #[id = "intensity"]
     pub m2: FloatParam,
-    #[id = "darkness"]
     pub m3: FloatParam,
-    #[id = "space"]
     pub m4: FloatParam,
-    #[id = "motion"]
     pub m5: FloatParam,
-    #[id = "weight"]
     pub m6: FloatParam,
-    #[id = "grit"]
     pub m7: FloatParam,
-    #[id = "evolve"]
     pub m8: FloatParam,
-
-    #[id = "articulation"]
     pub articulation: IntParam,
-    #[id = "output"]
     pub output: FloatParam,
+    pub engine: Vec<HostParam>,
+    /// Set when the host changed an engine parameter (automation, generic editor); those values
+    /// are written into the preset when the state is saved or the engine is re-initialised.
+    pub touched: Vec<AtomicBool>,
+    /// (layer, param) / global -> index into `engine`
+    layer_host: Vec<[u16; NL]>,
+    global_host: [u16; NG],
 }
+
+const NONE: u16 = u16::MAX;
 
 impl FsParams {
     pub fn macros(&self) -> [&FloatParam; 8] {
@@ -124,6 +235,46 @@ impl FsParams {
             &self.m1, &self.m2, &self.m3, &self.m4, &self.m5, &self.m6, &self.m7, &self.m8,
         ]
     }
+    /// Index into `engine` of a layer (`layer` >= 0) or global (-1) parameter, if exposed.
+    pub fn host_index(&self, layer: i8, p: usize) -> Option<usize> {
+        let i = if layer < 0 {
+            *self.global_host.get(p)?
+        } else {
+            *self.layer_host.get(layer as usize)?.get(p)?
+        };
+        (i != NONE).then_some(i as usize)
+    }
+    /// Host parameter for a layer / global engine parameter, if it is exposed.
+    pub fn host_layer(&self, layer: usize, p: usize) -> Option<&HostParam> {
+        Some(&self.engine[self.host_index(layer.min(127) as i8, p)?])
+    }
+    pub fn host_global(&self, g: usize) -> Option<&HostParam> {
+        Some(&self.engine[self.host_index(-1, g)?])
+    }
+
+    /// The stored preset with every host-changed parameter applied.
+    pub fn current_preset(&self) -> Preset {
+        let mut p = read(&self.store.preset).clone();
+        for (hp, t) in self.engine.iter().zip(&self.touched) {
+            if !t.load(Relaxed) {
+                continue;
+            }
+            let v = hp.engine_value();
+            if hp.layer < 0 {
+                p.global[hp.index as usize] = v;
+            } else if let Some(l) = p.layers.get_mut(hp.layer as usize) {
+                l.p[hp.index as usize] = v;
+            }
+        }
+        p
+    }
+}
+
+pub(crate) fn read<T>(l: &RwLock<T>) -> std::sync::RwLockReadGuard<'_, T> {
+    l.read().unwrap_or_else(|e| e.into_inner())
+}
+pub(crate) fn write<T>(l: &RwLock<T>) -> std::sync::RwLockWriteGuard<'_, T> {
+    l.write().unwrap_or_else(|e| e.into_inner())
 }
 
 fn macro_param(i: usize) -> FloatParam {
@@ -135,11 +286,86 @@ fn macro_param(i: usize) -> FloatParam {
         .with_string_to_value(formatters::s2v_f32_percentage())
 }
 
+fn host_param(layer: i8, index: usize) -> HostParam {
+    let d = if layer < 0 {
+        &GLOBAL_PARAMS[index]
+    } else {
+        &LAYER_PARAMS[index]
+    };
+    let (id, name) = if layer < 0 {
+        (d.id.to_string(), d.name.to_string())
+    } else {
+        (
+            format!("l{}.{}", layer + 1, d.id),
+            format!("L{} {}", layer + 1, d.name),
+        )
+    };
+    let mut param = FloatParam::new(
+        name,
+        d.norm(d.def),
+        FloatRange::Linear { min: 0.0, max: 1.0 },
+    )
+    .with_value_to_string(Arc::new(move |v| widgets::fmt_value(d, d.denorm(v))))
+    .with_string_to_value(Arc::new(move |s| {
+        let s = s.trim();
+        d.choice_index(s).map(|c| d.norm(c as f32)).or_else(|| {
+            s.trim_end_matches(|c: char| c.is_alphabetic() || c == '%' || c == ' ')
+                .parse::<f32>()
+                .ok()
+                .map(|v| {
+                    d.norm(
+                        if d.unit == filmsynth_engine::params::Unit::None
+                            && d.max <= 2.0
+                            && s.ends_with('%')
+                        {
+                            v / 100.0
+                        } else {
+                            v
+                        },
+                    )
+                })
+        })
+    }));
+    if matches!(
+        d.scale,
+        filmsynth_engine::params::Scale::Int | filmsynth_engine::params::Scale::Choice
+    ) {
+        param = param.with_step_size(1.0 / (d.max - d.min).max(1.0));
+    }
+    HostParam {
+        param,
+        id,
+        layer,
+        index: index as u16,
+    }
+}
+
 impl Default for FsParams {
     fn default() -> Self {
+        let mut engine = Vec::new();
+        let mut global_host = [NONE; NG];
+        for (g, slot) in global_host.iter_mut().enumerate() {
+            if global_is_host(g) {
+                *slot = engine.len() as u16;
+                engine.push(host_param(-1, g));
+            }
+        }
+        let mut layer_host = vec![[NONE; NL]; MAX_LAYERS];
+        for (li, map) in layer_host.iter_mut().enumerate() {
+            for p in LAYER_HOST_PARAMS {
+                map[*p as usize] = engine.len() as u16;
+                engine.push(host_param(li as i8, *p as usize));
+            }
+        }
+        let touched = engine.iter().map(|_| AtomicBool::new(false)).collect();
+        let preset = factory::get(DEFAULT_PRESET).unwrap_or_default();
         FsParams {
-            editor_state: EguiState::from_size(ui::WIDTH, ui::HEIGHT),
-            preset_json: Arc::new(Mutex::new(String::new())),
+            editor: EditorState::new(ui::WIDTH, ui::HEIGHT),
+            store: PresetStore {
+                preset: RwLock::new(preset),
+                grain_paths: RwLock::new(vec![String::new(); MAX_LAYERS]),
+                gen: AtomicU32::new(0),
+            },
             m1: macro_param(0),
             m2: macro_param(1),
             m3: macro_param(2),
@@ -171,7 +397,100 @@ impl Default for FsParams {
             .with_unit(" dB")
             .with_value_to_string(formatters::v2s_f32_gain_to_db(1))
             .with_string_to_value(formatters::s2v_f32_gain_to_db()),
+            engine,
+            touched,
+            layer_host,
+            global_host,
         }
+    }
+}
+
+const MACRO_IDS: [&str; 8] = [
+    "tension",
+    "intensity",
+    "darkness",
+    "space",
+    "motion",
+    "weight",
+    "grit",
+    "evolve",
+];
+
+/// Persisted field values are JSON, as the derived implementation wrote them (`preset-json` is
+/// a JSON string holding the preset document), so older projects load unchanged.
+unsafe impl Params for FsParams {
+    fn param_map(&self) -> Vec<(String, ParamPtr, String)> {
+        let mut v: Vec<(String, ParamPtr, String)> = self
+            .macros()
+            .iter()
+            .zip(MACRO_IDS)
+            .map(|(p, id)| (id.to_string(), p.as_ptr(), String::new()))
+            .collect();
+        v.push((
+            "articulation".into(),
+            self.articulation.as_ptr(),
+            String::new(),
+        ));
+        v.push(("output".into(), self.output.as_ptr(), String::new()));
+        for hp in &self.engine {
+            let group = if hp.layer < 0 {
+                "Global".to_string()
+            } else {
+                format!("Layer {}", hp.layer + 1)
+            };
+            v.push((hp.id.clone(), hp.param.as_ptr(), group));
+        }
+        v
+    }
+
+    fn serialize_fields(&self) -> BTreeMap<String, String> {
+        let mut f = BTreeMap::new();
+        let (w, h) = self.editor.size();
+        f.insert("editor-state".into(), format!("{{\"size\":[{w},{h}]}}"));
+        f.insert(
+            "preset-json".into(),
+            Json::Str(io::to_json(&self.current_preset())).to_string_pretty(),
+        );
+        let paths = read(&self.store.grain_paths)
+            .iter()
+            .map(|p| Json::Str(p.clone()))
+            .collect();
+        f.insert("grain-paths".into(), Json::Arr(paths).to_string_pretty());
+        f
+    }
+
+    fn deserialize_fields(&self, fields: &BTreeMap<String, String>) {
+        let parse = |k: &str| fields.get(k).and_then(|s| Json::parse(s).ok());
+        if let Some(sz) = parse("editor-state")
+            .as_ref()
+            .and_then(|j| j.get("size"))
+            .and_then(|s| s.as_arr().cloned())
+        {
+            if let [w, h] = sz.as_slice() {
+                if let (Some(w), Some(h)) = (w.as_f64(), h.as_f64()) {
+                    let (w, h) = (w.max(ui::MIN_W as f64), h.max(ui::MIN_H as f64));
+                    self.editor.set_size((w as u32, h as u32));
+                }
+            }
+        }
+        if let Some(Json::Str(json)) = parse("preset-json") {
+            *write(&self.store.preset) = stored_or_default(&json);
+        }
+        if let Some(Json::Arr(a)) = parse("grain-paths") {
+            let mut paths = write(&self.store.grain_paths);
+            for (i, p) in paths.iter_mut().enumerate() {
+                *p = a
+                    .get(i)
+                    .and_then(|j| j.as_str())
+                    .unwrap_or_default()
+                    .to_string();
+            }
+        }
+        // the restored preset already holds the saved values
+        for t in &self.touched {
+            t.store(false, Relaxed);
+        }
+        self.store.gen.fetch_add(1, Relaxed);
     }
 }
 
@@ -182,19 +501,26 @@ pub struct FilmSynth {
     last_macro: [f32; 8],
     last_art: i32,
     last_bpm: f32,
+    /// Last host value seen per engine parameter (normalised).
+    last_host: Vec<f32>,
+    latency: u32,
     peak_decay: f32,
     peaks: [f32; 2],
 }
 
 impl Default for FilmSynth {
     fn default() -> Self {
+        let params = Arc::new(FsParams::default());
+        let n = params.engine.len();
         FilmSynth {
-            params: Arc::new(FsParams::default()),
+            params,
             shared: Arc::new(Shared::new()),
             synth: None,
             last_macro: [f32::NAN; 8],
             last_art: -1,
             last_bpm: 0.0,
+            last_host: vec![0.0; n],
+            latency: 0,
             peak_decay: 0.999,
             peaks: [0.0; 2],
         }
@@ -211,11 +537,26 @@ pub fn stored_or_default(json: &str) -> Preset {
     factory::get(DEFAULT_PRESET).unwrap_or_default()
 }
 
+/// Read a WAV file as a mono grain source.
+pub fn load_grain_wav(path: &str) -> Result<(Vec<f32>, f32), String> {
+    let w = wav::read_file(path)?;
+    let mono = w.mono();
+    if mono.is_empty() {
+        return Err(format!("{path}: no audio"));
+    }
+    Ok((mono, w.sample_rate as f32))
+}
+
 impl FilmSynth {
-    fn force_resend(&mut self) {
+    /// Re-send macros, articulation and tempo, and take the host's engine-parameter values as
+    /// the baseline (the preset just loaded already reflects them).
+    fn resync(&mut self) {
         self.last_macro = [f32::NAN; 8];
         self.last_art = -1;
         self.last_bpm = 0.0;
+        for (l, hp) in self.last_host.iter_mut().zip(&self.params.engine) {
+            *l = hp.param.value();
+        }
     }
 }
 
@@ -232,7 +573,8 @@ impl Plugin for FilmSynth {
         ..AudioIOLayout::const_default()
     }];
     const MIDI_INPUT: MidiConfig = MidiConfig::MidiCCs;
-    const SAMPLE_ACCURATE_AUTOMATION: bool = false;
+    /// The buffer is split at every parameter change, so automation lands on the exact sample.
+    const SAMPLE_ACCURATE_AUTOMATION: bool = true;
 
     type SysExMessage = ();
     type BackgroundTask = ();
@@ -257,23 +599,27 @@ impl Plugin for FilmSynth {
             max_voices: 128,
             ..Default::default()
         });
-        let preset = {
-            let mut json = self.params.preset_json.lock().unwrap();
-            let p = stored_or_default(&json);
-            if json.trim().is_empty() {
-                *json = io::to_json(&p);
-            }
-            p
-        };
+        let preset = self.params.current_preset();
         synth.load_preset(&preset);
-        // a preset queued by the GUI before activation is superseded by the stored state
-        self.shared.pending.lock().unwrap().take();
-        self.shared.preset_gen.fetch_add(1, Relaxed);
+        *write(&self.params.store.preset) = preset;
+        for (i, path) in read(&self.params.store.grain_paths).iter().enumerate() {
+            if !path.is_empty() {
+                if let Ok((s, ssr)) = load_grain_wav(path) {
+                    synth.load_grain_source(i, s, ssr);
+                }
+            }
+        }
+        // anything queued before (re)activation is superseded by the stored state
+        while self.shared.presets_in.pop().is_some() {}
+        while self.shared.grains_in.pop().is_some() {}
+        self.shared.collect_garbage();
+        self.params.store.gen.fetch_add(1, Relaxed);
         self.shared.sample_rate.store(sr as u32, Relaxed);
-        context.set_latency_samples(synth.latency_samples() as u32);
+        self.latency = synth.latency_samples() as u32;
+        context.set_latency_samples(self.latency);
         self.peak_decay = (-1.0 / (0.3 * sr)).exp();
         self.synth = Some(synth);
-        self.force_resend();
+        self.resync();
         true
     }
 
@@ -297,59 +643,69 @@ impl Plugin for FilmSynth {
         };
         let shared = &*self.shared;
 
-        // preset switch requested by the GUI (never blocks the audio thread)
+        // presets / grain sources from the GUI: swap in, hand the old data back
         let mut loaded = false;
-        if let Ok(mut pending) = shared.pending.try_lock() {
-            if let Some(p) = pending.take() {
-                synth.load_preset(&p);
-                loaded = true;
-            }
+        while let Some(mut pp) = shared.presets_in.pop() {
+            synth.install_preset(&mut pp);
+            // (if the GUI is gone and the return queue is full, this frees here: rare)
+            let _ = shared.garbage.push(Garbage::Preset(pp));
+            loaded = true;
+        }
+        while let Some((layer, samples, sr)) = shared.grains_in.pop() {
+            let old = synth.load_grain_source(layer as usize, samples, sr);
+            let _ = shared.garbage.push(Garbage::Samples(old));
         }
         if loaded {
             self.last_macro = [f32::NAN; 8];
             self.last_art = -1;
             self.last_bpm = 0.0;
+            for (l, hp) in self.last_host.iter_mut().zip(&self.params.engine) {
+                *l = hp.param.value();
+            }
+        }
+        let lat = synth.latency_samples() as u32;
+        if lat != self.latency {
+            self.latency = lat;
+            context.set_latency_samples(lat);
         }
 
         while let Some(m) = shared.gui_q.pop() {
-            match m {
+            let ev = match m {
                 GuiMsg::Note { note, vel } => {
                     let note = note.min(127);
                     shared.notes[note as usize].store(vel, Relaxed);
-                    let ev = if vel > 0 {
+                    if vel > 0 {
                         Event::NoteOn { ch: 0, note, vel }
                     } else {
                         Event::NoteOff { ch: 0, note }
-                    };
-                    synth.schedule(0, ev);
+                    }
                 }
                 GuiMsg::Param {
                     layer,
                     param,
                     value,
-                } => {
-                    synth.schedule(
-                        0,
-                        Event::SetParam {
-                            layer,
-                            param,
-                            value,
-                        },
-                    );
-                }
-                GuiMsg::Cc { cc, val } => {
-                    synth.schedule(0, Event::Cc { ch: 0, cc, val });
-                }
+                } => Event::SetParam {
+                    layer,
+                    param,
+                    value,
+                },
+                GuiMsg::Cc { cc, val } => Event::Cc { ch: 0, cc, val },
+                GuiMsg::PitchBend(val) => Event::PitchBend { ch: 0, val },
+                GuiMsg::Slot { layer, slot, value } => Event::SetSlot { layer, slot, value },
+                GuiMsg::MacroMap { idx, map } => Event::SetMacroMap { idx, map },
+                GuiMsg::ArpStep { idx, step } => Event::SetArpStep { idx, step },
                 GuiMsg::AllNotesOff => {
-                    synth.schedule(0, Event::AllNotesOff);
                     for n in shared.notes.iter() {
                         n.store(0, Relaxed);
                     }
+                    Event::AllNotesOff
                 }
-            }
+            };
+            synth.schedule(0, ev);
         }
 
-        // host parameters -> engine (only on change: each write re-targets the engine)
+        // host parameters -> engine, only on change (each write re-targets the engine). With
+        // sample-accurate automation this runs at every automation point.
         for (i, p) in self.params.macros().iter().enumerate() {
             let v = p.value();
             if v != self.last_macro[i] {
@@ -362,6 +718,21 @@ impl Plugin for FilmSynth {
             synth.set_articulation(art.clamp(0, 5) as usize);
             self.last_art = art;
         }
+        for (i, hp) in self.params.engine.iter().enumerate() {
+            let v = hp.param.value();
+            if v != self.last_host[i] {
+                self.last_host[i] = v;
+                self.params.touched[i].store(true, Relaxed);
+                synth.schedule(
+                    0,
+                    Event::SetParam {
+                        layer: hp.layer,
+                        param: hp.index,
+                        value: hp.def().denorm(v),
+                    },
+                );
+            }
+        }
         if let Some(bpm) = context.transport().tempo {
             let bpm = bpm as f32;
             if (bpm - self.last_bpm).abs() > 1e-3 {
@@ -370,7 +741,7 @@ impl Plugin for FilmSynth {
             }
         }
 
-        // MIDI, sample accurate
+        // MIDI, sample accurate (timings are relative to this (sub-)block)
         let t0 = synth.time();
         while let Some(ev) = context.next_event() {
             let at = t0 + ev.timing() as u64;
@@ -511,5 +882,84 @@ mod tests {
         assert_eq!(f(&LAYER_PARAMS[L::F1Type as usize], 6.0), "Ladder LP24");
         assert_eq!(f(&GLOBAL_PARAMS[G::WidthBass as usize], 0.0), "Off");
         assert_eq!(f(&GLOBAL_PARAMS[G::RevReturn as usize], 0.7), "70%");
+    }
+
+    /// Host parameters: unique ids (old macro / articulation / output ids kept), every layer's
+    /// core parameters and the effects are exposed, and the lookup tables agree.
+    #[test]
+    fn host_parameters_are_exposed_and_unique() {
+        let p = FsParams::default();
+        let map = p.param_map();
+        let mut ids: Vec<&str> = map.iter().map(|(id, _, _)| id.as_str()).collect();
+        for id in [
+            "tension",
+            "evolve",
+            "articulation",
+            "output",
+            "rev.return",
+            "l8.f1.cutoff",
+        ] {
+            assert!(ids.contains(&id), "{id}");
+        }
+        let n = ids.len();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), n, "duplicate parameter ids");
+        for g in [
+            G::BitMix,
+            G::Eq3Gain,
+            G::TrAttack,
+            G::FlMix,
+            G::PhMix,
+            G::PanDepth,
+        ] {
+            assert!(p.host_global(g as usize).is_some());
+        }
+        assert!(p.host_global(G::Bpm as usize).is_none());
+        let hp = p.host_layer(3, L::F2Cut as usize).unwrap();
+        assert_eq!((hp.layer, hp.index), (3, L::F2Cut as u16));
+        // default host values equal the engine defaults
+        for hp in &p.engine {
+            let d = hp.def();
+            assert!(
+                (hp.engine_value() - d.def).abs() <= (d.max - d.min) * 1e-4,
+                "{}",
+                hp.id
+            );
+        }
+    }
+
+    /// The saved state keeps the old field format (`preset-json` is a JSON string) and
+    /// restoring it brings the preset, window size and grain paths back.
+    #[test]
+    fn state_fields_round_trip() {
+        let a = FsParams::default();
+        let mut p = factory::all().pop().unwrap();
+        p.layers[0].p[L::F1Cut as usize] = 1234.0;
+        *write(&a.store.preset) = p.clone();
+        write(&a.store.grain_paths)[2] = "/tmp/a \"b\".wav".into();
+        a.editor.set_size((1400, 900));
+        let f = a.serialize_fields();
+        assert!(f["preset-json"].starts_with('"'));
+        let b = FsParams::default();
+        b.deserialize_fields(&f);
+        let q = read(&b.store.preset).clone();
+        assert_eq!(q.name, p.name);
+        assert_eq!(q.layers[0].p[L::F1Cut as usize], 1234.0);
+        assert_eq!(read(&b.store.grain_paths)[2], "/tmp/a \"b\".wav");
+        assert_eq!(b.editor.size(), (1400, 900));
+        // old projects: the derived implementation wrote the same keys
+        let mut old = BTreeMap::new();
+        old.insert(
+            "editor-state".to_string(),
+            "{\"size\":[1200,800]}".to_string(),
+        );
+        old.insert(
+            "preset-json".to_string(),
+            Json::Str(io::to_json(&p)).to_string_pretty(),
+        );
+        let c = FsParams::default();
+        c.deserialize_fields(&old);
+        assert_eq!(read(&c.store.preset).name, p.name);
     }
 }

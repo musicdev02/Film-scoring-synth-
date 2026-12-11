@@ -176,11 +176,10 @@ fn audio_path_does_not_allocate() {
         block(&mut s, &mut l, &mut r, 4);
         // grain source swap and preset installs: old data comes back to the caller
         returned.push(s.load_grain_source(0, grain, 48000.0));
-        for pp in next.drain(..) {
+        for pp in next.iter_mut() {
             s.note_on(64, 100);
             block(&mut s, &mut l, &mut r, 4);
-            let old = s.install_preset(pp);
-            std::mem::forget(old); // dropping it here would be the caller's (counted) free
+            s.install_preset(pp); // `pp` now holds the previous preset
         }
         s.all_notes_off();
         block(&mut s, &mut l, &mut r, 20);

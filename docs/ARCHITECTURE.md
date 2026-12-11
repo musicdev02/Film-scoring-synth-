@@ -6,7 +6,7 @@ crates (plus `xtask`, the nih-plug bundler):
 | crate | role |
 |-------|------|
 | `crates/engine` (`filmsynth-engine`) | the instrument: oscillators, filters, modulation, voices, effects, presets. **Zero dependencies**, no `unsafe`, no allocation or locking in the audio path after construction. |
-| `crates/plugin` (`filmsynth-plugin`) | VST3 / CLAP plugin and standalone app built with nih-plug, with an egui editor. `lib.rs`: host parameters (8 macros, articulation, output), MIDI to engine events (sample accurate), preset hand-over and the state shared with the editor (lock-free GUI message queue, scope ring buffer, meters, held notes). `ui.rs`: the editor pages. `widgets.rs`: theme and custom-painted knobs / pills. `presets.rs`: factory + user preset library. |
+| `crates/plugin` (`filmsynth-plugin`) | VST3 / CLAP plugin and standalone app built with nih-plug, with an egui editor. `lib.rs`: host parameters (8 macros, articulation, output, every global and the core parameters of each layer), MIDI to engine events (sample accurate), preset hand-over and the state shared with the editor (lock-free queues, scope ring buffer, meters, held notes). `editor.rs`: the baseview / egui window host (resizable, repaints on demand). `ui.rs`: the editor pages. `widgets.rs`: theme and custom-painted knobs / pills. `presets.rs`: factory + user preset library. |
 | `crates/cli` (`filmsynth-cli`, binary `filmsynth`) | WAV writer/reader, Standard MIDI File parser, built-in demo cues, analysis, benchmark, preset tooling. Optional `realtime` feature adds cpal (audio) + midir (MIDI) for live play. |
 
 ## Signal flow
@@ -80,10 +80,15 @@ factory preset renders finite, below the ceiling and not silent), and `crates/cl
 
 ## Plugin threading
 
-The audio thread owns the `Synth`. The editor never touches it directly: it sends note, CC and
-parameter messages through a lock-free `ArrayQueue`, and hands over a new preset through a
-`Mutex<Option<Box<Preset>>>` that the audio thread only `try_lock`s. Host parameters are read once
-per block and written to the engine only when they change. The audio thread publishes a mono
+The audio thread owns the `Synth`. The editor never touches it directly: it sends note, CC,
+parameter, mod-slot, macro-routing and step messages through a lock-free `ArrayQueue`. Whole
+presets are built into a `PreparedPreset` (tuning table, macro routing, reserved capacity) on the
+GUI thread and handed over through another `ArrayQueue`; the audio thread swaps the data in and
+returns the old buffers through a garbage queue, so it never allocates, frees or locks. User grain
+sources travel the same way. Host parameters are checked at every automation point (sample-accurate
+automation splits the buffer) and written to the engine only when they change; the reported
+latency follows the engine's. The audio thread publishes a mono
 scope ring buffer, peak levels, the voice count, the active articulation and held notes as atomics
-for the editor. The current preset, including edits made in the editor, is persisted as preset
-JSON in the plugin state.
+for the editor. The current preset, including edits made in the editor, is kept in an `RwLock` shared by the
+editor and the host's save call (never the audio thread) and serialised as preset JSON only when
+the host saves the state; host-automated values are folded in at that point.
