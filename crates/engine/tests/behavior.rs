@@ -853,3 +853,52 @@ fn filter_modulation_is_smooth_per_sample() {
     println!("block-rate sidebands {ratio:e}");
     assert!(ratio < 3.0e-4, "block-rate sidebands {ratio:e}");
 }
+
+/// Block-rate (64 samples = 750 Hz) sidebands of a 440 Hz harmonic tone, relative to the
+/// fundamental: energy at k * 750 + j * 440 Hz, skipping bins near a harmonic.
+fn block_sidebands(x: &[f32]) -> f32 {
+    let mut side = 0.0;
+    for k in 1..14 {
+        for j in -6i32..=6 {
+            let f = k as f32 * 750.0 + j as f32 * 440.0;
+            let off = (f / 440.0 - (f / 440.0).round()).abs() * 440.0;
+            if f > 50.0 && f < 20000.0 && off > 60.0 {
+                side += goertzel(x, f);
+            }
+        }
+    }
+    side / goertzel(x, 440.0)
+}
+
+#[test]
+fn oscillator_modulation_is_smooth_per_sample() {
+    // LFO vibrato on every pitched engine (sine sources) and LFO sweeping the wavetable
+    // position between the sine and triangle frames
+    // limits sit between the smooth result and the once-per-block stepped one (which
+    // measures ~8.7e-5 for vibrato, ~2.3e-6 for the position sweep)
+    for (mode, dst, depth, max) in [
+        ("analog", "osc.pitch", 0.004, 3.0e-5),
+        ("fm", "osc.pitch", 0.004, 3.0e-5),
+        ("additive", "osc.pitch", 0.004, 3.0e-5),
+        ("wavetable", "osc.pitch", 0.004, 3.0e-5),
+        ("wavetable", "wt.pos", 0.15, 1.0e-6),
+    ] {
+        let mut p = dry();
+        p.layers[0]
+            .choose("osc.mode", mode)
+            .set("osc.uni", 1.0)
+            .set("fm.level2", 0.0)
+            .set("fm.level3", 0.0)
+            .set("fm.level4", 0.0)
+            .set("add.partials", 1.0)
+            .set("wt.pos", if dst == "wt.pos" { 0.17 } else { 0.0 })
+            .set("lfo1.rate", 7.0)
+            .modulate("lfo1", dst, depth);
+        let mut s = synth(&p);
+        s.note_on(69, 110);
+        let x = run(&mut s, SR);
+        let ratio = block_sidebands(&x[SR / 10..]);
+        println!("{mode} {dst}: block-rate sidebands {ratio:e}");
+        assert!(ratio < max, "{mode} {dst}: block-rate sidebands {ratio:e}");
+    }
+}

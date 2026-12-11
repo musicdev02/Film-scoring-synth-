@@ -385,6 +385,10 @@ pub fn read(frame: &[f32], t: f32) -> f32 {
 #[derive(Clone, Debug)]
 pub struct WtOsc {
     ph: [f32; MAX_UNI],
+    /// Increments and frame position reached at the end of the previous block (`dt` 0 and
+    /// `pos` < 0 = none yet): every block ramps from them sample by sample.
+    dt: [f32; MAX_UNI],
+    pos: f32,
 }
 
 impl Default for WtOsc {
@@ -395,9 +399,15 @@ impl Default for WtOsc {
 
 impl WtOsc {
     pub fn new() -> Self {
-        WtOsc { ph: [0.0; MAX_UNI] }
+        WtOsc {
+            ph: [0.0; MAX_UNI],
+            dt: [0.0; MAX_UNI],
+            pos: -1.0,
+        }
     }
     pub fn reset(&mut self, rng: &mut Rng, phase_rand: f32) {
+        self.dt = [0.0; MAX_UNI];
+        self.pos = -1.0;
         for p in self.ph.iter_mut() {
             *p = rng.next_f32() * phase_rand;
         }
@@ -420,10 +430,10 @@ impl WtOsc {
         out_l.iter_mut().for_each(|x| *x = 0.0);
         out_r.iter_mut().for_each(|x| *x = 0.0);
         let tab = &bank().tables[table.min(WT_NAMES.len() - 1)];
-        let fpos = pos.clamp(0.0, 1.0) * (FRAMES - 1) as f32;
-        let fa = (fpos as usize).min(FRAMES - 2);
-        let fb = fa + 1;
-        let w = fpos - fa as f32;
+        let pos1 = pos.clamp(0.0, 1.0) * (FRAMES - 1) as f32;
+        let pos0 = if self.pos >= 0.0 { self.pos } else { pos1 };
+        self.pos = pos1;
+        let dpos = (pos1 - pos0) / n.max(1) as f32;
         let uni = uni.clamp(1, MAX_UNI);
         let norm = 1.0 / (uni as f32).sqrt();
         for i in 0..uni {
@@ -433,21 +443,24 @@ impl WtOsc {
                 i as f32 / (uni - 1) as f32 * 2.0 - 1.0
             };
             let f = f0 * (u * detune_cents * (std::f32::consts::LN_2 / 1200.0)).exp();
-            let lvl = mip_for(f, sr);
-            let mip = &tab.mips[lvl];
-            let a = &mip[fa * SIZE..(fa + 1) * SIZE];
-            let b = &mip[fb * SIZE..(fb + 1) * SIZE];
+            let (dt0, dt1) = super::analog::ramp(&mut self.dt[i], (f / sr).min(0.49));
+            let mip = &tab.mips[mip_for(dt0.max(dt1) * sr, sr)];
+            let ddt = (dt1 - dt0) / n.max(1) as f32;
             let pan = (u * spread).clamp(-1.0, 1.0);
             let ang = (pan * 0.5 + 0.5) * std::f32::consts::FRAC_PI_2;
             let (gl, gr) = (
                 ang.cos() * norm * std::f32::consts::SQRT_2,
                 ang.sin() * norm * std::f32::consts::SQRT_2,
             );
-            let dt = (f / sr).min(0.49);
+            let (mut dt, mut fpos) = (dt0, pos0);
             let mut t = self.ph[i];
             for k in 0..n {
-                let va = read(a, t);
-                let vb = read(b, t);
+                dt += ddt;
+                fpos += dpos;
+                let fa = (fpos.max(0.0) as usize).min(FRAMES - 2);
+                let w = fpos - fa as f32;
+                let va = read(&mip[fa * SIZE..(fa + 1) * SIZE], t);
+                let vb = read(&mip[(fa + 1) * SIZE..(fa + 2) * SIZE], t);
                 let y = va + (vb - va) * w;
                 out_l[k] += y * gl;
                 out_r[k] += y * gr;

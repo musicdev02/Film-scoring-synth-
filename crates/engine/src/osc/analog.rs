@@ -34,6 +34,11 @@ pub struct AnalogOsc {
     ph1: [f32; MAX_UNI],
     ph2: [f32; MAX_UNI],
     sub_ph: f32,
+    /// Phase increments reached at the end of the previous block (0 = none yet): each block
+    /// ramps from these to the new ones sample by sample, so pitch modulation never steps.
+    dt1: [f32; MAX_UNI],
+    dt2: [f32; MAX_UNI],
+    sub_dt: f32,
     noise: Noise,
 }
 
@@ -74,6 +79,9 @@ impl AnalogOsc {
             ph1: [0.0; MAX_UNI],
             ph2: [0.0; MAX_UNI],
             sub_ph: 0.0,
+            dt1: [0.0; MAX_UNI],
+            dt2: [0.0; MAX_UNI],
+            sub_dt: 0.0,
             noise: Noise::new(seed),
         }
     }
@@ -84,6 +92,9 @@ impl AnalogOsc {
             self.ph2[i] = rng.next_f32() * phase_rand;
         }
         self.sub_ph = 0.0;
+        self.dt1 = [0.0; MAX_UNI];
+        self.dt2 = [0.0; MAX_UNI];
+        self.sub_dt = 0.0;
         self.noise.reseed(rng.next_u32() as u64);
     }
 
@@ -112,7 +123,7 @@ impl AnalogOsc {
                 Self::run(
                     &mut self.ph1[i],
                     p.wave1,
-                    dt,
+                    ramp(&mut self.dt1[i], dt),
                     p.pw,
                     p.level1 * gl,
                     p.level1 * gr,
@@ -127,7 +138,7 @@ impl AnalogOsc {
                 Self::run(
                     &mut self.ph2[i],
                     p.wave2,
-                    dt,
+                    ramp(&mut self.dt2[i], dt),
                     p.pw,
                     p.level2 * gl,
                     p.level2 * gr,
@@ -143,7 +154,8 @@ impl AnalogOsc {
             let dt = (f / p.sr).min(0.49);
             let w = if p.sub_square { 1 } else { 3 };
             let g = p.sub * 0.7;
-            Self::run(&mut self.sub_ph, w, dt, 0.5, g, g, p.sr, out_l, out_r, n);
+            let d = ramp(&mut self.sub_dt, dt);
+            Self::run(&mut self.sub_ph, w, d, 0.5, g, g, p.sr, out_l, out_r, n);
         }
         if p.noise > 0.0 {
             let g = p.noise * 0.5;
@@ -160,7 +172,7 @@ impl AnalogOsc {
     fn run(
         ph: &mut f32,
         wave: u8,
-        dt: f32,
+        (dt0, dt1): (f32, f32),
         pw: f32,
         gl: f32,
         gr: f32,
@@ -170,9 +182,12 @@ impl AnalogOsc {
         n: usize,
     ) {
         let mut t = *ph;
+        let mut dt = dt0;
+        let ddt = (dt1 - dt0) / n.max(1) as f32;
         macro_rules! lp {
             ($f:expr) => {
                 for i in 0..n {
+                    dt += ddt;
                     let y: f32 = $f(t);
                     out_l[i] += y * gl;
                     out_r[i] += y * gr;
@@ -184,7 +199,7 @@ impl AnalogOsc {
             };
         }
         let bank = classic();
-        let lvl = classic_level(dt * sr, sr);
+        let lvl = classic_level(dt0.max(dt1) * sr, sr);
         match wave {
             0 => {
                 let tab = &bank.saw[lvl];
@@ -204,6 +219,15 @@ impl AnalogOsc {
         }
         *ph = t;
     }
+}
+
+/// The (start, end) increments of a block ending at `dt`; remembers `dt` for the next block.
+/// A fresh accumulator (`*last == 0`) starts at `dt` without a ramp.
+#[inline]
+pub(crate) fn ramp(last: &mut f32, dt: f32) -> (f32, f32) {
+    let from = if *last > 0.0 { *last } else { dt };
+    *last = dt;
+    (from, dt)
 }
 
 #[cfg(test)]

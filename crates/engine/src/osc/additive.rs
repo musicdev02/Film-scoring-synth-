@@ -26,6 +26,9 @@ pub struct AddOsc {
     s: [f32; MAX_PARTIALS],
     a: [f32; MAX_PARTIALS],
     dec: [f32; MAX_PARTIALS],
+    /// Per-partial phase increments at the end of the previous block (0 = none yet): each block
+    /// glides from them sample by sample, so pitch modulation never steps.
+    w: [f32; MAX_PARTIALS],
     ripple_phase: f32,
     first: bool,
 }
@@ -37,6 +40,7 @@ impl Default for AddOsc {
             s: [0.0; MAX_PARTIALS],
             a: [0.0; MAX_PARTIALS],
             dec: [1.0; MAX_PARTIALS],
+            w: [0.0; MAX_PARTIALS],
             ripple_phase: 0.0,
             first: true,
         };
@@ -89,6 +93,7 @@ impl AddOsc {
         self.s = [0.0; MAX_PARTIALS];
         self.a = [0.0; MAX_PARTIALS];
         self.dec = [1.0; MAX_PARTIALS];
+        self.w = [0.0; MAX_PARTIALS];
         self.ripple_phase = 0.0;
         self.first = true;
     }
@@ -103,6 +108,9 @@ impl AddOsc {
 
         let mut cd = [1.0f32; MAX_PARTIALS];
         let mut sd = [0.0f32; MAX_PARTIALS];
+        // per-sample rotation of the step rotor (cd, sd): the increment glides linearly
+        let mut cdd = [1.0f32; MAX_PARTIALS];
+        let mut sdd = [0.0f32; MAX_PARTIALS];
         let mut tgt = [0.0f32; MAX_PARTIALS];
         let mut acc = 1.0f32;
         let nyq = 0.47;
@@ -112,9 +120,15 @@ impl AddOsc {
             self.dec[h] = crate::util::flush(self.dec[h] * acc);
             let ratio = h1 * (1.0 + p.stretch * h1 * h1).sqrt();
             let w = p.f0 * ratio / p.sr;
+            let last = std::mem::take(&mut self.w[h]);
             if w < nyq {
-                cd[h] = cos_turns(w);
-                sd[h] = sin_turns(w);
+                let w0 = if last > 0.0 { last } else { w };
+                let dw = (w - w0) / n.max(1) as f32;
+                self.w[h] = w;
+                // unit-length rotors: the polynomial sine is ~1e-5 off, which would otherwise
+                // swell the amplitude within each block (a ripple at the block rate)
+                (cd[h], sd[h]) = unit(cos_turns(w0 + dw), sin_turns(w0 + dw));
+                (cdd[h], sdd[h]) = unit(cos_turns(dw), sin_turns(dw));
                 let oe = if (h + 1) % 2 == 0 {
                     (1.0 - p.odd).clamp(0.0, 1.0)
                 } else if h > 0 {
@@ -146,6 +160,9 @@ impl AddOsc {
                 let s = self.s[h] * cd[h] + self.c[h] * sd[h];
                 self.c[h] = c;
                 self.s[h] = s;
+                let c2 = cd[h] * cdd[h] - sd[h] * sdd[h];
+                sd[h] = sd[h] * cdd[h] + cd[h] * sdd[h];
+                cd[h] = c2;
                 self.a[h] += da[h];
                 tmp[h] = self.a[h] * s;
             }
@@ -165,6 +182,12 @@ impl AddOsc {
         }
         self.a[..MAX_PARTIALS].copy_from_slice(&tgt[..MAX_PARTIALS]);
     }
+}
+
+#[inline]
+fn unit(c: f32, s: f32) -> (f32, f32) {
+    let k = 1.0 / (c * c + s * s).sqrt();
+    (c * k, s * k)
 }
 
 #[cfg(test)]

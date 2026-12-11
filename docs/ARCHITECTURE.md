@@ -50,7 +50,9 @@ crates (plus `xtask`, the nih-plug bundler):
 ## Key design decisions
 
 * **Chunked processing.** The audio is rendered in 32-sample chunks. Parameters are smoothed, macros
-  and modulation evaluated once per chunk, and gains are ramped linearly across it. Chunks are cut
+  and modulation evaluated once per chunk; everything they drive is interpolated per sample
+  across the chunk (gains ramp linearly, filter coefficients glide, oscillator pitch and
+  wavetable position glide), so modulation never steps at the chunk rate. Chunks are cut
   at event times and arpeggiator steps, so events are sample accurate.
 * **One parameter model.** Anything an event, preset, macro, articulation or mod slot can touch
   is a registry entry, so automation, validation and the CLI `params` listing come for free. Mod

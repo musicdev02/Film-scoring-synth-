@@ -3,9 +3,11 @@
 //! A `Voice` renders one note of one layer: generator -> filters -> amp envelope -> layer bus.
 //! Envelopes, LFOs and the mod matrix are evaluated once per processing chunk (at most `BLOCK`
 //! samples); what they drive is interpolated sample by sample across the chunk: the voice gain
-//! (amp envelope, tremolo, dynamics) is ramped linearly, and both filters glide their
-//! coefficients (cutoff, resonance, drive) from the previous chunk's values to the new ones, so
-//! modulation never steps at the block rate.
+//! (amp envelope, tremolo, dynamics) is ramped linearly, both filters glide their
+//! coefficients (cutoff, resonance, drive) from the previous chunk's values to the new ones, and
+//! the generators glide their pitch (phase increments, waveguide lengths, resonator
+//! coefficients) and the wavetable position the same way, so modulation never steps at the
+//! block rate. Granular grains take the pitch current when they start.
 
 use crate::filter::{Filter2, VoiceFilter};
 use crate::gen::{Cine, CineParams};
@@ -583,7 +585,7 @@ impl Voice {
                 };
                 if fresh {
                     self.ks.pluck(&sp, &mut self.rng);
-                } else if (freq / self.last_freq - 1.0).abs() > 0.0005 {
+                } else if freq != self.last_freq {
                     self.ks.set_pitch(&sp);
                 }
                 self.ks.render(bl);
@@ -638,7 +640,7 @@ impl Voice {
                 };
                 if fresh {
                     self.modal.strike(&mpar);
-                } else if (freq / self.last_freq - 1.0).abs() > 0.0005 {
+                } else if freq != self.last_freq {
                     self.modal.set_pitch(&mpar);
                 }
                 self.modal.render(self.gate, bl, br);

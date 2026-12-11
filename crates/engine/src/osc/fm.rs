@@ -33,6 +33,8 @@ pub struct FmParams {
 pub struct FmOsc {
     ph: [f32; 4],
     dec: [f32; 4],
+    /// Operator increments at the end of the previous block (0 = none yet), ramped per sample.
+    inc: [f32; 4],
     fb1: f32,
     fb2: f32,
 }
@@ -41,6 +43,7 @@ impl FmOsc {
     pub fn reset(&mut self) {
         self.ph = [0.0; 4];
         self.dec = [1.0; 4];
+        self.inc = [0.0; 4];
         self.fb1 = 0.0;
         self.fb2 = 0.0;
     }
@@ -52,13 +55,21 @@ impl FmOsc {
         let ncar = carr.count_ones() as f32;
         let norm = 1.0 / ncar.sqrt();
         let mut inc = [0.0f32; 4];
+        let mut dinc = [0.0f32; 4];
         let mut dmul = [0.0f32; 4];
+        let steps = out.len().max(1) as f32;
         for i in 0..4 {
-            inc[i] = (p.f0 * p.ratios[i] / p.sr).min(0.45);
+            let (a, b) =
+                super::analog::ramp(&mut self.inc[i], (p.f0 * p.ratios[i] / p.sr).min(0.45));
+            inc[i] = a;
+            dinc[i] = (b - a) / steps;
             dmul[i] = (-1.0 / (p.dec[i].max(0.01) * p.sr)).exp();
         }
         let mut y = [0.0f32; 4];
         for o in out.iter_mut() {
+            for (i, d) in inc.iter_mut().zip(dinc) {
+                *i += d;
+            }
             let mut sum = 0.0;
             for i in (0..4).rev() {
                 let mut m = 0.0;

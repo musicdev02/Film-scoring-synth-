@@ -1095,4 +1095,46 @@ mod tests {
             assert!(jump < 0.06, "{a}->{b}: jump {jump}");
         }
     }
+
+    /// The ladder's latency does not depend on the drive (the oversampler is always in).
+    #[test]
+    fn ladder_latency_is_independent_of_drive() {
+        let sr = 48000.0;
+        for drive in [0.0, 0.05, 0.12, 0.13, 0.5, 1.0] {
+            let mut f = VoiceFilter::default();
+            f.set(6, 18000.0, 0.0, drive, 0.0, 0.0, sr, 0);
+            let pk = first_peak(&mut f);
+            assert!(
+                pk.abs_diff(VoiceFilter::LATENCY) <= 2,
+                "drive {drive}: impulse peak at {pk}"
+            );
+        }
+    }
+
+    /// Re-entering the ladder starts from clean ladder and oversampler state: whatever it held
+    /// from an earlier loud passage must not burst out.
+    #[test]
+    fn ladder_reentry_has_no_stale_state() {
+        let sr = 48000.0;
+        let mut f = VoiceFilter::default();
+        let set =
+            |f: &mut VoiceFilter, ty: u8, n: usize| f.set(ty, 3000.0, 0.9, 0.8, 0.0, 0.0, sr, n);
+        set(&mut f, 6, 0);
+        let mut loud = sine(300.0, sr, 4096);
+        loud.iter_mut().for_each(|v| *v *= 4.0);
+        f.process(&mut loud[..64]);
+        // leave the ladder mid-ring, run another type on silence, come back on silence
+        set(&mut f, 1, 64);
+        let mut silence = vec![0.0f32; 64 * 8];
+        for c in silence.chunks_mut(64) {
+            f.process(c);
+        }
+        set(&mut f, 6, 64);
+        let mut out = vec![0.0f32; 64 * 4];
+        for c in out.chunks_mut(64) {
+            f.process(c);
+        }
+        let pk = out.iter().fold(0.0f32, |m, x| m.max(x.abs()));
+        assert!(pk < 1.0e-6, "stale ladder output {pk}");
+    }
 }
