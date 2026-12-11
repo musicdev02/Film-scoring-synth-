@@ -306,10 +306,12 @@ pub fn mip_for(f0: f32, sr: f32) -> usize {
     lvl
 }
 
-/// Half-octave mip-mapped single-cycle saw and square tables used by the analog oscillators.
+/// Half-octave mip-mapped single-cycle saw, square and triangle tables used by the analog
+/// oscillators. The triangle is in sine phase (0 at t = 0, rising).
 pub struct ClassicBank {
     pub saw: Vec<Vec<f32>>,
     pub square: Vec<Vec<f32>>,
+    pub tri: Vec<Vec<f32>>,
 }
 
 pub const CLASSIC_MIPS: usize = 17;
@@ -350,6 +352,7 @@ pub fn classic() -> &'static ClassicBank {
         ClassicBank {
             saw: build(s_saw()),
             square: build(s_square()),
+            tri: build(s_tri()),
         }
     })
 }

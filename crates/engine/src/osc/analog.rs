@@ -1,4 +1,5 @@
-//! Band-limited (PolyBLEP / PolyBLAMP) analog-style oscillators with unison.
+//! Band-limited analog-style oscillators with unison: mip-mapped saw / square / triangle tables,
+//! PolyBLEP for pulse-width modulation.
 
 use super::noise::Noise;
 use super::wavetable::{classic, classic_level, read};
@@ -194,7 +195,11 @@ impl AnalogOsc {
                 lp!(|t| read(tab, t))
             }
             1 => lp!(|t| square(t, dt, pw)),
-            2 => lp!(|t| tri(t, dt)),
+            2 => {
+                // table triangle is in sine phase; offset by 3/4 cycle to match `tri()`
+                let tab = &bank.tri[lvl];
+                lp!(|t: f32| read(tab, wrap01(t + 0.75)))
+            }
             _ => lp!(sin_turns),
         }
         *ph = t;
@@ -264,7 +269,7 @@ mod tests {
                 let x = render_wave(wave, f0, sr, n);
                 let db = 10.0 * alias_ratio(&x, k).log10();
                 println!("{name} {f0:.0} Hz alias {db:.1} dB");
-                let limit = if wave == 2 { -38.0 } else { -55.0 };
+                let limit = -90.0;
                 assert!(db < limit, "{name} at {f0:.0} Hz: alias energy {db} dB");
             }
         }
