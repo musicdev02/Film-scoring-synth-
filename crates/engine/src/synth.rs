@@ -348,10 +348,11 @@ impl Synth {
     }
 
     fn rebuild_targets(&mut self) {
-        let art = self.preset.articulations.get(self.art).cloned();
+        // Borrow, don't clone: this runs on the audio thread for every parameter change.
+        let art = self.preset.articulations.get(self.art);
         for (li, lr) in self.layers.iter_mut().enumerate() {
             lr.tgt = lr.base;
-            if let Some(a) = &art {
+            if let Some(a) = art {
                 for ov in &a.overrides {
                     if ov.layer == -2 || ov.layer == li as i8 {
                         lr.tgt[ov.param as usize] = ov.value;
@@ -360,7 +361,7 @@ impl Synth {
             }
         }
         self.gtgt = self.gbase;
-        if let Some(a) = &art {
+        if let Some(a) = art {
             for ov in &a.overrides {
                 if ov.layer == -1 {
                     self.gtgt[ov.param as usize] = ov.value;

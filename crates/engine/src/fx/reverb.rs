@@ -1,10 +1,15 @@
-//! Large algorithmic reverb: 8-line feedback delay network with modulated lines, Householder
-//! mixing, input diffusion, pre-delay, damping, low-cut, shimmer (octave-up feedback) and freeze.
+//! Large algorithmic reverb: 16-line feedback delay network with modulated lines, Hadamard
+//! mixing, in-loop allpass diffusion, early reflections, input diffusion, pre-delay, damping,
+//! low-cut, shimmer (octave-up feedback) and freeze.
 
 use crate::util::{flush, sin_turns, DelayLine, TAU};
 
-const N: usize = 8;
-const BASE_MS: [f32; N] = [31.7, 37.3, 43.1, 47.9, 53.3, 59.9, 67.7, 73.1];
+const N: usize = 16;
+/// Line lengths (ms at size 0.5): mutually prime-ish, spread over ~2.5:1 for an even modal
+/// density without audible periodicity.
+const BASE_MS: [f32; N] = [
+    29.3, 32.9, 36.1, 39.7, 43.3, 46.9, 50.3, 54.1, 57.7, 61.3, 65.9, 69.7, 74.3, 78.1, 83.9, 89.3,
+];
 
 #[derive(Clone, Copy, Debug)]
 pub struct ReverbParams {
@@ -86,6 +91,9 @@ impl Shifter {
 pub struct Reverb {
     sr: f32,
     lines: Vec<DelayLine>,
+    /// In-loop allpass diffusers, one per line: they multiply echo density so the tail is a
+    /// smooth wash instead of a flutter of discrete repeats.
+    loop_ap: Vec<Allpass>,
     damp_lp: [f32; N],
     mod_ph: [f32; N],
     pre: [DelayLine; 2],
@@ -98,20 +106,71 @@ pub struct Reverb {
     gains: [f32; N],
 }
 
+/// Early reflections: taps (ms, gain) read from the pre-delayed input, decorrelated per side.
+const ER_L: [(f32, f32); 8] = [
+    (7.3, 0.62),
+    (13.9, -0.51),
+    (21.1, 0.44),
+    (29.7, 0.36),
+    (37.9, -0.30),
+    (48.1, 0.24),
+    (59.3, -0.19),
+    (71.9, 0.15),
+];
+const ER_R: [(f32, f32); 8] = [
+    (9.1, 0.60),
+    (16.7, 0.49),
+    (23.9, -0.43),
+    (31.3, 0.35),
+    (41.9, 0.29),
+    (52.7, -0.23),
+    (63.1, 0.18),
+    (77.3, -0.14),
+];
+/// In-loop allpass lengths (ms), one per line.
+const LOOP_AP_MS: [f32; N] = [
+    3.1, 3.7, 4.3, 4.9, 5.3, 5.9, 6.7, 7.1, 7.9, 8.3, 8.9, 9.7, 10.3, 11.3, 11.9, 12.7,
+];
+
+/// In-place normalised 16-point Hadamard transform (orthogonal, energy preserving).
+#[inline(always)]
+fn hadamard(x: &mut [f32; N]) {
+    let mut h = 1;
+    while h < N {
+        let mut i = 0;
+        while i < N {
+            for j in i..i + h {
+                let (a, b) = (x[j], x[j + h]);
+                x[j] = a + b;
+                x[j + h] = a - b;
+            }
+            i += h * 2;
+        }
+        h *= 2;
+    }
+    for v in x.iter_mut() {
+        *v *= 0.25; // 1/sqrt(16)
+    }
+}
+
 impl Reverb {
     pub fn new(sr: f32) -> Self {
-        let cap = (sr * 0.35) as usize;
+        let cap = (sr * 0.36) as usize;
         let sc = sr / 44100.0;
         let lens_l = [142.0f32, 107.0, 379.0, 277.0];
         let lens_r = [149.0f32, 113.0, 389.0, 283.0];
         Reverb {
             sr,
             lines: (0..N).map(|_| DelayLine::new(cap)).collect(),
+            loop_ap: LOOP_AP_MS
+                .iter()
+                .map(|ms| Allpass::new((ms * 0.001 * sr) as usize))
+                .collect(),
             damp_lp: [0.0; N],
-            mod_ph: [0.0, 0.13, 0.31, 0.47, 0.59, 0.71, 0.83, 0.97],
+            mod_ph: std::array::from_fn(|i| (i as f32 * 0.618_034).fract()),
             pre: [
-                DelayLine::new((sr * 0.55) as usize),
-                DelayLine::new((sr * 0.55) as usize),
+                DelayLine::new((sr * 0.6) as usize),
+                DelayLine::new((sr * 0.6) as usize),
             ],
             ap_l: lens_l
                 .iter()
@@ -156,11 +215,17 @@ impl Reverb {
         let hp_k = 1.0 - (-TAU * p.lowcut / sr).exp();
         let mod_amp = p.mod_depth * 0.0018 * sr; // up to ~1.8 ms
         let ap_g = 0.25 + 0.5 * p.diffusion;
+        let loop_g = 0.15 + 0.45 * p.diffusion;
         let pre_d = (p.pre_ms * 0.001 * sr).clamp(1.0, sr * 0.5);
         let shim = p.shimmer.clamp(0.0, 1.0);
+        // early reflections stretch with room size and fade as the room grows (big halls are
+        // dominated by the late field)
+        let er_scale = 0.5 + p.size;
+        let er_gain = 0.55 * (1.1 - 0.6 * p.size);
         for i in 0..N {
-            let len_s = lens[i] / sr;
-            self.gains[i] = 10.0f32.powf(-3.0 * len_s / p.decay.max(0.1));
+            // the in-loop allpass adds its own delay to the recirculation time
+            let loop_s = (lens[i] + LOOP_AP_MS[i] * 0.001 * sr) / sr;
+            self.gains[i] = 10.0f32.powf(-3.0 * loop_s / p.decay.max(0.1));
         }
         let rate_inc = p.mod_rate / sr;
         for s in 0..n {
@@ -171,6 +236,11 @@ impl Reverb {
             self.pre[1].push(in_r[s]);
             let mut xl = self.pre[0].read(pre_d);
             let mut xr = self.pre[1].read(pre_d);
+            let (mut erl, mut err) = (0.0f32, 0.0f32);
+            for k in 0..8 {
+                erl += self.pre[0].read(pre_d + ER_L[k].0 * er_scale * 0.001 * sr) * ER_L[k].1;
+                err += self.pre[1].read(pre_d + ER_R[k].0 * er_scale * 0.001 * sr) * ER_R[k].1;
+            }
             for a in self.ap_l.iter_mut() {
                 xl = a.tick(xl, ap_g);
             }
@@ -181,41 +251,40 @@ impl Reverb {
             xl *= inj_gain;
             xr *= inj_gain;
             // shimmer feedback injection
-            let shim_in = self.shim_state * shim * 0.5 * (1.0 - fz * 0.5);
+            let shim_in = self.shim_state * shim * 0.2 * (1.0 - fz * 0.5);
             // read delay outputs
             let mut y = [0.0f32; N];
             for i in 0..N {
-                self.mod_ph[i] += rate_inc * (0.7 + 0.11 * i as f32);
+                self.mod_ph[i] += rate_inc * (0.6 + 0.053 * i as f32);
                 if self.mod_ph[i] >= 1.0 {
                     self.mod_ph[i] -= 1.0;
                 }
                 let d = lens[i] + mod_amp * sin_turns(self.mod_ph[i]);
                 y[i] = self.lines[i].read(d);
             }
-            // outputs (decorrelated sums)
+            // outputs: two orthogonal sign patterns over all 16 lines (decorrelated L / R)
             let (mut ol, mut or) = (0.0f32, 0.0f32);
             for i in 0..N {
-                if i % 2 == 0 {
-                    ol += if i % 4 == 0 { y[i] } else { -y[i] };
-                } else {
-                    or += if i % 4 == 1 { y[i] } else { -y[i] };
-                }
+                ol += if (i & 1) == 0 { y[i] } else { -y[i] } * if i < 8 { 1.0 } else { 0.8 };
+                or += if (i & 2) == 0 { y[i] } else { -y[i] } * if i < 8 { 0.8 } else { 1.0 };
             }
-            ol *= 0.5;
-            or *= 0.5;
-            // damping + gain
+            ol *= 0.36;
+            or *= 0.36;
+            // damping + in-loop diffusion + gain
             let mut z = [0.0f32; N];
+            let k = damp_k * (1.0 - fz);
+            let lg = loop_g * (1.0 - fz);
             for i in 0..N {
-                let k = damp_k * (1.0 - fz);
                 self.damp_lp[i] = flush(self.damp_lp[i] * k + y[i] * (1.0 - k));
                 let g = self.gains[i] * (1.0 - fz) + 0.99995 * fz;
-                z[i] = self.damp_lp[i] * g;
+                z[i] = self.loop_ap[i].tick(self.damp_lp[i], lg) * g;
             }
-            // Householder mixing
-            let sum: f32 = z.iter().sum::<f32>() * (2.0 / N as f32);
+            hadamard(&mut z);
             for i in 0..N {
                 let inj = if i % 2 == 0 { xl } else { xr } * if i % 4 < 2 { 1.0 } else { -1.0 };
-                let v = z[i] - sum + inj * 0.35 + shim_in * if i % 2 == 0 { 1.0 } else { -1.0 };
+                // shimmer enters on a sign pattern orthogonal to both output taps, so it only reaches
+                // the output after being diffused by the matrix (no direct runaway loop)
+                let v = z[i] + inj * 0.3 + shim_in * if i & 4 == 0 { 1.0 } else { -1.0 };
                 self.lines[i].push(flush(v));
             }
             // shimmer source: octave-up of wet signal
@@ -224,6 +293,8 @@ impl Reverb {
             } else {
                 0.0
             };
+            ol += erl * er_gain * inj_gain;
+            or += err * er_gain * inj_gain;
             // output low-cut and width
             self.hp[0] += hp_k * (ol - self.hp[0]);
             self.hp[1] += hp_k * (or - self.hp[1]);
@@ -347,6 +418,11 @@ mod tests {
                 / x.iter().map(|v| v * v).sum::<f32>().max(1e-9)
         };
         assert!(b.iter().all(|v| v.is_finite()));
-        assert!(hf(&b[48000..]) > hf(&a[48000..]) * 1.05);
+        assert!(
+            hf(&b[48000..]) > hf(&a[48000..]) * 1.05,
+            "{} vs {}",
+            hf(&b[48000..]),
+            hf(&a[48000..])
+        );
     }
 }
