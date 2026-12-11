@@ -1,4 +1,5 @@
-//! Minimal WAV reader/writer: 16/24-bit PCM and 32-bit float, mono or stereo.
+//! Minimal WAV reader/writer: 16/24-bit PCM and 32-bit float, mono or stereo (used by the CLI
+//! for renders and by the plugin to load user grain sources).
 
 use std::io::Write;
 
@@ -88,6 +89,17 @@ pub fn write_file(
 pub struct Wav {
     pub sample_rate: u32,
     pub channels: Vec<Vec<f32>>,
+}
+
+impl Wav {
+    /// Average of all channels (a grain source is mono).
+    pub fn mono(&self) -> Vec<f32> {
+        let n = self.channels.first().map_or(0, |c| c.len());
+        let k = 1.0 / self.channels.len().max(1) as f32;
+        (0..n)
+            .map(|i| self.channels.iter().map(|c| c[i]).sum::<f32>() * k)
+            .collect()
+    }
 }
 
 fn u16le(b: &[u8], o: usize) -> u16 {

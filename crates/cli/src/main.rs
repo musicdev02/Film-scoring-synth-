@@ -8,7 +8,7 @@ mod midi;
 #[cfg(feature = "realtime")]
 mod realtime;
 mod render;
-mod wav;
+use filmsynth_engine::wav;
 
 use args::Args;
 use filmsynth_engine::params::*;
@@ -179,11 +179,7 @@ fn cmd_render(args: &Args) -> Result<(), String> {
                 _ => (g, 0),
             };
             let w = wav::read_file(path)?;
-            let n = w.channels[0].len();
-            let mono: Vec<f32> = (0..n)
-                .map(|i| w.channels.iter().map(|c| c[i]).sum::<f32>() / w.channels.len() as f32)
-                .collect();
-            Some((layer, mono, w.sample_rate as f32))
+            Some((layer, w.mono(), w.sample_rate as f32))
         }
     };
     for t in tracks.iter_mut() {

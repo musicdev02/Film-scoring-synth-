@@ -39,7 +39,8 @@ pub struct LayerRt {
     pub last_level: f32,
     pub last_pan: f32,
     pub last_pitch: f32,
-    pub held: [(u8, f32); 16],
+    /// Held notes of a mono / legato layer: (note, channel, velocity), oldest first.
+    pub held: [(u8, u8, f32); 16],
     pub nheld: usize,
 }
 
@@ -59,7 +60,7 @@ impl LayerRt {
             last_level: 0.0,
             last_pan: 0.0,
             last_pitch: 60.0,
-            held: [(0, 0.0); 16],
+            held: [(0, 0, 0.0); 16],
             nheld: 0,
         }
     }
@@ -76,6 +77,8 @@ pub struct VoiceCtx<'a> {
     pub sr: f32,
     pub bpm: f32,
     pub tuning: &'a Tuning,
+    /// A4 deviation from the tuning table's reference, as a frequency ratio.
+    pub a4_ratio: f32,
     pub modwheel: f32,
     pub expression: f32,
     pub aftertouch: f32,
@@ -257,8 +260,9 @@ impl Voice {
     }
 
     /// Legato note change: glide to a new pitch without retriggering envelopes.
-    pub fn legato_to(&mut self, note: u8, vel: f32) {
+    pub fn legato_to(&mut self, note: u8, channel: u8, vel: f32) {
         self.note = note;
+        self.channel = channel;
         self.target = note as f32;
         self.vel = vel;
         self.gate = true;
@@ -433,7 +437,7 @@ impl Voice {
             + p(L::Pitch)
             + bend * p(L::PbRange)
             + self.drift * p(L::Drift) * 0.25;
-        let freq = ctx.tuning.freq(semis).clamp(8.0, sr * 0.45);
+        let freq = (ctx.tuning.freq(semis) * ctx.a4_ratio).clamp(8.0, sr * 0.45);
 
         let mode = p(L::OscMode) as usize;
         let fresh = self.fresh;
@@ -683,6 +687,9 @@ impl Voice {
         let f1t = p(L::F1Type) as u8;
         let f2t = p(L::F2Type) as u8;
         let f2cut = (p(L::F2Cut) * (key_oct * p(L::F2Key)).exp2()).clamp(16.0, 20000.0);
+        // coefficients glide sample by sample from last chunk's values (no zipper noise when
+        // envelopes / LFOs sweep the cutoff); a fresh voice starts on target
+        let glide = if fresh { 0 } else { n };
         for c in 0..nch {
             self.filt[c].set(
                 f1t,
@@ -692,8 +699,9 @@ impl Voice {
                 p(L::F1Vowel),
                 p(L::F1Gender),
                 sr,
+                glide,
             );
-            self.filt2[c].set(f2t, f2cut, p(L::F2Res), sr);
+            self.filt2[c].set(f2t, f2cut, p(L::F2Res), sr, glide);
             let b = &mut self.buf[c][..n];
             self.filt[c].process(b);
             self.filt2[c].process(b);
@@ -774,7 +782,10 @@ impl Voice {
         if self.amp.stage == Stage::Idle {
             self.active = false;
         }
-        if peak < 1.0e-6 && self.age > 0.1 && self.amp.stage != Stage::Attack {
+        // Silence alone never ends a held note: CC1/CC11 at zero, a sparse grain cloud or a
+        // slow swell can all be silent for a while with the key still down. Only a released
+        // (and not pedal-sustained) voice is retired early once it has gone quiet.
+        if !self.gate && !self.sustained && peak < 1.0e-6 && self.age > 0.1 {
             self.quiet += dt;
             if self.quiet > 0.3 {
                 self.active = false;

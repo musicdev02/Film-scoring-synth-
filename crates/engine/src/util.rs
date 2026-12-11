@@ -186,6 +186,10 @@ impl DelayLine {
         self.pos = (self.pos + 1) & self.mask;
         self.buf[self.pos] = x;
     }
+    /// Longest delay (samples) `read` can reach without clamping.
+    pub fn max_delay(&self) -> usize {
+        self.mask - 3
+    }
     /// Read `d` samples back (d >= 0); d = 0 is the most recently pushed sample.
     ///
     /// 4-point cubic Hermite interpolation: unlike linear interpolation it keeps the top octave

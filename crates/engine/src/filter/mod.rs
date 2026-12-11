@@ -3,6 +3,26 @@
 
 use crate::util::{fast_tanh, flush, PI};
 
+/// Linear per-sample glide of a coefficient towards a target over a fixed number of samples.
+/// Filters glide their *coefficients* (not the cutoff in Hz), so a block-rate modulation update
+/// turns into a smooth per-sample sweep without a `tan()` per sample.
+#[derive(Clone, Copy, Debug, Default)]
+struct Glide {
+    left: u32,
+}
+
+impl Glide {
+    /// Start gliding `cur` towards `tgt` over `n` samples (`n == 0` jumps). Returns the step.
+    #[inline]
+    fn step(cur: f32, tgt: f32, n: usize) -> f32 {
+        if n == 0 {
+            0.0
+        } else {
+            (tgt - cur) / n as f32
+        }
+    }
+}
+
 /// Zero-delay-feedback (TPT) state variable filter after Simper / Zavalishin.
 #[derive(Clone, Copy, Debug)]
 pub struct Svf {
@@ -12,6 +32,12 @@ pub struct Svf {
     a2: f32,
     a3: f32,
     k: f32,
+    g: f32,
+    tg: f32,
+    tk: f32,
+    dg: f32,
+    dk: f32,
+    gl: Glide,
 }
 
 impl Default for Svf {
@@ -23,6 +49,12 @@ impl Default for Svf {
             a2: 0.0,
             a3: 0.0,
             k: 1.4,
+            g: 0.0,
+            tg: 0.0,
+            tk: 1.4,
+            dg: 0.0,
+            dk: 0.0,
+            gl: Glide::default(),
         };
         s.set(1000.0, 0.0, 48000.0);
         s
@@ -38,12 +70,43 @@ pub const SVF_PEAK: u8 = 4;
 impl Svf {
     /// `res` in 0..1: 0 = Butterworth, 1 = near self-oscillation.
     pub fn set(&mut self, fc: f32, res: f32, sr: f32) {
+        self.glide_to(fc, res, sr, 0);
+    }
+    /// Move to new settings over `n` samples (coefficients interpolated per sample).
+    pub fn glide_to(&mut self, fc: f32, res: f32, sr: f32, n: usize) {
         let fc = fc.clamp(10.0, sr * 0.49);
-        let g = (PI * fc / sr).tan();
-        self.k = 1.4 * (1.0 - res.clamp(0.0, 1.0)) + 0.03;
-        self.a1 = 1.0 / (1.0 + g * (g + self.k));
-        self.a2 = g * self.a1;
-        self.a3 = g * self.a2;
+        self.tg = (PI * fc / sr).tan();
+        self.tk = 1.4 * (1.0 - res.clamp(0.0, 1.0)) + 0.03;
+        if n == 0 {
+            self.g = self.tg;
+            self.k = self.tk;
+            self.gl.left = 0;
+            self.coefs();
+        } else {
+            self.dg = Glide::step(self.g, self.tg, n);
+            self.dk = Glide::step(self.k, self.tk, n);
+            self.gl.left = n as u32;
+        }
+    }
+    #[inline(always)]
+    fn coefs(&mut self) {
+        self.a1 = 1.0 / (1.0 + self.g * (self.g + self.k));
+        self.a2 = self.g * self.a1;
+        self.a3 = self.g * self.a2;
+    }
+    #[inline(always)]
+    fn advance(&mut self) {
+        if self.gl.left > 0 {
+            self.gl.left -= 1;
+            if self.gl.left == 0 {
+                self.g = self.tg;
+                self.k = self.tk;
+            } else {
+                self.g += self.dg;
+                self.k += self.dk;
+            }
+            self.coefs();
+        }
     }
     pub fn reset(&mut self) {
         self.ic1 = 0.0;
@@ -51,6 +114,7 @@ impl Svf {
     }
     #[inline(always)]
     pub fn tick(&mut self, x: f32, mode: u8) -> f32 {
+        self.advance();
         let v3 = x - self.ic2;
         let v1 = self.a1 * self.ic1 + self.a2 * v3;
         let v2 = self.ic2 + self.a2 * self.ic1 + self.a3 * v3;
@@ -75,16 +139,55 @@ pub struct Ladder {
     g4: f32,
     k: f32,
     drive: f32,
+    drive_norm: f32,
+    // glide state: targets and per-sample steps for g, k, drive
+    tgt: [f32; 3],
+    step: [f32; 3],
+    gl: Glide,
 }
 
 impl Ladder {
     pub fn set(&mut self, fc: f32, res: f32, drive: f32, sr: f32) {
+        self.glide_to(fc, res, drive, sr, 0);
+    }
+    pub fn glide_to(&mut self, fc: f32, res: f32, drive: f32, sr: f32, n: usize) {
         let fc = fc.clamp(10.0, sr * 0.45);
-        self.g = (PI * fc / sr).tan();
+        self.tgt = [
+            (PI * fc / sr).tan(),
+            res.clamp(0.0, 1.0) * 3.95,
+            1.0 + drive * 5.0,
+        ];
+        if n == 0 || self.drive == 0.0 {
+            [self.g, self.k, self.drive] = self.tgt;
+            self.gl.left = 0;
+            self.coefs();
+        } else {
+            let cur = [self.g, self.k, self.drive];
+            for i in 0..3 {
+                self.step[i] = Glide::step(cur[i], self.tgt[i], n);
+            }
+            self.gl.left = n as u32;
+        }
+    }
+    #[inline(always)]
+    fn coefs(&mut self) {
         self.big_g = self.g / (1.0 + self.g);
-        self.g4 = self.big_g.powi(4);
-        self.k = res.clamp(0.0, 1.0) * 3.95;
-        self.drive = 1.0 + drive * 5.0;
+        self.g4 = self.big_g * self.big_g * self.big_g * self.big_g;
+        self.drive_norm = 1.0 / self.drive.sqrt();
+    }
+    #[inline(always)]
+    fn advance(&mut self) {
+        if self.gl.left > 0 {
+            self.gl.left -= 1;
+            if self.gl.left == 0 {
+                [self.g, self.k, self.drive] = self.tgt;
+            } else {
+                self.g += self.step[0];
+                self.k += self.step[1];
+                self.drive += self.step[2];
+            }
+            self.coefs();
+        }
     }
     pub fn reset(&mut self) {
         self.s = [0.0; 4];
@@ -92,11 +195,12 @@ impl Ladder {
     /// tap: 0 = 24 dB LP, 1 = 12 dB LP, 2 = band-pass
     #[inline(always)]
     pub fn tick(&mut self, x: f32, tap: u8) -> f32 {
+        self.advance();
         let gg = self.big_g;
         let s = (1.0 - gg)
             * (gg * gg * gg * self.s[0] + gg * gg * self.s[1] + gg * self.s[2] + self.s[3]);
         let u = (x - self.k * s) / (1.0 + self.k * self.g4);
-        let u = fast_tanh(u * self.drive) / self.drive.sqrt();
+        let u = fast_tanh(u * self.drive) * self.drive_norm;
         let mut inp = u;
         let mut y = [0.0f32; 4];
         for i in 0..4 {
@@ -143,10 +247,16 @@ pub const VOWELS: [[(f32, f32, f32); 3]; 5] = [
 pub struct Formant {
     f: [Svf; 3],
     amp: [f32; 3],
+    tamp: [f32; 3],
+    damp: [f32; 3],
+    gl: Glide,
 }
 
 impl Formant {
     pub fn set(&mut self, vowel: f32, gender: f32, res: f32, sr: f32) {
+        self.glide_to(vowel, gender, res, sr, 0);
+    }
+    pub fn glide_to(&mut self, vowel: f32, gender: f32, res: f32, sr: f32, n: usize) {
         let p = vowel.clamp(0.0, 3.999);
         let i = p as usize;
         let fr = p - i as f32;
@@ -156,18 +266,36 @@ impl Formant {
             let (f2, a2, b2) = VOWELS[i + 1][k];
             let fc = (f1 + (f2 - f1) * fr) * shift;
             let bw = (b1 + (b2 - b1) * fr) * shift;
-            self.amp[k] = a1 + (a2 - a1) * fr;
+            let amp = a1 + (a2 - a1) * fr;
+            if n == 0 {
+                self.amp[k] = amp;
+                self.damp[k] = 0.0;
+            } else {
+                self.damp[k] = Glide::step(self.amp[k], amp, n);
+            }
+            self.tamp[k] = amp;
             // map bandwidth -> resonance (higher res = narrower)
             let q = (fc / bw.max(10.0)) * (0.5 + res * 2.0);
             let r = (1.0 - 1.4 / q.max(0.8)).clamp(0.0, 0.98);
-            self.f[k].set(fc, r, sr);
+            self.f[k].glide_to(fc, r, sr, n);
         }
+        self.gl.left = n as u32;
     }
     pub fn reset(&mut self) {
         self.f.iter_mut().for_each(|f| f.reset());
     }
     #[inline(always)]
     pub fn tick(&mut self, x: f32) -> f32 {
+        if self.gl.left > 0 {
+            self.gl.left -= 1;
+            for k in 0..3 {
+                self.amp[k] = if self.gl.left == 0 {
+                    self.tamp[k]
+                } else {
+                    self.amp[k] + self.damp[k]
+                };
+            }
+        }
         let mut y = 0.0;
         for k in 0..3 {
             y += self.f[k].tick(x, SVF_BP) * self.amp[k];
@@ -185,6 +313,9 @@ pub struct Comb {
     fb: f32,
     damp: f32,
     lp: f32,
+    tgt: [f32; 2],
+    step: [f32; 2],
+    gl: Glide,
 }
 
 const COMB_MASK: usize = 4095;
@@ -196,17 +327,34 @@ impl Default for Comb {
             w: 0,
             d: 100.0,
             fb: 0.5,
-            damp: 0.2,
+            damp: 0.15,
             lp: 0.0,
+            tgt: [100.0, 0.5],
+            step: [0.0; 2],
+            gl: Glide::default(),
         }
     }
 }
 
 impl Comb {
     pub fn set(&mut self, fc: f32, res: f32, sr: f32) {
-        self.d = (sr / fc.max(20.0)).clamp(2.0, 4090.0);
-        self.fb = res.clamp(0.0, 1.0) * 0.97;
-        self.damp = 0.15;
+        self.glide_to(fc, res, sr, 0);
+    }
+    pub fn glide_to(&mut self, fc: f32, res: f32, sr: f32, n: usize) {
+        self.tgt = [
+            (sr / fc.max(20.0)).clamp(2.0, 4090.0),
+            res.clamp(0.0, 1.0) * 0.97,
+        ];
+        if n == 0 {
+            [self.d, self.fb] = self.tgt;
+            self.gl.left = 0;
+        } else {
+            self.step = [
+                Glide::step(self.d, self.tgt[0], n),
+                Glide::step(self.fb, self.tgt[1], n),
+            ];
+            self.gl.left = n as u32;
+        }
     }
     pub fn reset(&mut self) {
         self.buf.iter_mut().for_each(|x| *x = 0.0);
@@ -214,6 +362,15 @@ impl Comb {
     }
     #[inline(always)]
     pub fn tick(&mut self, x: f32) -> f32 {
+        if self.gl.left > 0 {
+            self.gl.left -= 1;
+            if self.gl.left == 0 {
+                [self.d, self.fb] = self.tgt;
+            } else {
+                self.d += self.step[0];
+                self.fb += self.step[1];
+            }
+        }
         let di = self.d as usize;
         let f = self.d - di as f32;
         let a = self.buf[(self.w.wrapping_sub(di)) & COMB_MASK];
@@ -234,13 +391,28 @@ pub struct AllpassChain {
     a: f32,
     fb: f32,
     last: f32,
+    tgt: [f32; 2],
+    step: [f32; 2],
+    gl: Glide,
 }
 
 impl AllpassChain {
     pub fn set(&mut self, fc: f32, res: f32, sr: f32) {
+        self.glide_to(fc, res, sr, 0);
+    }
+    pub fn glide_to(&mut self, fc: f32, res: f32, sr: f32, n: usize) {
         let t = (PI * fc.clamp(20.0, sr * 0.45) / sr).tan();
-        self.a = (t - 1.0) / (t + 1.0);
-        self.fb = res.clamp(0.0, 1.0) * 0.9;
+        self.tgt = [(t - 1.0) / (t + 1.0), res.clamp(0.0, 1.0) * 0.9];
+        if n == 0 {
+            [self.a, self.fb] = self.tgt;
+            self.gl.left = 0;
+        } else {
+            self.step = [
+                Glide::step(self.a, self.tgt[0], n),
+                Glide::step(self.fb, self.tgt[1], n),
+            ];
+            self.gl.left = n as u32;
+        }
     }
     pub fn reset(&mut self) {
         self.z = [0.0; 8];
@@ -248,6 +420,15 @@ impl AllpassChain {
     }
     #[inline(always)]
     pub fn tick(&mut self, x: f32) -> f32 {
+        if self.gl.left > 0 {
+            self.gl.left -= 1;
+            if self.gl.left == 0 {
+                [self.a, self.fb] = self.tgt;
+            } else {
+                self.a += self.step[0];
+                self.fb += self.step[1];
+            }
+        }
         let mut s = x + self.fb * self.last;
         for z in self.z.iter_mut() {
             let y = self.a * s + *z;
@@ -369,28 +550,35 @@ impl Biquad {
 const HB_C: usize = 10;
 const HB_N: usize = 2 * HB_C + 1;
 
-fn halfband_taps() -> [f32; HB_N] {
-    let mut h = [0.0f32; HB_N];
-    for (i, t) in h.iter_mut().enumerate() {
-        let n = i as i32 - HB_C as i32;
-        let w = 0.42 - 0.5 * (2.0 * PI * i as f32 / (HB_N - 1) as f32).cos()
-            + 0.08 * (4.0 * PI * i as f32 / (HB_N - 1) as f32).cos();
-        let v = if n == 0 {
-            0.5
-        } else if n % 2 == 0 {
-            0.0
-        } else {
-            (PI * n as f32 / 2.0).sin() / (PI * n as f32)
-        };
-        *t = v * w;
-    }
-    h
-}
+/// Blackman-windowed half-band sinc (21 taps), precomputed: every voice owns two oversamplers,
+/// so computing this per instance cost a few hundred `sin`/`cos` calls at start-up.
+static HB_TAPS: [f32; HB_N] = [
+    0.0,
+    0.000_325_138_6,
+    0.0,
+    -0.004_610_31,
+    0.0,
+    0.021_645_07,
+    0.0,
+    -0.073_123_33,
+    0.0,
+    0.305_656_93,
+    0.5,
+    0.305_656_93,
+    0.0,
+    -0.073_123_33,
+    0.0,
+    0.021_645_07,
+    0.0,
+    -0.004_610_31,
+    0.0,
+    0.000_325_138_6,
+    0.0,
+];
 
 /// 2x oversampler built from a windowed-sinc half-band FIR (latency: 10 samples at base rate).
 #[derive(Clone, Debug)]
 pub struct Oversampler2x {
-    taps: [f32; HB_N],
     up: [f32; HB_N],
     down: [f32; HB_N],
     pu: usize,
@@ -408,7 +596,6 @@ impl Oversampler2x {
 
     pub fn new() -> Self {
         Oversampler2x {
-            taps: halfband_taps(),
             up: [0.0; HB_N],
             down: [0.0; HB_N],
             pu: 0,
@@ -420,9 +607,10 @@ impl Oversampler2x {
         self.down = [0.0; HB_N];
     }
     #[inline(always)]
-    fn fir(taps: &[f32; HB_N], hist: &[f32; HB_N], pos: usize) -> f32 {
+    fn fir(hist: &[f32; HB_N], pos: usize) -> f32 {
         // hist is a circular buffer; pos points at the newest sample; tap i has delay i
         let at = |d: usize| hist[(pos + HB_N - d) % HB_N];
+        let taps = &HB_TAPS;
         let mut acc = taps[HB_C] * at(HB_C);
         let mut j = 1;
         while j <= HB_C {
@@ -440,12 +628,12 @@ impl Oversampler2x {
             let inp = if phase == 0 { 2.0 * x } else { 0.0 };
             self.pu = (self.pu + 1) % HB_N;
             self.up[self.pu] = inp;
-            let hi = Self::fir(&self.taps, &self.up, self.pu);
+            let hi = Self::fir(&self.up, self.pu);
             let y = f(hi);
             self.pd = (self.pd + 1) % HB_N;
             self.down[self.pd] = y;
             if phase == 0 {
-                out = Self::fir(&self.taps, &self.down, self.pd);
+                out = Self::fir(&self.down, self.pd);
             }
         }
         out
@@ -453,6 +641,10 @@ impl Oversampler2x {
 }
 
 /// Per-voice multi-mode filter.
+///
+/// The ladder types always run 2x oversampled (with or without drive): switching the oversampler
+/// in and out with the drive amount used to jump the ladder between two sample rates and two
+/// latencies mid-note, which clicked.
 #[derive(Clone, Debug)]
 pub struct VoiceFilter {
     svf: Svf,
@@ -463,7 +655,8 @@ pub struct VoiceFilter {
     os: Oversampler2x,
     pub ty: u8,
     drive: f32,
-    use_os: bool,
+    drive_step: f32,
+    drive_left: u32,
 }
 
 impl Default for VoiceFilter {
@@ -477,7 +670,8 @@ impl Default for VoiceFilter {
             os: Oversampler2x::new(),
             ty: 0,
             drive: 0.0,
-            use_os: false,
+            drive_step: 0.0,
+            drive_left: 0,
         }
     }
 }
@@ -492,7 +686,7 @@ impl VoiceFilter {
         self.os.reset();
     }
 
-    /// Configure for the next block. `ty` indexes `params::FILTER_TYPES`.
+    /// Configure for the next `glide` samples (0 = jump). `ty` indexes `params::FILTER_TYPES`.
     #[allow(clippy::too_many_arguments)]
     pub fn set(
         &mut self,
@@ -503,54 +697,60 @@ impl VoiceFilter {
         vowel: f32,
         gender: f32,
         sr: f32,
+        glide: usize,
     ) {
+        let n = if ty != self.ty {
+            // entering a different filter: start it clean and on target
+            self.reset();
+            0
+        } else {
+            glide
+        };
         self.ty = ty;
-        self.drive = drive;
-        self.use_os = drive > 0.12;
+        if n == 0 {
+            self.drive = drive;
+            self.drive_left = 0;
+        } else {
+            self.drive_step = (drive - self.drive) / n as f32;
+            self.drive_left = n as u32;
+        }
         match ty {
-            1..=5 => self.svf.set(cutoff, res, sr),
-            6..=8 => {
-                if self.use_os {
-                    self.ladder.set(cutoff, res, drive, sr * 2.0)
-                } else {
-                    self.ladder.set(cutoff, res, drive, sr)
-                }
-            }
-            9 => self.formant.set(vowel, gender, res, sr),
-            10 => self.comb.set(cutoff, res, sr),
-            11 => self.ap.set(cutoff, res, sr),
+            1..=5 => self.svf.glide_to(cutoff, res, sr, n),
+            6..=8 => self.ladder.glide_to(cutoff, res, drive, sr * 2.0, n),
+            9 => self.formant.glide_to(vowel, gender, res, sr, n),
+            10 => self.comb.glide_to(cutoff, res, sr, n),
+            11 => self.ap.glide_to(cutoff, res, sr, n),
             _ => {}
         }
     }
 
     pub fn process(&mut self, buf: &mut [f32]) {
-        let drive = self.drive;
         match self.ty {
             0 => {}
             1..=5 => {
                 let mode = self.ty - 1;
-                if drive > 0.0 {
-                    let g = 1.0 + drive * 3.0;
-                    for x in buf.iter_mut() {
-                        *x = self.svf.tick(fast_tanh(*x * g) / g.sqrt(), mode);
+                for x in buf.iter_mut() {
+                    if self.drive_left > 0 {
+                        self.drive_left -= 1;
+                        self.drive += self.drive_step;
                     }
-                } else {
-                    for x in buf.iter_mut() {
-                        *x = self.svf.tick(*x, mode);
-                    }
+                    // the shaper fades in over the first 5 % of drive, so sweeping drive
+                    // through zero is seamless instead of switching the clipper in abruptly
+                    let m = (self.drive * 20.0).clamp(0.0, 1.0);
+                    let v = if m > 0.0 {
+                        let g = 1.0 + self.drive * 3.0;
+                        *x + (fast_tanh(*x * g) / g.sqrt() - *x) * m
+                    } else {
+                        *x
+                    };
+                    *x = self.svf.tick(v, mode);
                 }
             }
             6..=8 => {
                 let tap = self.ty - 6;
-                if self.use_os {
-                    let lad = &mut self.ladder;
-                    for x in buf.iter_mut() {
-                        *x = self.os.process(*x, |s| lad.tick(s, tap));
-                    }
-                } else {
-                    for x in buf.iter_mut() {
-                        *x = self.ladder.tick(*x, tap);
-                    }
+                let lad = &mut self.ladder;
+                for x in buf.iter_mut() {
+                    *x = self.os.process(*x, |s| lad.tick(s, tap));
                 }
             }
             9 => {
@@ -580,10 +780,16 @@ pub struct Filter2 {
 }
 
 impl Filter2 {
-    pub fn set(&mut self, ty: u8, cutoff: f32, res: f32, sr: f32) {
+    pub fn set(&mut self, ty: u8, cutoff: f32, res: f32, sr: f32, glide: usize) {
+        let n = if ty != self.ty {
+            self.svf.reset();
+            0
+        } else {
+            glide
+        };
         self.ty = ty;
         if ty > 0 {
-            self.svf.set(cutoff, res, sr);
+            self.svf.glide_to(cutoff, res, sr, n);
         }
     }
     pub fn reset(&mut self) {
@@ -693,7 +899,7 @@ mod tests {
         let mut vf = VoiceFilter::default();
         for ty in 0..12u8 {
             vf.reset();
-            vf.set(ty, 800.0, 0.5, 0.3, 1.5, 0.0, sr);
+            vf.set(ty, 800.0, 0.5, 0.3, 1.5, 0.0, sr, 0);
             let mut x: Vec<f32> = (0..2048)
                 .map(|i| ((i * 7919) % 1000) as f32 / 500.0 - 1.0)
                 .collect();
@@ -705,6 +911,84 @@ mod tests {
                 "type {ty}"
             );
         }
+    }
+
+    /// The precomputed table must equal the windowed-sinc design it replaces.
+    #[test]
+    fn halfband_table_matches_design() {
+        for (i, t) in HB_TAPS.iter().enumerate() {
+            let n = i as i32 - HB_C as i32;
+            let x = 2.0 * PI * i as f32 / (HB_N - 1) as f32;
+            let w = 0.42 - 0.5 * x.cos() + 0.08 * (2.0 * x).cos();
+            let v = if n == 0 {
+                0.5
+            } else if n % 2 == 0 {
+                0.0
+            } else {
+                (PI * n as f32 / 2.0).sin() / (PI * n as f32)
+            };
+            assert!((v * w - t).abs() < 1e-6, "tap {i}: {} vs {t}", v * w);
+        }
+    }
+
+    /// A cutoff sweep delivered in 64-sample blocks must not produce block-rate steps. Zipper
+    /// noise shows up as broadband energy in the second difference of the output; per-sample
+    /// coefficient glide must cut it well below jumping to each block's coefficients.
+    #[test]
+    fn cutoff_sweep_has_no_zipper_steps() {
+        let sr = 48000.0;
+        let run = |ty: u8, glide: bool| -> f32 {
+            let mut vf = VoiceFilter::default();
+            let mut y = sine(55.0, sr, 48000);
+            for (b, c) in y.chunks_mut(64).enumerate() {
+                // fast 100 Hz <-> 6.4 kHz triangle sweep, as an envelope or LFO would make
+                let t = (b as f32 * 64.0 / 4800.0).fract();
+                let tri = 1.0 - (2.0 * t - 1.0).abs();
+                let fc = 100.0 * 64f32.powf(tri);
+                let n = if glide && b > 0 { 64 } else { 0 };
+                vf.set(ty, fc, 0.7, 0.0, 0.0, 0.0, sr, n);
+                vf.process(c);
+            }
+            y[4800..]
+                .windows(3)
+                .map(|w| (w[2] - 2.0 * w[1] + w[0]).powi(2))
+                .sum::<f32>()
+        };
+        for ty in [1u8, 6, 11] {
+            let (stepped, smooth) = (run(ty, false), run(ty, true));
+            assert!(
+                smooth < stepped * 0.5,
+                "type {ty}: zipper energy {smooth} vs stepped {stepped}"
+            );
+        }
+    }
+
+    /// Changing the drive amount must not switch the ladder between sample rates: the output
+    /// stays continuous across a drive sweep through the old 0.12 threshold.
+    #[test]
+    fn ladder_drive_sweep_is_continuous() {
+        let sr = 48000.0;
+        let mut vf = VoiceFilter::default();
+        let mut y = sine(220.0, sr, 24000);
+        for (b, c) in y.chunks_mut(64).enumerate() {
+            let drive = (b as f32 / 374.0 * 0.3).min(0.3);
+            vf.set(
+                6,
+                2000.0,
+                0.2,
+                drive,
+                0.0,
+                0.0,
+                sr,
+                if b == 0 { 0 } else { 64 },
+            );
+            vf.process(c);
+        }
+        let maxd = y[1000..]
+            .windows(2)
+            .map(|w| (w[1] - w[0]).abs())
+            .fold(0.0f32, f32::max);
+        assert!(maxd < 0.08, "largest step {maxd}");
     }
 
     #[test]

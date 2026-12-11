@@ -276,6 +276,8 @@ pub const SAT_MODES: &[&str] = &["tape", "tube", "fold", "hard", "diode"];
 pub const EQ_TYPES: &[&str] = &["lowshelf", "peak", "highshelf", "lowcut", "highcut"];
 pub const PAN_SHAPES: &[&str] = &["sine", "tri", "square"];
 pub const PAN_MODES: &[&str] = &["pan", "tremolo"];
+/// Compressor placement: on the dry insert chain, or on the master bus after the send returns.
+pub const COMP_POS: &[&str] = &["insert", "master"];
 pub const ARP_ONOFF: &[&str] = &["off", "arp", "pulse"];
 pub const ARP_MODES: &[&str] = &["up", "down", "updown", "random", "played", "chord"];
 pub const SUB_OCT: &[&str] = &["-1", "-2"];
@@ -612,6 +614,16 @@ param_table! { G, GLOBAL_PARAMS, NG;
     ArpLatch => choice("arp.latch", "Arp Latch", OFF_ON, 0),
     ArpHuman => lin("arp.humanize", "Arp Humanize", 0.0, 1.0, 0.0, Unit::None, 0),
     ArpVel => int("arp.velocity", "Arp Fixed Velocity", 0, 127, 0, Unit::None),
+    // insert bypasses (on by default: a preset that sets an effect's amount hears it) and routing
+    SatOn => choice("sat.on", "Drive On", OFF_ON, 1),
+    BitOn => choice("bit.on", "Crusher On", OFF_ON, 1),
+    EqOn => choice("eq.on", "EQ On", OFF_ON, 1),
+    TrOn => choice("trans.on", "Transient Shaper On", OFF_ON, 1),
+    FlOn => choice("flanger.on", "Flanger On", OFF_ON, 1),
+    PhOn => choice("phaser.on", "Phaser On", OFF_ON, 1),
+    PanOn => choice("pan.on", "Auto-pan On", OFF_ON, 1),
+    CompOn => choice("comp.on", "Compressor On", OFF_ON, 1),
+    CompPos => choice("comp.pos", "Compressor Position", COMP_POS, 0),
 }
 
 pub fn layer_param_index(id: &str) -> Option<usize> {
@@ -811,7 +823,7 @@ pub fn is_modulatable(layer_param: usize) -> bool {
 }
 
 /// One modulation matrix slot: any source to any layer parameter.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ModSlot {
     pub src: Src,
     pub via: Src,

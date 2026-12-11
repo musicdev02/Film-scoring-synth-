@@ -16,6 +16,7 @@ pub mod synth;
 pub mod tuning;
 pub mod util;
 pub mod voice;
+pub mod wav;
 
 pub use params::{G, L};
 pub use preset::Preset;

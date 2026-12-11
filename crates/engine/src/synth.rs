@@ -2,7 +2,7 @@
 
 use crate::fx::FxChain;
 use crate::params::*;
-use crate::preset::{Preset, MAX_LAYERS, NUM_ARTICULATIONS};
+use crate::preset::{MacroMap, Preset, MAX_LAYERS, NUM_ARTICULATIONS};
 use crate::seq::{Actions, Arp, ArpAction, ArpParams, ArpStep};
 use crate::tuning::Tuning;
 use crate::util::{sanitize, BLOCK};
@@ -64,6 +64,78 @@ pub enum Event {
     },
     SetArticulation(u8),
     SetBpm(f32),
+    /// Replace one mod-matrix slot of a layer.
+    SetSlot {
+        layer: u8,
+        slot: u8,
+        value: ModSlot,
+    },
+    /// Replace (`idx` < count), append (`idx` == count) or, with `None`, remove a macro mapping.
+    SetMacroMap {
+        idx: u8,
+        map: Option<MacroMap>,
+    },
+    /// Replace one step of the arpeggiator / pulse sequencer.
+    SetArpStep {
+        idx: u8,
+        step: ArpStep,
+    },
+}
+
+/// Most macro mappings a preset can carry (capacity reserved up front so editing them on the
+/// audio thread never allocates).
+pub const MAX_MACRO_MAPS: usize = 64;
+
+/// A preset with everything the audio thread needs already built (tuning table, macro routing),
+/// so [`Synth::install_preset`] only swaps data in. Build it on a control / GUI thread.
+pub struct PreparedPreset {
+    preset: Preset,
+    tuning: Tuning,
+    lmaps: Vec<(i8, u16, u8, f32)>,
+    gmaps: Vec<(u16, u8, f32)>,
+}
+
+impl PreparedPreset {
+    pub fn new(mut preset: Preset) -> Self {
+        preset.macro_maps.truncate(MAX_MACRO_MAPS);
+        preset
+            .macro_maps
+            .reserve_exact(MAX_MACRO_MAPS - preset.macro_maps.len());
+        let a4 = preset.global[G::A4 as usize];
+        let tuning = match &preset.scl {
+            Some(scl) => Tuning::from_scl(scl, preset.kbm.as_deref(), a4)
+                .unwrap_or_else(|_| Tuning::equal(a4)),
+            None => Tuning::equal(a4),
+        };
+        let mut lmaps = Vec::with_capacity(MAX_MACRO_MAPS);
+        let mut gmaps = Vec::with_capacity(MAX_MACRO_MAPS);
+        split_macro_maps(&preset.macro_maps, &mut lmaps, &mut gmaps);
+        PreparedPreset {
+            preset,
+            tuning,
+            lmaps,
+            gmaps,
+        }
+    }
+    pub fn preset(&self) -> &Preset {
+        &self.preset
+    }
+}
+
+fn split_macro_maps(
+    maps: &[MacroMap],
+    lmaps: &mut Vec<(i8, u16, u8, f32)>,
+    gmaps: &mut Vec<(u16, u8, f32)>,
+) {
+    lmaps.clear();
+    gmaps.clear();
+    for m in maps {
+        if m.layer == -1 {
+            gmaps.push((m.param, m.macro_idx, m.amount));
+        } else {
+            lmaps.push((m.layer, m.param, m.macro_idx, m.amount));
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -145,6 +217,8 @@ pub struct Synth {
     buses: Vec<Bus>,
     fx: FxChain,
     tuning: Tuning,
+    /// A4 the tuning table was built for; A4 changes after that (automation, macros,
+    /// articulations) become a plain frequency ratio instead of a table rebuild.
     tuning_a4: f32,
     arp: Arp,
     arp_steps: [ArpStep; 16],
@@ -188,8 +262,8 @@ impl Synth {
             gtgt: global_defaults(),
             gcur: global_defaults(),
             geff: global_defaults(),
-            lmaps: Vec::with_capacity(64),
-            gmaps: Vec::with_capacity(64),
+            lmaps: Vec::with_capacity(MAX_MACRO_MAPS),
+            gmaps: Vec::with_capacity(MAX_MACRO_MAPS),
             mod_dsts: (0..MAX_LAYERS)
                 .map(|_| Vec::with_capacity(NSLOTS + 64))
                 .collect(),
@@ -253,9 +327,21 @@ impl Synth {
 
     // ------------------------------------------------------------------ presets / params
 
-    /// Load a preset (allocates; call from a control thread or between blocks).
+    /// Load a preset (allocates; call from a control thread or between blocks). Real-time hosts
+    /// build a [`PreparedPreset`] elsewhere and hand it to [`Synth::install_preset`] instead.
     pub fn load_preset(&mut self, p: &Preset) {
-        self.preset = p.clone();
+        drop(self.install_preset(PreparedPreset::new(p.clone())));
+    }
+
+    /// Switch to a prepared preset without allocating or freeing: the previous preset's data is
+    /// returned so the caller can drop it off the audio thread.
+    pub fn install_preset(&mut self, mut pp: PreparedPreset) -> PreparedPreset {
+        std::mem::swap(&mut self.preset, &mut pp.preset);
+        std::mem::swap(&mut self.tuning, &mut pp.tuning);
+        std::mem::swap(&mut self.lmaps, &mut pp.lmaps);
+        std::mem::swap(&mut self.gmaps, &mut pp.gmaps);
+        let p = &self.preset;
+        self.tuning_a4 = p.global[G::A4 as usize];
         self.gbase = p.global;
         self.nlayers = p.layers.len().clamp(1, MAX_LAYERS);
         for (i, lr) in self.layers.iter_mut().enumerate() {
@@ -274,15 +360,6 @@ impl Synth {
         if p.layers.is_empty() {
             self.layers[0].active = true;
         }
-        self.lmaps.clear();
-        self.gmaps.clear();
-        for m in &p.macro_maps {
-            if m.layer == -1 {
-                self.gmaps.push((m.param, m.macro_idx, m.amount));
-            } else {
-                self.lmaps.push((m.layer, m.param, m.macro_idx, m.amount));
-            }
-        }
         self.arp_steps = p.arp_steps;
         self.art = 0;
         self.rebuild_targets();
@@ -292,26 +369,41 @@ impl Synth {
         });
         self.gcur = self.gtgt;
         self.geff = self.gtgt;
-        for (i, lr) in self.layers.iter_mut().enumerate() {
-            if lr.active {
-                lr.last_level = lr.tgt[L::Level as usize];
+        for i in 0..MAX_LAYERS {
+            if self.layers[i].active {
+                self.layers[i].last_level = self.layers[i].tgt[L::Level as usize];
             }
-            let d = &mut self.mod_dsts[i];
-            d.clear();
-            for s in lr.slots.iter() {
-                if s.src != Src::None && !d.contains(&s.dst) {
-                    d.push(s.dst);
-                }
-            }
+            self.rebuild_mod_dsts(i);
         }
-        // tuning
-        self.rebuild_tuning();
         // hard reset of voices
         for v in self.voices.iter_mut() {
             v.active = false;
             v.pending = None;
         }
         self.arp.reset();
+        pp
+    }
+
+    /// Destinations of a layer's mod matrix (capacity reserved: no allocation).
+    fn rebuild_mod_dsts(&mut self, li: usize) {
+        let lr = &self.layers[li];
+        let d = &mut self.mod_dsts[li];
+        d.clear();
+        for s in lr.slots.iter() {
+            if s.src != Src::None && !d.contains(&s.dst) {
+                d.push(s.dst);
+            }
+        }
+    }
+
+    /// Frequency ratio for A4 moving away from the value the tuning table was built for. With a
+    /// keyboard map the map's own reference frequency rules and A4 does not apply.
+    fn a4_ratio(&self) -> f32 {
+        if self.preset.kbm.is_some() {
+            1.0
+        } else {
+            self.geff[G::A4 as usize] / self.tuning_a4.max(1.0)
+        }
     }
 
     fn rebuild_tuning(&mut self) {
@@ -328,6 +420,7 @@ impl Synth {
     pub fn set_scala(&mut self, scl: &str, kbm: Option<&str>) -> Result<(), String> {
         let a4 = self.gtgt[G::A4 as usize];
         self.tuning = Tuning::from_scl(scl, kbm, a4)?;
+        self.tuning_a4 = a4;
         self.preset.scl = Some(scl.to_string());
         self.preset.kbm = kbm.map(|s| s.to_string());
         Ok(())
@@ -339,11 +432,21 @@ impl Synth {
         self.rebuild_tuning();
     }
 
-    /// Provide a user grain source for a layer (selected with `gr.source = user`).
-    pub fn load_grain_source(&mut self, layer: usize, samples: Vec<f32>, sample_rate: f32) {
-        if let Some(lr) = self.layers.get_mut(layer) {
-            lr.user_src = samples;
-            lr.user_sr = sample_rate;
+    /// Provide a user grain source for a layer (selected with `gr.source = user`). Moves the
+    /// buffer in without copying and returns the previous one, so a real-time caller can drop
+    /// it off the audio thread.
+    pub fn load_grain_source(
+        &mut self,
+        layer: usize,
+        samples: Vec<f32>,
+        sample_rate: f32,
+    ) -> Vec<f32> {
+        match self.layers.get_mut(layer) {
+            Some(lr) => {
+                lr.user_sr = sample_rate;
+                std::mem::replace(&mut lr.user_src, samples)
+            }
+            None => samples,
         }
     }
 
@@ -581,11 +684,12 @@ impl Synth {
                 self.pressure[i] = val.clamp(0.0, 1.0);
                 self.aftertouch = val.clamp(0.0, 1.0);
             }
-            Event::PolyPressure { note, val, .. } => {
+            Event::PolyPressure { ch, note, val } => {
+                let mpe = self.mpe;
                 for v in self
                     .voices
                     .iter_mut()
-                    .filter(|v| v.active && v.note == note)
+                    .filter(|v| v.active && v.note == note && (!mpe || v.channel == ch))
                 {
                     v.poly_at = val.clamp(0.0, 1.0);
                 }
@@ -631,11 +735,8 @@ impl Synth {
                     let v = GLOBAL_PARAMS[i].clamp(value);
                     self.gbase[i] = v;
                     self.gtgt[i] = v;
-                    // re-apply articulation overrides
+                    // re-apply articulation overrides (A4 needs no rebuild: see `a4_ratio`)
                     self.rebuild_targets();
-                    if i == G::A4 as usize {
-                        self.rebuild_tuning();
-                    }
                 } else if (layer as usize) < MAX_LAYERS {
                     let i = (param as usize).min(NL - 1);
                     self.layers[layer as usize].base[i] = LAYER_PARAMS[i].clamp(value);
@@ -649,6 +750,45 @@ impl Synth {
             Event::SetBpm(b) => {
                 self.gbase[G::Bpm as usize] = GLOBAL_PARAMS[G::Bpm as usize].clamp(b);
                 self.gtgt[G::Bpm as usize] = self.gbase[G::Bpm as usize];
+            }
+            Event::SetSlot { layer, slot, value } => {
+                let (li, si) = (layer as usize, slot as usize);
+                if li < MAX_LAYERS && si < NSLOTS && (value.dst as usize) < NL {
+                    let mut v = value;
+                    if !is_modulatable(v.dst as usize) {
+                        v.src = Src::None;
+                    }
+                    self.layers[li].slots[si] = v;
+                    if let Some(l) = self.preset.layers.get_mut(li) {
+                        l.slots[si] = v;
+                    }
+                    self.rebuild_mod_dsts(li);
+                    // fresh destinations need their normalised value before the next chunk
+                    let lr = &mut self.layers[li];
+                    for &d in &self.mod_dsts[li] {
+                        lr.cur_n[d as usize] = LAYER_PARAMS[d as usize].norm(lr.cur[d as usize]);
+                    }
+                }
+            }
+            Event::SetMacroMap { idx, map } => {
+                let maps = &mut self.preset.macro_maps;
+                let i = idx as usize;
+                match map {
+                    Some(m) if i < maps.len() => maps[i] = m,
+                    // capacity is reserved by `PreparedPreset`: never reallocates
+                    Some(m) if i == maps.len() && maps.len() < maps.capacity() => maps.push(m),
+                    None if i < maps.len() => {
+                        maps.remove(i);
+                    }
+                    _ => return,
+                }
+                split_macro_maps(&self.preset.macro_maps, &mut self.lmaps, &mut self.gmaps);
+            }
+            Event::SetArpStep { idx, step } => {
+                if let Some(s) = self.arp_steps.get_mut(idx as usize) {
+                    *s = step;
+                    self.preset.arp_steps[idx as usize] = step;
+                }
             }
         }
     }
@@ -690,13 +830,16 @@ impl Synth {
                 self.alloc_voice(req);
                 continue;
             }
-            // mono / legato
+            // mono / legato: remember held notes for last-note priority; when more than 16 are
+            // down the oldest is forgotten (its key no longer matters for the fallback)
             {
                 let lr = &mut self.layers[li];
-                if lr.nheld < 16 {
-                    lr.held[lr.nheld] = (note, velf);
-                    lr.nheld += 1;
+                if lr.nheld == lr.held.len() {
+                    lr.held.copy_within(1.., 0);
+                    lr.nheld -= 1;
                 }
+                lr.held[lr.nheld] = (note, ch, velf);
+                lr.nheld += 1;
             }
             let idx = self
                 .voices
@@ -709,7 +852,7 @@ impl Synth {
                 Some(i) => {
                     let v = &mut self.voices[i];
                     let was_gate = v.gate;
-                    v.legato_to(note, velf);
+                    v.legato_to(note, ch, velf);
                     if mode == 1 || !was_gate {
                         v.retrigger_envelopes();
                     }
@@ -756,13 +899,18 @@ impl Synth {
                         })
                         .map(|(i, _)| i),
                     _ => {
-                        let c: Vec<(usize, &Voice)> = cand.collect();
-                        let rel = c
-                            .iter()
-                            .filter(|(_, v)| !v.gate)
-                            .min_by_key(|(_, v)| v.id)
-                            .map(|(i, _)| *i);
-                        rel.or_else(|| c.iter().min_by_key(|(_, v)| v.id).map(|(i, _)| *i))
+                        // oldest released voice, else oldest overall (one pass, no allocation)
+                        let mut rel: Option<(usize, u64)> = None;
+                        let mut any: Option<(usize, u64)> = None;
+                        for (i, v) in cand {
+                            if any.is_none_or(|(_, id)| v.id < id) {
+                                any = Some((i, v.id));
+                            }
+                            if !v.gate && rel.is_none_or(|(_, id)| v.id < id) {
+                                rel = Some((i, v.id));
+                            }
+                        }
+                        rel.or(any).map(|(i, _)| i)
                     }
                 };
                 if let Some(i) = pick {
@@ -779,28 +927,31 @@ impl Synth {
 
     fn release_note(&mut self, note: u8, ch: u8) {
         let mpe = self.mpe;
+        // in MPE mode every note has its own channel: (note, channel) identifies it
+        let same = |n: u8, c: u8| n == note && (!mpe || c == ch);
         for li in 0..MAX_LAYERS {
             let lr = &mut self.layers[li];
             if lr.nheld > 0 {
-                if let Some(pos) = lr.held[..lr.nheld].iter().position(|h| h.0 == note) {
-                    for k in pos..lr.nheld - 1 {
-                        lr.held[k] = lr.held[k + 1];
-                    }
+                if let Some(pos) = lr.held[..lr.nheld].iter().position(|h| same(h.0, h.1)) {
+                    lr.held.copy_within(pos + 1..lr.nheld, pos);
                     lr.nheld -= 1;
                     // mono: fall back to the previous held note
                     if lr.nheld > 0 {
-                        let (pn, pv) = lr.held[lr.nheld - 1];
+                        let (pn, pc, pv) = lr.held[lr.nheld - 1];
                         let mode = lr.tgt[L::VoiceMode as usize] as usize;
                         lr.last_pitch = pn as f32;
                         let target = self
                             .voices
                             .iter_mut()
                             .filter(|v| {
-                                v.active && v.layer as usize == li && v.gate && v.note == note
+                                v.active
+                                    && v.layer as usize == li
+                                    && v.gate
+                                    && same(v.note, v.channel)
                             })
                             .max_by_key(|v| v.id);
                         if let Some(v) = target {
-                            v.legato_to(pn, pv);
+                            v.legato_to(pn, pc, pv);
                             if mode == 1 {
                                 v.retrigger_envelopes();
                             }
@@ -810,7 +961,7 @@ impl Synth {
             }
         }
         for v in self.voices.iter_mut() {
-            if v.active && v.gate && v.note == note && (!mpe || v.channel == ch) {
+            if v.active && v.gate && same(v.note, v.channel) {
                 if self.pedal {
                     v.sustained = true;
                     v.gate = false;
@@ -939,9 +1090,6 @@ impl Synth {
         self.mw_s += k * (self.modwheel - self.mw_s);
         self.ex_s += k * (self.expression - self.ex_s);
         self.at_s += k * (self.aftertouch - self.at_s);
-        if (self.geff[G::A4 as usize] - self.tuning_a4).abs() > 1.0e-3 {
-            self.rebuild_tuning();
-        }
     }
 
     fn render_chunk(&mut self, n: usize) {
@@ -959,6 +1107,7 @@ impl Synth {
             sr: self.sr,
             bpm: self.geff[G::Bpm as usize],
             tuning: &self.tuning,
+            a4_ratio: self.a4_ratio(),
             modwheel: self.mw_s,
             expression: self.ex_s,
             aftertouch: self.at_s,

@@ -127,6 +127,15 @@ const ER_R: [(f32, f32); 8] = [
     (63.1, 0.18),
     (77.3, -0.14),
 ];
+/// Longest pre-delay (s) and early-reflection tap (ms, before stretching) and the largest ER
+/// stretch (`er_scale` at size 1).
+const PRE_MAX_S: f32 = 0.5;
+const ER_MAX_MS: f32 = 77.3;
+const ER_SCALE_MAX: f32 = 1.5;
+/// Ceiling on the summed energy circulating in the 16 delay lines. Normal tails sit far below
+/// it; it only stops runaway growth (frozen loop with near-unity gain plus shimmer feedback).
+const FDN_ENERGY_MAX: f32 = 64.0;
+
 /// In-loop allpass lengths (ms), one per line.
 const LOOP_AP_MS: [f32; N] = [
     3.1, 3.7, 4.3, 4.9, 5.3, 5.9, 6.7, 7.1, 7.9, 8.3, 8.9, 9.7, 10.3, 11.3, 11.9, 12.7,
@@ -156,6 +165,9 @@ fn hadamard(x: &mut [f32; N]) {
 impl Reverb {
     pub fn new(sr: f32) -> Self {
         let cap = (sr * 0.36) as usize;
+        // the pre-delay line is also read by the early-reflection taps behind the pre-delay:
+        // it must hold the longest pre-delay plus the longest stretched ER tap (+ interpolation)
+        let pre_cap = ((PRE_MAX_S + ER_MAX_MS * ER_SCALE_MAX * 0.001) * sr) as usize + 8;
         let sc = sr / 44100.0;
         let lens_l = [142.0f32, 107.0, 379.0, 277.0];
         let lens_r = [149.0f32, 113.0, 389.0, 283.0];
@@ -168,10 +180,7 @@ impl Reverb {
                 .collect(),
             damp_lp: [0.0; N],
             mod_ph: std::array::from_fn(|i| (i as f32 * 0.618_034).fract()),
-            pre: [
-                DelayLine::new((sr * 0.6) as usize),
-                DelayLine::new((sr * 0.6) as usize),
-            ],
+            pre: [DelayLine::new(pre_cap), DelayLine::new(pre_cap)],
             ap_l: lens_l
                 .iter()
                 .map(|l| Allpass::new((l * sc) as usize))
@@ -216,11 +225,11 @@ impl Reverb {
         let mod_amp = p.mod_depth * 0.0018 * sr; // up to ~1.8 ms
         let ap_g = 0.25 + 0.5 * p.diffusion;
         let loop_g = 0.15 + 0.45 * p.diffusion;
-        let pre_d = (p.pre_ms * 0.001 * sr).clamp(1.0, sr * 0.5);
+        let pre_d = (p.pre_ms * 0.001 * sr).clamp(1.0, sr * PRE_MAX_S);
         let shim = p.shimmer.clamp(0.0, 1.0);
         // early reflections stretch with room size and fade as the room grows (big halls are
         // dominated by the late field)
-        let er_scale = 0.5 + p.size;
+        let er_scale = (0.5 + p.size).min(ER_SCALE_MAX);
         let er_gain = 0.55 * (1.1 - 0.6 * p.size);
         for i in 0..N {
             // the in-loop allpass adds its own delay to the recirculation time
@@ -250,8 +259,9 @@ impl Reverb {
             let inj_gain = 1.0 - fz;
             xl *= inj_gain;
             xr *= inj_gain;
-            // shimmer feedback injection
-            let shim_in = self.shim_state * shim * 0.2 * (1.0 - fz * 0.5);
+            // shimmer feedback injection; gated by freeze: a frozen (near-lossless) loop that
+            // keeps receiving its own octave-up copy gains energy without bound
+            let shim_in = self.shim_state * shim * 0.2 * (1.0 - fz);
             // read delay outputs
             let mut y = [0.0f32; N];
             for i in 0..N {
@@ -280,6 +290,12 @@ impl Reverb {
                 z[i] = self.loop_ap[i].tick(self.damp_lp[i], lg) * g;
             }
             hadamard(&mut z);
+            // the Hadamard mix is energy preserving, so the circulating energy is measured here
+            let e: f32 = z.iter().map(|v| v * v).sum();
+            if e > FDN_ENERGY_MAX {
+                let k = (FDN_ENERGY_MAX / e).sqrt();
+                z.iter_mut().for_each(|v| *v *= k);
+            }
             for i in 0..N {
                 let inj = if i % 2 == 0 { xl } else { xr } * if i % 4 < 2 { 1.0 } else { -1.0 };
                 // shimmer enters on a sign pattern orthogonal to both output taps, so it only reaches
@@ -403,6 +419,46 @@ mod tests {
         let b = rms(&l[336000..384000]);
         assert!(a > 1e-3, "frozen tail audible {a}");
         assert!(b > a * 0.5, "frozen tail holds: {a} -> {b}");
+    }
+
+    /// Regression: freeze plus full shimmer must not run away (shimmer used to keep feeding a
+    /// near-lossless frozen loop) and every sample stays finite and bounded.
+    #[test]
+    fn frozen_shimmer_stays_bounded() {
+        let sr = 48000.0;
+        let mut p = params();
+        p.shimmer = 1.0;
+        p.decay = 60.0;
+        let mut rv = Reverb::new(sr);
+        let n = 48000 * 20;
+        let mut inp = vec![0.0f32; n];
+        for (i, v) in inp.iter_mut().enumerate().take(24000) {
+            *v = ((i * 7919) % 2003) as f32 / 1000.0 - 1.0;
+        }
+        let (mut l, mut r) = (vec![0.0f32; n], vec![0.0f32; n]);
+        for c in (0..n).step_by(64) {
+            p.freeze = c >= 24000;
+            let e = c + 64;
+            rv.process(&p, &inp[c..e], &inp[c..e], &mut l[c..e], &mut r[c..e]);
+        }
+        assert!(l
+            .iter()
+            .chain(r.iter())
+            .all(|v| v.is_finite() && v.abs() < 8.0));
+        let a = rms(&l[96000..192000]);
+        let b = rms(&l[n - 96000..]);
+        assert!(b < a * 1.5, "frozen shimmer grows: {a} -> {b}");
+    }
+
+    /// Regression: the longest pre-delay plus the longest early reflection fits the pre-delay
+    /// buffer at any sample rate (taps used to be clamped short at some rates).
+    #[test]
+    fn predelay_buffer_holds_longest_reflection() {
+        for sr in [44100.0f32, 48000.0, 54000.0, 88200.0, 96000.0, 192000.0] {
+            let rv = Reverb::new(sr);
+            let need = (PRE_MAX_S + ER_MAX_MS * ER_SCALE_MAX * 0.001) * sr + 2.0;
+            assert!(rv.pre[0].max_delay() as f32 >= need, "sr {sr}");
+        }
     }
 
     #[test]

@@ -173,62 +173,80 @@ impl Compressor {
     }
 }
 
-/// Lookahead brick-wall limiter with guaranteed ceiling and a final DC blocker.
+/// Lookahead brick-wall limiter with a final DC blocker.
+///
+/// Gain computer: for each input sample the gain `t` that would put it exactly at the ceiling;
+/// a sliding minimum over `W` samples, then a `W`-sample moving average of that minimum, with the
+/// audio delayed by `W - 1` samples. When a peak leaves the delay line every value in the
+/// average's window already includes that peak's `t`, so the applied gain is at most `t`: the
+/// envelope reaches the ceiling on its own and the final clamp is only a guard (`clipped` counts
+/// how often it had to act). The running sum is kept in f64 and re-summed every window, so float
+/// drift cannot let the average creep above the minimum over long runs, and `t` carries a
+/// -0.0001 dB margin so rounding in the final gain product cannot poke over the ceiling.
 #[derive(Clone, Debug)]
 pub struct Limiter {
-    la: usize,
+    win: usize,
     buf_l: Vec<f32>,
     buf_r: Vec<f32>,
     pos: usize,
     // sliding-window minimum (monotonic deque in a ring buffer)
     dq_val: Vec<f32>,
-    dq_idx: Vec<usize>,
+    dq_idx: Vec<u64>,
     head: usize,
     len: usize,
-    counter: usize,
-    // box smoothing of the minimum
+    counter: u64,
+    // moving average of the window minimum
     ring: Vec<f32>,
-    ring_sum: f32,
+    ring_sum: f64,
     ring_pos: usize,
     cur: f32,
     rel_k: f32,
     dc: [DcBlocker; 2],
+    /// Samples where the safety clamp changed the output (should stay 0).
+    pub clipped: u64,
 }
 
 impl Limiter {
     pub fn new(sr: f32) -> Self {
-        let la = ((sr * 0.0015) as usize).max(8);
+        let win = ((sr * 0.0015) as usize).max(8);
         Limiter {
-            la,
-            buf_l: vec![0.0; la - 1],
-            buf_r: vec![0.0; la - 1],
+            win,
+            buf_l: vec![0.0; win - 1],
+            buf_r: vec![0.0; win - 1],
             pos: 0,
-            dq_val: vec![1.0; la + 1],
-            dq_idx: vec![0; la + 1],
+            dq_val: vec![1.0; win + 1],
+            dq_idx: vec![0; win + 1],
             head: 0,
             len: 0,
             counter: 0,
-            ring: vec![1.0; la],
-            ring_sum: la as f32,
+            ring: vec![1.0; win],
+            ring_sum: win as f64,
             ring_pos: 0,
             cur: 1.0,
             rel_k: 1.0 - (-1.0 / (0.12 * sr)).exp(),
             dc: [DcBlocker::new(sr), DcBlocker::new(sr)],
+            clipped: 0,
         }
     }
 
     pub fn latency(&self) -> usize {
-        self.la - 1
+        self.win - 1
     }
 
     pub fn process(&mut self, ceiling_db: f32, l: &mut [f32], r: &mut [f32]) {
         let ceil = db_to_lin(ceiling_db);
-        let cap = self.la + 1;
+        let cap = self.win + 1;
+        let w = self.win as u64;
         for i in 0..l.len() {
             let (xl, xr) = (self.dc[0].tick(l[i]), self.dc[1].tick(r[i]));
             let peak = xl.abs().max(xr.abs());
-            let t = if peak > ceil { ceil / peak } else { 1.0 };
-            // push into window-min deque
+            // a hair under the exact ratio so rounding in the gain product cannot poke over
+            let t = if peak > ceil {
+                ceil / peak * 0.999_99
+            } else {
+                1.0
+            };
+            // window minimum over the last `win` samples
             while self.len > 0 {
                 let back = (self.head + self.len - 1) % cap;
                 if self.dq_val[back] >= t {
@@ -241,34 +259,42 @@ impl Limiter {
             self.dq_val[slot] = t;
             self.dq_idx[slot] = self.counter;
             self.len += 1;
-            while self.len > 0 && self.dq_idx[self.head] + self.la <= self.counter {
+            while self.dq_idx[self.head] + w <= self.counter {
                 self.head = (self.head + 1) % cap;
                 self.len -= 1;
             }
             let m = self.dq_val[self.head];
             self.counter += 1;
             // moving average of the window minimum
-            self.ring_sum += m - self.ring[self.ring_pos];
+            self.ring_sum += m as f64 - self.ring[self.ring_pos] as f64;
             self.ring[self.ring_pos] = m;
-            self.ring_pos = (self.ring_pos + 1) % self.la;
-            let g_target = self.ring_sum / self.la as f32;
-            // release smoothing (never above the target)
-            if g_target < self.cur {
-                self.cur = g_target;
-            } else {
-                self.cur += self.rel_k * (g_target - self.cur);
-                if self.cur > g_target {
-                    self.cur = g_target;
-                }
+            self.ring_pos += 1;
+            if self.ring_pos == self.win {
+                self.ring_pos = 0;
+                self.ring_sum = self.ring.iter().map(|&v| v as f64).sum();
             }
-            // delayed audio
+            let g_target = (self.ring_sum / self.win as f64) as f32;
+            // instant attack (the average already ramps), smooth release, never above target
+            self.cur = if g_target < self.cur {
+                g_target
+            } else {
+                (self.cur + self.rel_k * (g_target - self.cur)).min(g_target)
+            };
+            // delayed audio (win - 1 samples)
             let dl = self.buf_l[self.pos];
             let dr = self.buf_r[self.pos];
             self.buf_l[self.pos] = xl;
             self.buf_r[self.pos] = xr;
-            self.pos = (self.pos + 1) % (self.la - 1);
-            l[i] = (dl * self.cur).clamp(-ceil, ceil);
-            r[i] = (dr * self.cur).clamp(-ceil, ceil);
+            self.pos += 1;
+            if self.pos == self.win - 1 {
+                self.pos = 0;
+            }
+            let (ol, or) = (dl * self.cur, dr * self.cur);
+            if ol.abs().max(or.abs()) > ceil {
+                self.clipped += 1;
+            }
+            l[i] = ol.clamp(-ceil, ceil);
+            r[i] = or.clamp(-ceil, ceil);
         }
     }
 }
@@ -389,6 +415,27 @@ mod tests {
         let pk = l.iter().chain(r.iter()).fold(0.0f32, |a, b| a.max(b.abs()));
         assert!(pk <= ceil + 1e-6, "peak {pk} ceiling {ceil}");
         assert!(rms(&l[5000..15000]) > 0.3, "limiter should not mute signal");
+    }
+
+    /// Regression: the gain envelope alone must hold the ceiling (the hard clamp is a guard and
+    /// must never act), over a long run of dense random transients in odd-sized blocks.
+    #[test]
+    fn limiter_gain_envelope_never_overshoots() {
+        let mut lim = Limiter::new(48000.0);
+        let mut rng = crate::util::Rng::new(7);
+        let n = 48000 * 30;
+        let mut l: Vec<f32> = (0..n)
+            .map(|i| {
+                let burst = if (i / 997) % 5 == 0 { 6.0 } else { 0.4 };
+                rng.bipolar() * burst * (1.0 + (i as f32 * 0.0001).sin())
+            })
+            .collect();
+        let mut r = l.clone();
+        for c in (0..n).step_by(100) {
+            let e = (c + 100).min(n);
+            lim.process(-1.0, &mut l[c..e], &mut r[c..e]);
+        }
+        assert_eq!(lim.clipped, 0, "safety clip engaged {} times", lim.clipped);
     }
 
     #[test]

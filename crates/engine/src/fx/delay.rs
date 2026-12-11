@@ -73,7 +73,10 @@ impl StereoDelay {
             for c in 0..2 {
                 self.lp[c] = flush(self.lp[c] + lp_k * (f[c] - self.lp[c]));
                 let hp = self.hp[c].tick(self.lp[c]);
-                f[c] = fast_tanh(hp * sat_g) / sat_g.sqrt() * fb;
+                // normalised by the drive itself so the small-signal loop gain is exactly
+                // `fb` (< 1): dividing by sqrt(drive) gave the loop a gain above one for high
+                // feedback and the repeats never died away
+                f[c] = fast_tanh(hp * sat_g) / sat_g * fb;
             }
             let (il, ir) = (in_l[i], in_r[i]);
             let (wl, wr) = match p.mode {

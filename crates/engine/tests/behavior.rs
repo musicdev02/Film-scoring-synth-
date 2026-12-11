@@ -685,3 +685,140 @@ fn fuzz_all_presets_stay_finite() {
         let _ = G::MasterGain;
     }
 }
+
+/// Regression: a held note that is silent for a while (CC11 at zero) must still be sounding
+/// when the controller comes back up. Voices used to be killed after 0.3 s of silence even
+/// with the key down.
+#[test]
+fn held_quiet_voice_survives_silence() {
+    let mut s = synth(&dry());
+    s.cc(11, 0);
+    s.note_on(60, 100);
+    let quiet = run(&mut s, SR);
+    let qmax = quiet[SR / 2..].iter().fold(0.0f32, |a, v| a.max(v.abs()));
+    assert!(qmax < 1e-6, "should be silent: {qmax}");
+    assert_eq!(s.active_voices(), 1, "held voice was killed while silent");
+    s.cc(11, 127);
+    let back = run(&mut s, SR / 4);
+    assert!(goertzel(&back[SR / 8..], freq_of(60.0, 440.0)) > 0.1);
+    // once released, a silent voice is retired
+    s.cc(11, 0);
+    s.note_off(60);
+    run(&mut s, SR);
+    assert_eq!(s.active_voices(), 0);
+}
+
+/// Regression: in MPE mode two notes with the same pitch on different channels are distinct:
+/// releasing one must not release the other, also on a mono / legato layer.
+#[test]
+fn mpe_same_note_on_two_channels_mono() {
+    for mode in [0.0, 2.0] {
+        let mut p = dry();
+        p.layers[0].set("layer.voice_mode", mode);
+        let mut s = synth(&p);
+        s.set_mpe(true);
+        s.note_on_ch(1, 60, 100);
+        s.note_on_ch(2, 60, 100);
+        run(&mut s, SR / 10);
+        s.note_off_ch(1, 60);
+        let x = run(&mut s, SR / 2);
+        assert!(
+            goertzel(&x[SR / 4..], freq_of(60.0, 440.0)) > 0.1,
+            "mode {mode}: note on channel 2 was released with channel 1"
+        );
+    }
+}
+
+/// More than 16 held notes on a mono layer: the newest note keeps sounding and releasing
+/// notes falls back through the most recent ones.
+#[test]
+fn mono_with_more_than_sixteen_held_notes() {
+    let mut p = dry();
+    p.layers[0].set("layer.voice_mode", 1.0);
+    let mut s = synth(&p);
+    for k in 0..20u8 {
+        s.note_on(40 + k, 100);
+        run(&mut s, 256);
+    }
+    let x = run(&mut s, SR / 4);
+    assert!(
+        goertzel(&x, freq_of(59.0, 440.0)) > 0.1,
+        "newest note sounds"
+    );
+    s.note_off(59);
+    let x = run(&mut s, SR / 2);
+    assert!(
+        goertzel(&x[SR / 4..], freq_of(58.0, 440.0)) > 0.1,
+        "falls back to the previous held note"
+    );
+    for k in 0..20u8 {
+        s.note_off(40 + k);
+    }
+    run(&mut s, SR);
+    assert_eq!(s.active_voices(), 0);
+}
+
+/// A4 changes during a note (automation / modulation) retune by ratio, also with a Scala
+/// scale loaded (no table rebuild on the audio thread).
+#[test]
+fn a4_change_retunes_scala_scale_by_ratio() {
+    let mut s = synth(&dry());
+    let scl = "! 12-tet\n12-tet\n12\n100.\n200.\n300.\n400.\n500.\n600.\n700.\n800.\n900.\n1000.\n1100.\n2/1\n";
+    s.set_scala(scl, None).unwrap();
+    s.note_on(69, 100);
+    run(&mut s, SR / 4);
+    s.set_global_param("master.a4", 432.0);
+    let x = run(&mut s, SR / 2);
+    let f = estimate_f0(&x[SR / 4..], 300.0, 600.0);
+    assert!(cents(f, 432.0).abs() < 2.0, "{f}");
+}
+
+/// Mod-matrix slots, macro routing and sequencer steps can be edited live through events.
+#[test]
+fn live_edit_events_apply() {
+    use filmsynth_engine::preset::MacroMap;
+    let mut s = synth(&dry());
+    s.note_on(60, 100);
+    let a = run(&mut s, SR / 4);
+    // route macro 1 to amp.gain (layer 0) at -100 %
+    let gain = layer_param_index("amp.gain").unwrap() as u16;
+    s.schedule(
+        0,
+        Event::SetMacroMap {
+            idx: 0,
+            map: Some(MacroMap {
+                macro_idx: 0,
+                layer: 0,
+                param: gain,
+                amount: -1.0,
+            }),
+        },
+    );
+    s.set_macro(0, 1.0);
+    let b = run(&mut s, SR);
+    let rms = |x: &[f32]| (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt();
+    assert!(rms(&b[SR / 2..]) < rms(&a) * 0.05, "macro routing applied");
+    // removing the route restores the level
+    s.schedule(0, Event::SetMacroMap { idx: 0, map: None });
+    let c = run(&mut s, SR / 2);
+    assert!(rms(&c[SR / 4..]) > rms(&a) * 0.8);
+    // a mod slot: modwheel -> amp.gain at -1
+    s.cc(1, 127);
+    s.schedule(
+        0,
+        Event::SetSlot {
+            layer: 0,
+            slot: 0,
+            value: ModSlot {
+                src: Src::ModWheel,
+                via: Src::None,
+                dst: gain,
+                amount: -1.0,
+                curve: Curve::Linear,
+            },
+        },
+    );
+    let d = run(&mut s, SR / 2);
+    assert!(rms(&d[SR / 4..]) < rms(&a) * 0.05, "mod slot applied");
+    assert_eq!(s.preset().layers[0].slots[0].src, Src::ModWheel);
+}
