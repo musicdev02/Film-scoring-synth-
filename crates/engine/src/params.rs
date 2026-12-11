@@ -790,6 +790,26 @@ impl Curve {
 
 pub const NSLOTS: usize = 16;
 
+/// Mod-matrix slots are evaluated per voice, so layer-bus parameters (level, pan, sends) and
+/// note-selection parameters (key/velocity ranges, articulation mask, voice mode) cannot be
+/// targets. (Per-voice loudness is available as `amp.gain`; CC11 scales every voice already.)
+pub fn is_modulatable(layer_param: usize) -> bool {
+    !matches!(
+        layer_param,
+        i if i == L::Level as usize
+            || i == L::Pan as usize
+            || i == L::SendRev as usize
+            || i == L::SendDly as usize
+            || i == L::SendCho as usize
+            || i == L::KeyLo as usize
+            || i == L::KeyHi as usize
+            || i == L::VelLo as usize
+            || i == L::VelHi as usize
+            || i == L::ArtMask as usize
+            || i == L::VoiceMode as usize
+    )
+}
+
 /// One modulation matrix slot: any source to any layer parameter.
 #[derive(Clone, Copy, Debug)]
 pub struct ModSlot {

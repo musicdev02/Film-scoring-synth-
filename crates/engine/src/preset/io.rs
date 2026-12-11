@@ -410,6 +410,9 @@ pub fn parse_preset(src: &str, rep: &mut Report) -> Option<Preset> {
                     };
                     let amount = m.get("amount").and_then(|v| v.as_f64());
                     match (src, via, dst, curve, amount) {
+                        (Some(_), Some(_), Some(dst), Some(_), Some(_)) if !is_modulatable(dst) => {
+                            rep.errors.push(format!("{ctx}: '{}' cannot be a mod-matrix target (per-voice only)", LAYER_PARAMS[dst].id));
+                        }
                         (Some(src), Some(via), Some(dst), Some(curve), Some(a)) => {
                             if a.abs() > 4.0 {
                                 rep.warnings.push(format!("{ctx}: very large amount {a}"));

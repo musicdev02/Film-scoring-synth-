@@ -152,7 +152,6 @@ fn vast_strings() -> Preset {
         .set("layer.drift", 0.4);
     l.modulate("lfo1", "f1.cutoff", 0.04).set("lfo1.rate", 0.2);
     l.modulate("modwheel", "f1.cutoff", 0.3)
-        .modulate("expression", "layer.level", 0.25)
         .modulate("aftertouch", "osc.detune", 0.2);
     macros(&mut p);
     p
@@ -182,8 +181,7 @@ fn glass_cathedral() -> Preset {
         .set("lfo1.rate", 0.13)
         .set("lfo1.shape", 1.0);
     l.modulate("lfo1", "wt.pos", 0.25)
-        .modulate("modwheel", "wt.pos", 0.4)
-        .modulate("expression", "layer.level", 0.2);
+        .modulate("modwheel", "wt.pos", 0.4);
     macros(&mut p);
     p
 }
@@ -213,8 +211,7 @@ fn choir_of_ghosts() -> Preset {
         .set("layer.send_rev", 0.45)
         .set("layer.send_cho", 0.2);
     l.modulate("lfo1", "f1.vowel", 0.35)
-        .modulate("modwheel", "f1.gender", 0.5)
-        .modulate("expression", "layer.level", 0.2);
+        .modulate("modwheel", "f1.gender", 0.5);
     let w = p.add_layer("Wavetable Voices");
     w.choose("osc.mode", "wavetable")
         .choose("wt.table", "choir")
@@ -252,8 +249,7 @@ fn aurora_wash() -> Preset {
     l.set("layer.send_rev", 0.6)
         .set("layer.send_cho", 0.3)
         .set("lfo1.rate", 0.09);
-    l.modulate("lfo1", "add.tilt", 0.15)
-        .modulate("expression", "layer.level", 0.2);
+    l.modulate("lfo1", "add.tilt", 0.15);
     p.set("chorus.return", 0.35);
     macros(&mut p);
     p
@@ -288,8 +284,7 @@ fn warm_analog_bed() -> Preset {
         .set("f1.keytrack", 0.5);
     pad_env(l, 1.2, 1.5, 0.8, 2.5);
     l.set("layer.send_cho", 0.5).set("layer.send_rev", 0.25);
-    l.modulate("modwheel", "f1.cutoff", 0.25)
-        .modulate("expression", "layer.level", 0.2);
+    l.modulate("modwheel", "f1.cutoff", 0.25);
     macros(&mut p);
     p
 }
@@ -351,8 +346,7 @@ fn singing_bowl_drone() -> Preset {
         .set("layer.level", 0.9);
     pad_env(l, 3.0, 1.0, 1.0, 6.0);
     l.set("layer.send_rev", 0.6).set("lfo1.rate", 0.3);
-    l.modulate("lfo1", "md.bow", 0.08)
-        .modulate("expression", "layer.level", 0.2);
+    l.modulate("lfo1", "md.bow", 0.08);
     macros(&mut p);
     p
 }
@@ -405,7 +399,8 @@ fn breathing_machine() -> Preset {
         .set("osc.uni", 2.0)
         .set("osc.detune", 8.0);
     l.modulate("lfo1", "phy.speed", 0.2)
-        .modulate("lfo1", "layer.level", 0.1)
+        .set("amp.gain", 0.9)
+        .modulate("lfo1", "amp.gain", 0.1)
         .modulate("modwheel", "phy.noise", 0.4);
     macros(&mut p);
     p
@@ -546,8 +541,7 @@ fn low_horns() -> Preset {
         .set("lfo1.fade", 1.0)
         .set("layer.send_rev", 0.4);
     l.modulate("lfo1", "osc.pitch", 0.01)
-        .modulate("modwheel", "f1.cutoff", 0.2)
-        .modulate("expression", "layer.level", 0.3);
+        .modulate("modwheel", "f1.cutoff", 0.2);
     macros(&mut p);
     p
 }
@@ -788,8 +782,7 @@ fn frozen_choir() -> Preset {
         .set("layer.level", 1.1);
     pad_env(l, 3.0, 1.0, 1.0, 5.0);
     l.set("layer.send_rev", 0.6).set("lfo1.rate", 0.05);
-    l.modulate("lfo1", "gr.pos", 0.4)
-        .modulate("expression", "layer.level", 0.2);
+    l.modulate("lfo1", "gr.pos", 0.4);
     macros(&mut p);
     p
 }
@@ -1110,7 +1103,8 @@ fn ostinato_strings() -> Preset {
         .set("e2.s", 0.0)
         .set("layer.send_rev", 0.3);
     l.modulate("modwheel", "f1.cutoff", 0.3)
-        .modulate("velocity", "layer.level", 0.15);
+        .set("amp.gain", 0.85)
+        .modulate("velocity", "amp.gain", 0.15);
     macros(&mut p);
     p
 }
@@ -1304,8 +1298,7 @@ fn anxiety_bed() -> Preset {
         .set("lfo1.rate", 0.4)
         .set("layer.send_rev", 0.35);
     l.modulate("lfo1", "f1.cutoff", 0.15)
-        .modulate("modwheel", "trem.depth", 0.4)
-        .modulate("expression", "layer.level", 0.2);
+        .modulate("modwheel", "trem.depth", 0.4);
     macros(&mut p);
     p.map_layer("tension", None, "trem.rate", 0.3);
     p
@@ -1366,8 +1359,7 @@ fn dark_fog() -> Preset {
         .set("lfo1.rate", 0.15)
         .set("layer.send_rev", 0.6)
         .set("layer.level", 1.0);
-    l.modulate("lfo1", "f1.cutoff", 0.2)
-        .modulate("expression", "layer.level", 0.3);
+    l.modulate("lfo1", "f1.cutoff", 0.2);
     macros(&mut p);
     p
 }
@@ -1397,8 +1389,7 @@ fn cavern_whispers() -> Preset {
         .set("layer.send_rev", 0.7)
         .set("layer.level", 1.2);
     l.modulate("lfo1", "f1.vowel", 0.25)
-        .modulate("lfo2", "f1.gender", 0.5)
-        .modulate("expression", "layer.level", 0.2);
+        .modulate("lfo2", "f1.gender", 0.5);
     macros(&mut p);
     p
 }

@@ -68,6 +68,10 @@ impl LayerPatch {
         slot.src = Src::from_name(src).unwrap_or_else(|| panic!("unknown source '{src}'"));
         slot.via = Src::from_name(via).unwrap_or_else(|| panic!("unknown via '{via}'"));
         slot.dst = layer_param_index(dst).unwrap_or_else(|| panic!("unknown dst '{dst}'")) as u16;
+        assert!(
+            is_modulatable(slot.dst as usize),
+            "'{dst}' cannot be a mod-matrix target"
+        );
         slot.amount = amount;
         slot.curve = Curve::from_name(curve).unwrap_or_else(|| panic!("unknown curve '{curve}'"));
         self
