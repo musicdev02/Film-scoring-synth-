@@ -150,7 +150,7 @@ impl AddOsc {
                 tmp[h] = self.a[h] * s;
             }
             let mut acc8 = [0.0f32; 8];
-            for chunk in tmp[..lanes].chunks_exact(8) {
+            for chunk in tmp[..lanes].as_chunks::<8>().0 {
                 for k in 0..8 {
                     acc8[k] += chunk[k];
                 }

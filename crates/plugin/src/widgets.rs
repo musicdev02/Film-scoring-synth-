@@ -199,6 +199,11 @@ pub fn knob(
     if resp.hovered() && !resp.dragged() {
         let s = ui.input(|i| i.raw_scroll_delta.y);
         if s != 0.0 {
+            // the knob owns this scroll: don't also scroll the page underneath
+            ui.ctx().input_mut(|i| {
+                i.raw_scroll_delta = Vec2::ZERO;
+                i.smooth_scroll_delta = Vec2::ZERO;
+            });
             let step = if fine { 0.002 } else { 0.02 };
             v = (norm + s.signum() * step).clamp(0.0, 1.0);
             out.started = true;
@@ -207,7 +212,9 @@ pub fn knob(
         }
     }
 
-    let p = ui.painter_at(rect.expand(8.0));
+    let p = ui
+        .painter()
+        .with_clip_rect(rect.expand(8.0).intersect(ui.clip_rect()));
     let c = Pos2::new(rect.center().x, rect.min.y + diameter * 0.5 + 2.0);
     let r = diameter * 0.5;
     let active = resp.hovered() || resp.dragged();

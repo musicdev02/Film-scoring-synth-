@@ -499,10 +499,9 @@ impl State {
         card(ui.painter(), r);
         let inner = r.shrink(14.0);
         caption(ui.painter(), inner.min, "Presets", col::GOLD);
-        let mut child = ui.new_child(UiBuilder::new().max_rect(Rect::from_min_max(
-            inner.min + Vec2::new(0.0, 24.0),
-            inner.max,
-        )));
+        let mut child = ui.new_child(UiBuilder::new().id_salt("browser").max_rect(
+            Rect::from_min_max(inner.min + Vec2::new(0.0, 24.0), inner.max),
+        ));
         let ui = &mut child;
         ui.add(
             egui::TextEdit::singleline(&mut self.search)
@@ -531,6 +530,7 @@ impl State {
         let list = self.filtered();
         let mut clicked = None;
         egui::ScrollArea::vertical()
+            .id_salt("preset-list")
             .max_height(list_h)
             .auto_shrink([false, false])
             .show(ui, |ui| {
@@ -958,7 +958,7 @@ impl State {
             let k = k.min(n / 2);
             ((self.re[k] * self.re[k] + self.im[k] * self.im[k]).sqrt() * 4.0 / n as f64) as f32
         };
-        for b in 0..BANDS {
+        for (b, s) in self.spec.iter_mut().enumerate() {
             let f0 = 20.0 * 1000f32.powf(b as f32 / BANDS as f32);
             let f1 = 20.0 * 1000f32.powf((b + 1) as f32 / BANDS as f32);
             let (b0, b1) = (f0 / bin_hz, f1 / bin_hz);
@@ -974,7 +974,6 @@ impl State {
             // pink tilt so a balanced mix reads flat
             let fc = (f0 * f1).sqrt();
             let db = 20.0 * m.max(1e-7).log10() + 3.0 * (fc / 1000.0).log2();
-            let s = &mut self.spec[b];
             *s = if db > *s {
                 db * 0.65 + *s * 0.35
             } else {
@@ -987,8 +986,9 @@ impl State {
 
     fn layers(&mut self, ui: &mut Ui, r: Rect) {
         let n = self.cur.layers.len();
-        let mut child = ui.new_child(UiBuilder::new().max_rect(r));
+        let mut child = ui.new_child(UiBuilder::new().id_salt("layers-page").max_rect(r));
         egui::ScrollArea::vertical()
+            .id_salt("layers-scroll")
             .auto_shrink([false, false])
             .show(&mut child, |ui| {
                 for li in 0..n {

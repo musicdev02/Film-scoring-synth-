@@ -4,6 +4,9 @@
 //! level. Everything else (layers, effects) is edited in the GUI directly on the current preset,
 //! which is saved with the plugin state as preset JSON, so a project reopens exactly as it was.
 
+// nih-plug's VST3 export expands a vst3-sys macro whose trailing `;` rustc flags at our call site
+#![allow(semicolon_in_expressions_from_non_local_macros)]
+
 use crossbeam::queue::ArrayQueue;
 use filmsynth_engine::preset::{factory, io, Preset, ARTICULATION_NAMES, MACRO_NAMES};
 use filmsynth_engine::{Event, Synth, SynthConfig};
