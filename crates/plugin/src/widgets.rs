@@ -207,7 +207,7 @@ pub struct Knob<'a> {
 }
 
 /// A rotary knob with a glowing value arc. Drag vertically (Shift for fine), scroll,
-/// double-click or Ctrl / Cmd / Alt-click to reset.
+/// double-click or Ctrl / Cmd-click to reset.
 pub fn knob(ui: &mut Ui, k: Knob) -> KnobOut {
     let diameter = k.diameter;
     let norm = k.norm;
@@ -228,12 +228,10 @@ pub fn knob(ui: &mut Ui, k: Knob) -> KnobOut {
         stopped: false,
         resp: resp.clone(),
     };
-    let (fine, reset_mod) = ui.input(|i| {
-        (
-            i.modifiers.shift,
-            i.modifiers.command || i.modifiers.ctrl || i.modifiers.alt,
-        )
-    });
+    // not Alt: baseview's X11 backend reports a held mouse button as Alt,
+    // so every plain click would reset the knob
+    let (fine, reset_mod) =
+        ui.input(|i| (i.modifiers.shift, i.modifiers.command || i.modifiers.ctrl));
     let mut v = norm;
     if resp.drag_started() {
         out.started = true;

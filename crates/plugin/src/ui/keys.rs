@@ -53,7 +53,8 @@ impl State {
             else {
                 continue;
             };
-            if modifiers.command || modifiers.ctrl || modifiers.alt {
+            // not Alt: baseview's X11 backend reports a held mouse button as Alt
+            if modifiers.command || modifiers.ctrl {
                 continue;
             }
             if pressed && !repeat {
