@@ -5,15 +5,20 @@
 //! which is saved with the plugin state as preset JSON, so a project reopens exactly as it was.
 
 // nih-plug's VST3 export expands a vst3-sys macro whose trailing `;` rustc flags at our call site
-#![allow(semicolon_in_expressions_from_non_local_macros)]
+#![allow(semicolon_in_expressions_from_macros)]
 
 use crossbeam::queue::ArrayQueue;
-use filmsynth_engine::preset::{factory, io, Preset, ARTICULATION_NAMES, MACRO_NAMES};
+use filmsynth_engine::params::ModSlot;
+use filmsynth_engine::preset::{factory, io, MacroMap, Preset, ARTICULATION_NAMES, MACRO_NAMES};
+use filmsynth_engine::seq::ArpStep;
 use filmsynth_engine::{Event, Synth, SynthConfig};
 use nih_plug::prelude::*;
 use nih_plug_egui::EguiState;
-use std::sync::atomic::{AtomicU32, AtomicU8, AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{
+    AtomicBool, AtomicI32, AtomicU32, AtomicU8, AtomicUsize, Ordering::Relaxed,
+};
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 mod presets;
 mod ui;
@@ -42,6 +47,20 @@ pub enum GuiMsg {
         val: u8,
     },
     AllNotesOff,
+    Slot {
+        layer: u8,
+        slot: u8,
+        value: ModSlot,
+    },
+    MacroMap {
+        index: u8,
+        map: MacroMap,
+    },
+    RemoveMacroMap(u8),
+    ArpStep {
+        index: u8,
+        step: ArpStep,
+    },
 }
 
 /// State shared between the audio thread and the editor.
@@ -62,6 +81,12 @@ pub struct Shared {
     pub gui_q: ArrayQueue<GuiMsg>,
     /// Incremented whenever the persisted preset changes from outside the GUI (state restore).
     pub preset_gen: AtomicU32,
+    /// DSP load: render time / buffer duration (f32 bits), smoothed.
+    pub cpu: AtomicU32,
+    /// Step the sequencer played last (-1 when it is not running).
+    pub arp_step: AtomicI32,
+    /// MPE mode (per-channel pitch bend / pressure / slide), mirrored from the persisted flag.
+    pub mpe: AtomicBool,
 }
 
 impl Shared {
@@ -75,8 +100,11 @@ impl Shared {
             art: AtomicUsize::new(0),
             sample_rate: AtomicU32::new(48000),
             pending: Mutex::new(None),
-            gui_q: ArrayQueue::new(1024),
+            gui_q: ArrayQueue::new(4096),
             preset_gen: AtomicU32::new(0),
+            cpu: AtomicU32::new(0),
+            arp_step: AtomicI32::new(-1),
+            mpe: AtomicBool::new(false),
         }
     }
     pub fn peak(&self, ch: usize) -> f32 {
@@ -94,6 +122,9 @@ pub struct FsParams {
     /// The full current preset as JSON (including GUI edits).
     #[persist = "preset-json"]
     pub preset_json: Arc<Mutex<String>>,
+    /// MPE input mode.
+    #[persist = "mpe"]
+    pub mpe: Arc<Mutex<bool>>,
 
     #[id = "tension"]
     pub m1: FloatParam,
@@ -140,6 +171,7 @@ impl Default for FsParams {
         FsParams {
             editor_state: EguiState::from_size(ui::WIDTH, ui::HEIGHT),
             preset_json: Arc::new(Mutex::new(String::new())),
+            mpe: Arc::new(Mutex::new(false)),
             m1: macro_param(0),
             m2: macro_param(1),
             m3: macro_param(2),
@@ -182,8 +214,10 @@ pub struct FilmSynth {
     last_macro: [f32; 8],
     last_art: i32,
     last_bpm: f32,
+    last_mpe: Option<bool>,
     peak_decay: f32,
     peaks: [f32; 2],
+    cpu: f32,
 }
 
 impl Default for FilmSynth {
@@ -195,8 +229,10 @@ impl Default for FilmSynth {
             last_macro: [f32::NAN; 8],
             last_art: -1,
             last_bpm: 0.0,
+            last_mpe: None,
             peak_decay: 0.999,
             peaks: [0.0; 2],
+            cpu: 0.0,
         }
     }
 }
@@ -272,6 +308,9 @@ impl Plugin for FilmSynth {
         self.shared.sample_rate.store(sr as u32, Relaxed);
         context.set_latency_samples(synth.latency_samples() as u32);
         self.peak_decay = (-1.0 / (0.3 * sr)).exp();
+        let mpe = *self.params.mpe.lock().unwrap();
+        self.shared.mpe.store(mpe, Relaxed);
+        self.last_mpe = None;
         self.synth = Some(synth);
         self.force_resend();
         true
@@ -292,10 +331,16 @@ impl Plugin for FilmSynth {
         _aux: &mut AuxiliaryBuffers,
         context: &mut impl ProcessContext<Self>,
     ) -> ProcessStatus {
+        let started = Instant::now();
         let Some(synth) = self.synth.as_mut() else {
             return ProcessStatus::Normal;
         };
         let shared = &*self.shared;
+        let mpe = shared.mpe.load(Relaxed);
+        if self.last_mpe != Some(mpe) {
+            synth.set_mpe(mpe);
+            self.last_mpe = Some(mpe);
+        }
 
         // preset switch requested by the GUI (never blocks the audio thread)
         let mut loaded = false;
@@ -345,6 +390,18 @@ impl Plugin for FilmSynth {
                     for n in shared.notes.iter() {
                         n.store(0, Relaxed);
                     }
+                }
+                GuiMsg::Slot { layer, slot, value } => {
+                    synth.schedule(0, Event::SetModSlot { layer, slot, value });
+                }
+                GuiMsg::MacroMap { index, map } => {
+                    synth.schedule(0, Event::SetMacroMap { index, map });
+                }
+                GuiMsg::RemoveMacroMap(index) => {
+                    synth.schedule(0, Event::RemoveMacroMap { index });
+                }
+                GuiMsg::ArpStep { index, step } => {
+                    synth.schedule(0, Event::SetArpStep { index, step });
                 }
             }
         }
@@ -459,6 +516,13 @@ impl Plugin for FilmSynth {
         shared.peak[1].store(pk[1].to_bits(), Relaxed);
         shared.voices.store(synth.active_voices(), Relaxed);
         shared.art.store(synth.articulation(), Relaxed);
+        shared
+            .arp_step
+            .store(synth.arp_step().map_or(-1, |s| s as i32), Relaxed);
+        let budget = n as f32 / synth.sample_rate();
+        let load = started.elapsed().as_secs_f32() / budget.max(1e-6);
+        self.cpu += (load - self.cpu) * if load > self.cpu { 0.3 } else { 0.05 };
+        shared.cpu.store(self.cpu.to_bits(), Relaxed);
         ProcessStatus::Normal
     }
 }

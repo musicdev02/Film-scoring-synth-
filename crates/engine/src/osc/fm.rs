@@ -3,7 +3,7 @@
 use crate::util::sin_turns;
 
 /// MODS[algo][op] = bitmask of operators that modulate `op`. Operator 3 is the top modulator.
-const MODS: [[u8; 4]; 8] = [
+pub const MODS: [[u8; 4]; 8] = [
     [0b0010, 0b0100, 0b1000, 0], // stack: 3->2->1->0
     [0b0110, 0, 0b1000, 0],      // y-split: 1,2 -> 0 ; 3 -> 2
     [0b0010, 0b0100, 0, 0],      // dual: 2->1->0, 3 free
@@ -13,7 +13,8 @@ const MODS: [[u8; 4]; 8] = [
     [0b0010, 0b0100, 0b1000, 0], // stack with extra carrier
     [0, 0, 0, 0],                // parallel
 ];
-const CARRIERS: [u8; 8] = [
+/// CARRIERS[algo] = bitmask of operators heard at the output.
+pub const CARRIERS: [u8; 8] = [
     0b0001, 0b0001, 0b1001, 0b0101, 0b0111, 0b0101, 0b1001, 0b1111,
 ];
 

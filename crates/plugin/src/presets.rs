@@ -1,6 +1,7 @@
 //! Preset library for the browser: factory presets plus user presets saved as JSON files.
 
 use filmsynth_engine::preset::{factory, io, Preset};
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 pub struct Entry {
@@ -50,10 +51,8 @@ pub fn load_library() -> Vec<Entry> {
     v
 }
 
-/// Save `p` under `name` in the user preset folder; returns the file written.
-pub fn save_user(p: &Preset, name: &str) -> Result<PathBuf, String> {
-    let dir = user_dir().ok_or("no user data directory")?;
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+/// The file a user preset called `name` is saved in.
+fn user_file(name: &str) -> Option<PathBuf> {
     let file: String = name
         .chars()
         .map(|c| {
@@ -64,12 +63,53 @@ pub fn save_user(p: &Preset, name: &str) -> Result<PathBuf, String> {
             }
         })
         .collect();
-    let path = dir.join(format!("{}.json", file.trim()));
+    Some(user_dir()?.join(format!("{}.json", file.trim())))
+}
+
+/// Save `p` under `name` in the user preset folder; returns the file written.
+pub fn save_user(p: &Preset, name: &str) -> Result<PathBuf, String> {
+    let path = user_file(name).ok_or("no user data directory")?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
     let mut p = p.clone();
     p.name = name.trim().to_string();
     p.category = "User".into();
     std::fs::write(&path, io::to_json(&p)).map_err(|e| e.to_string())?;
     Ok(path)
+}
+
+/// Delete the user preset called `name`.
+pub fn delete_user(name: &str) -> Result<(), String> {
+    let path = user_file(name).ok_or("no user data directory")?;
+    std::fs::remove_file(path).map_err(|e| e.to_string())
+}
+
+/// Favourite preset names, one per line in `<data dir>/FilmSynth/favorites.txt`.
+fn favorites_file() -> Option<PathBuf> {
+    Some(user_dir()?.parent()?.join("favorites.txt"))
+}
+
+pub fn load_favorites() -> BTreeSet<String> {
+    favorites_file()
+        .and_then(|f| std::fs::read_to_string(f).ok())
+        .map(|s| {
+            s.lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .map(String::from)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+pub fn save_favorites(f: &BTreeSet<String>) -> Result<(), String> {
+    let path = favorites_file().ok_or("no user data directory")?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let body: String = f.iter().map(|n| format!("{n}\n")).collect();
+    std::fs::write(path, body).map_err(|e| e.to_string())
 }
 
 /// Categories in library order, without duplicates.
