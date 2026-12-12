@@ -37,23 +37,31 @@ The VST3 build passes Steinberg's `validator` from the VST3 SDK (47 of 47 tests)
 
 | page | what it does |
 |------|--------------|
-| **Header** | preset name and category, previous / next, live voice count, output level, stereo peak meters |
-| **Browser** | search by name, category or description; category chips; 44 factory presets plus your own (**Save as user preset**, stored in `<data dir>/FilmSynth/Presets`) |
-| **Perform** | spectrum analyser with a triggered oscilloscope, the preset's description, the 8 performance macros, and the 6 articulations (also on keyswitches C1 to F1) |
-| **Layers** | one card per layer: mix (level, pan, reverb / delay / chorus sends), filter (type, cutoff, resonance, envelope, drive), amp envelope with a live sketch, and four controls specific to the layer's engine (analog, wavetable, FM, additive, granular, physical, modal, cinematic) |
-| **Effects** | reverb (incl. shimmer and freeze), delay (mode, tempo sync), chorus, drive (mode), master width / bass mono / gain / ceiling |
-| **Keyboard** | play with the mouse (click higher on a key for softer, lower for louder); shows notes from your controller; keyswitch zone in gold; MOD (CC1) and EXP (CC11) strips |
+| **Header** | undo / redo (200 steps), A/B compare with copy, preset name and category with previous / next, voice count, CPU load, settings, output level, stereo peak meters |
+| **Perform** | preset browser (search, category chips, favourites, **Save**, **Vary** for a random nudge, **Init**); spectrum analyser with a triggered oscilloscope; the 8 performance macros (hover to see their targets); the 6 articulations (also on keyswitches C1 to F1) |
+| **Edit** | layer strip (select, mute / solo, rename, duplicate, delete, add up to 8 layers), then for the selected layer: every oscillator control of its engine (FM shows its operator routing), both filters with a live response curve, the amp envelope and Env 2 (drag the points) and the 6-stage looping Env 3, 3 LFOs with a shape preview, and mix / voice / key and velocity zone / CC1 crossfade / articulation settings |
+| **Mod** | the layer's 16-slot modulation matrix (source, via, curve, destination, amount), and the macro editor: every assignment of each macro, with scope (one layer, all layers, global), target and amount |
+| **FX** | the signal flow as a strip of blocks (click one to jump to it); **Space**: reverb with a decay-vs-frequency graph, delay, chorus; **Color**: 4-band EQ with a draggable curve, drive, crusher, flanger, phaser; **Dynamics**: compressor with its transfer curve, transient shaper, stereo width, auto-pan, master |
+| **Arp** | arpeggiator / pulse sequencer: pattern, rate, octaves, gate, swing, latch, humanize, tempo, and a 16-step grid (play, velocity, gate, chance, transpose, tie) with a playhead |
+| **Keyboard** | play with the mouse (click higher on a key for softer, lower for louder) or the computer keys (**A W S E D F T G Y H U J K**, **Z / X** change octave); shows notes from your controller, each layer's key range and the keyswitch zone; MOD (CC1) and EXP (CC11) strips |
 
-Knobs: drag up / down (hold **Shift** for fine), scroll, double-click to reset.
+Knobs: drag up / down (hold **Shift** for fine), scroll, double-click or **Ctrl**-click to reset,
+hover for the exact value. **Right-click** a knob to type a value, reset it, assign it to a macro
+or modulate it from a source; knobs show their modulation as an arc. **Ctrl+Z** / **Ctrl+Shift+Z**
+undo / redo. The gear opens the settings: interface size (75 to 200 %, or drag the bottom-right
+corner), polyphony, voice stealing, A4 reference, tempo, keyswitches on / off and base note, MPE
+input.
 
 The macros, the articulation and the output level are host parameters, so they can be automated.
-Layer and effect edits change the current preset; the whole preset (with your edits) is saved in
-the DAW project, and a dot after the preset name marks unsaved changes. Loading a preset sets the
-macros back to 0, because presets are authored with every macro at 0.
+Edits change the current preset; the whole preset (with your edits) is saved in the DAW project,
+and a dot after the preset name marks unsaved changes. Loading a preset sets the macros back to 0,
+because presets are authored with every macro at 0.
 
-| Layers | Effects |
-|--------|---------|
-| ![Layers](docs/images/layers.png) | ![Effects](docs/images/effects.png) |
+| Edit | Mod |
+|------|-----|
+| ![Edit](docs/images/edit.png) | ![Mod](docs/images/mod.png) |
+| **FX** | **Arp** |
+| ![FX](docs/images/fx.png) | ![Arp](docs/images/arp.png) |
 
 ## Build and run (engine and CLI)
 
@@ -110,10 +118,10 @@ environment where this was written, so treat live playback as untested.
 | area | contents |
 |------|----------|
 | oscillators | band-limited saw / square / triangle / sine, supersaw unison (up to 8), white / pink / brown noise, 12 generated wavetables with morphing, 4-operator FM with 8 algorithms and feedback, additive (up to 64 partials, 6 spectra, ripple, per-partial decay), granular (4 generated sources or a user WAV), physical models (Karplus-Strong, bowed and blown waveguides, 16-mode modal bells / bars / plates / bowls / glass / tubes / gongs), cinematic generators (riser, downer, impact, boom, braam, whoosh, sub drop, glitch, reverse) |
-| filters | ZDF state-variable (LP / HP / BP / notch / peak), 12 and 24 dB ladder with drive (oversampled), formant / vowel morph, comb, allpass chain, second filter |
+| filters | ZDF state-variable (LP / HP / BP / notch / peak), 12 and 24 dB ladder with drive (oversampled), formant / vowel morph, comb, allpass chain, second filter; coefficients ramp per sample, so fast resonant sweeps do not zipper |
 | modulation | ADSR with curve, 6-stage looping envelope, 3 LFOs (12 shapes incl. sample-and-hold, smooth random; tempo sync, fade-in), 16-slot-per-layer mod matrix with 25 sources (velocity, key, aftertouch, mod wheel CC1, expression CC11, slide CC74, pitch bend, random, 8 macros, envelopes, LFOs), "via" scaling and 6 curves, MPE-style per-note expression |
 | film features | 8 macros (Tension, Intensity, Darkness, Space, Motion, Weight, Grit, Evolve); up to 8 layers with key / velocity ranges, own filter and FX sends; CC1 (or velocity) dynamics crossfade pp to ff; 6 keyswitch articulations (sustain, staccato, tremolo, pulsing, swell, bright) as patch variants; mono, legato and glide; sustain pedal; 128-voice pool with oldest / quietest / released-first stealing; arpeggiator (up, down, up-down, random, played, chord) and pulse sequencer with swing, gate, humanise, 16 per-step controls; Scala `.scl` / `.kbm` microtuning and A4 reference |
-| effects | 16-line Hadamard FDN reverb with early reflections and in-loop diffusion (pre-delay, damping, modulation, shimmer, freeze), stereo / ping-pong tempo delay, chorus / ensemble, flanger, phaser, tape / tube / fold / hard / diode saturation (2x oversampled), bitcrusher, 4-band parametric EQ, transient shaper, compressor, auto-pan / tremolo, stereo width with bass mono, lookahead master limiter |
+| effects | 16-line Hadamard FDN reverb with early reflections and in-loop diffusion (pre-delay, damping and bass decay as frequency-dependent decay times, modulation, shimmer, freeze), stereo / ping-pong tempo delay, chorus / ensemble, flanger, phaser, tape / tube / fold / hard / diode saturation (2x oversampled), bitcrusher, 4-band parametric EQ, transient shaper, compressor, auto-pan / tremolo, stereo width with bass mono, lookahead master limiter |
 | presets | 44 factory presets (below), versioned JSON format with validation, exported to `presets/*.json` |
 
 ### Factory presets
@@ -197,7 +205,8 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 * Screenshots and the VST3 validator run were made headless on Linux (Xvfb, software OpenGL); the
   plugin has not been tried in a DAW on macOS or Windows here. The macOS and Windows builds come
   from CI.
-* The editor window has a fixed size (1200 x 800 logical pixels).
+* Interface sizes other than 100 % are drawn by scaling the 100 % layout, so text is slightly soft
+  at large sizes.
 * No IR convolution reverb (the FDN reverb is the only reverb).
 * The bowed-string model is stable and in tune up to about 880 Hz fundamentals and degrades above
   roughly 1.7 kHz; it is meant for string registers.

@@ -6,7 +6,7 @@ crates (plus `xtask`, the nih-plug bundler):
 | crate | role |
 |-------|------|
 | `crates/engine` (`filmsynth-engine`) | the instrument: oscillators, filters, modulation, voices, effects, presets. **Zero dependencies**, no `unsafe`, no allocation or locking in the audio path after construction. |
-| `crates/plugin` (`filmsynth-plugin`) | VST3 / CLAP plugin and standalone app built with nih-plug, with an egui editor. `lib.rs`: host parameters (8 macros, articulation, output), MIDI to engine events (sample accurate), preset hand-over and the state shared with the editor (lock-free GUI message queue, scope ring buffer, meters, held notes). `ui.rs`: the editor pages. `widgets.rs`: theme and custom-painted knobs / pills. `presets.rs`: factory + user preset library. |
+| `crates/plugin` (`filmsynth-plugin`) | VST3 / CLAP plugin and standalone app built with nih-plug, with an egui editor. `lib.rs`: host parameters (8 macros, articulation, output), MIDI to engine events (sample accurate), preset hand-over and the state shared with the editor (lock-free GUI message queue, scope ring buffer, meters, held notes). `ui/`: the editor (`mod.rs`: state, header, undo / redo, A/B, scaling, knob context menu; `perform.rs`, `edit.rs`, `modpage.rs`, `fxpage.rs`, `arp.rs`: the pages; `keys.rs`: on-screen and computer keyboard). Response graphs (filters, EQ, reverb decay) are measured by running the engine's own processors, not redrawn from formulas. `widgets.rs`: theme and custom-painted knobs / pills. `presets.rs`: factory + user preset library. |
 | `crates/cli` (`filmsynth-cli`, binary `filmsynth`) | WAV writer/reader, Standard MIDI File parser, built-in demo cues, analysis, benchmark, preset tooling. Optional `realtime` feature adds cpal (audio) + midir (MIDI) for live play. |
 
 ## Signal flow
@@ -68,7 +68,16 @@ crates (plus `xtask`, the nih-plug bundler):
 * **Aliasing.** Saw, square and triangle come from half-octave mip-mapped tables built by inverse
   FFT (alias products measured at -95 dB or lower in tests); PWM uses PolyBLEP. Modulated delay
   reads (chorus, flanger, delay, reverb) use cubic Hermite interpolation.
-  Saturating stages (ladder drive, saturator) run 2x oversampled.
+  Saturating stages (ladder drive, saturator) run 2x oversampled through a polyphase Kaiser
+  half-band pair (flat to 20 kHz, more than 73 dB image rejection above 30 kHz). The ladder decides
+  per note whether to oversample, so modulating drive never switches paths mid-note.
+* **Zipper-free filters.** Voice filters ramp their coefficients per sample inside each chunk, so
+  a resonant sweep has no block-rate steps (stepping error below -85 dB).
+* **Reverb decay.** Each FDN line has its own absorption filters (Jot), so the decay time at high
+  and low frequencies is a fixed fraction / multiple of the mid decay at any room size (damping,
+  bass decay).
+* **Live edits.** The editor changes mod slots, macro assignments and arp steps with events, not
+  by reloading the preset, so held notes keep sounding.
 
 ## Testing
 
