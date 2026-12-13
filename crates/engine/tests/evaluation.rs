@@ -3517,6 +3517,81 @@ fn reverb_shimmer_octave() {
     }
 }
 
+/// Chorus voice delay law (Phase 11): static phase (rate=0), 4 voices,
+/// base 15 ms, depth 1. Voice delays are base*(1+0.06v) + 0.6*base*sin(2pi*v/4)
+/// = 720/1195/806/418 samples. Impulse wet peaks in L/R must land on those
+/// delays (pan-weighted) within 3 samples.
+#[test]
+fn chorus_delay_law() {
+    use filmsynth_engine::fx::modfx::{Chorus, ChorusParams};
+    let sr = 48000.0f32;
+    let mut c = Chorus::new(sr);
+    let p = ChorusParams {
+        rate: 0.0,
+        depth: 1.0,
+        voices: 4,
+        delay_ms: 15.0,
+        spread: 1.0,
+    };
+    let n = 4000usize;
+    let (mut il, mut ir) = (vec![0.0f32; n], vec![0.0f32; n]);
+    il[0] = 1.0;
+    ir[0] = 1.0;
+    let (mut ol, mut or) = (vec![0.0f32; n], vec![0.0f32; n]);
+    c.process(&p, &il, &ir, &mut ol, &mut or);
+    let peaks = |x: &[f32]| -> Vec<(usize, f32)> {
+        let mut out = Vec::new();
+        for i in 2..x.len() - 2 {
+            let a = x[i].abs();
+            if a > 0.2
+                && a >= x[i - 1].abs()
+                && a >= x[i + 1].abs()
+                && a >= x[i - 2].abs()
+                && a >= x[i + 2].abs()
+            {
+                out.push((i, a));
+            }
+        }
+        // merge neighbours within 5 samples keeping the largest
+        let mut merged: Vec<(usize, f32)> = Vec::new();
+        for pk in out {
+            if let Some(last) = merged.last_mut() {
+                if pk.0 - last.0 <= 5 {
+                    if pk.1 > last.1 {
+                        *last = pk;
+                    }
+                    continue;
+                }
+            }
+            merged.push(pk);
+        }
+        merged
+    };
+    let (pl, pr) = (peaks(&ol), peaks(&or));
+    println!("W-chorus L peaks {:?}", pl);
+    println!("W-chorus R peaks {:?}", pr);
+    let expect_l = [720i32, 806, 1195];
+    let expect_r = [418i32, 806, 1195];
+    for (got, exp) in pl.iter().zip(expect_l.iter()) {
+        assert!(
+            (got.0 as i32 - exp).abs() <= 3,
+            "L peak {} vs expect {}",
+            got.0,
+            exp
+        );
+    }
+    for (got, exp) in pr.iter().zip(expect_r.iter()) {
+        assert!(
+            (got.0 as i32 - exp).abs() <= 3,
+            "R peak {} vs expect {}",
+            got.0,
+            exp
+        );
+    }
+    assert_eq!(pl.len(), 3, "L peak count {:?}", pl);
+    assert_eq!(pr.len(), 3, "R peak count {:?}", pr);
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
