@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | pending |
 | 14 | Emotional pads, drones and atmospheres | pending |
 | 15 | Rhythmic scoring, ostinatos and humanization | pending |
-| 16 | Create 300+ distinctive professional presets | **in progress — 128/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35) |
+| 16 | Create 300+ distinctive professional presets | **in progress — 140/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37) |
 | 17 | Orchestral integration and mix compatibility | pending |
 | 18 | Real-time optimization and plugin stability | pending |
 | 19 | Composer workflow and musical evaluation | pending |
@@ -169,5 +169,7 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 36 | 11 | Limiter suspected of steady-state flat-topping: its gain is a moving average of the window minimum, which might sit above ceil/peak on sustained material and leave every cycle peak to the hard clamp | Sine amp 3.0 (ceiling −1 dB) for 2 s through `Limiter`: settled-state clipped fraction, THD (2nd+3rd), onset clamp count | Steady clipped fraction 2.83% = exactly the sine-peak samples at ceiling (gain settles to ceil/peak); **THD −110.8 dB** (pure gain-riding, no flat-top); onset clamp only 4 samples in first 10 ms (lookahead works). Hypothesis rejected on measurement | **No code change** — guard test `limiter_steady_state_clamp` |
 
-Next queue: batch 8 and continuing DSP iterations toward the
-iteration-50 full regression checkpoint.
+| 37 | 16 | Continued breadth: no acid bass, doom braam, thunder/meteor depth, solo violin, bongo/shaker percussion, noir hybrid bed | 128 factory presets | 12 presets: Midnight Pad, Hurdy Drone, Acid Bass (legato ladder squelch), Doom Braam (octave-down stack), Thunder Impact, Uplifter Riser (beats-synced), Solo Violin, Bongo Percussion, Chime Tower, Power Station, Lava Drone, Neo-Noir Score (felt FM keys + pulse strings + sub) | All render `--check` clean; 5 gains tuned (Lava −35.6→−26.8 RMS, Uplifter −35.6→−28.0, Hurdy −29.5→−24.7, Neo-Noir −12.8→−14.7 peak ceiling→−0.3 held, Acid peak −15.6→−12.7 dBFS); `validate --all` (140) clean; library **128 → 140** | **Accepted** — Phase 16 batch 8 |
+
+Next queue: DSP iterations 38–49 across phases, then the iteration-50
+comprehensive regression checkpoint.
