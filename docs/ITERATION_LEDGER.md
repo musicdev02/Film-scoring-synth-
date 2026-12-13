@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **target crossed — 489/300** (37 batches, latest = Iter 134; +1 orphan registered Iter 76) |
+| 16 | Create 300+ distinctive professional presets | **target crossed — 501/300** (38 batches, latest = Iter 137; +1 orphan registered Iter 76) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -369,4 +369,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 136 | 02 | Sub-oscillator octave tracking unverified (every bass preset leans on sub_oct; a ratio error would detune the foundation layer) | Pure-sub renders (level1=0) at f1=220: autocorr F0 for oct0/oct1 sine + oct0 square, sine RMS vs 0.7·sub law | Measured (no code change proposed) | **109.91/54.98/110.01 Hz** (≤0.08%), sine RMS **0.495 exact** | **No code change** — guard test `sub_osc_tracking` |
 
-Next queue: Phase-16 batch 38; iterations 137–149 toward checkpoint 150.
+| 137 | 16 | Continued breadth past 300: no dune-sea-thirteen/kiln-fifteen/sub-fuzz-fifteen/titan-sixteen/fissure-sixteen/altitude-eighteen/viola-solo-seventeen/tom-eighteen/temple-bell-eighteen/perimeter-nineteen/deep-current-eighteen/blockbuster-twenty-three timbres | 489 factory presets | 12 presets: Dune Sea Thirteen Pad, Kiln Fifteen Drone, Sub Fuzz Fifteen Bass, Titan Sixteen Braam, Fissure Sixteen Impact, Altitude Eighteen Riser, Viola Solo Seventeen, Tom Eighteen Percussion, Temple Bell Eighteen, Perimeter Nineteen Tension, Deep Current Eighteen, Blockbuster Twenty-Three | All render `--check` clean; categories verified from exported JSON; `validate --all` (501) clean; library **489 → 501** | **Accepted** — Phase 16 batch 38 |
+
+Next queue: iterations 138–149 toward the checkpoint-150 gate (501/300 presets).
