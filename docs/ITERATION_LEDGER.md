@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **in progress — 260/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46, 53, 55, 59, 61, 63, 65, 68) |
+| 16 | Create 300+ distinctive professional presets | **in progress — 272/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46, 53, 55, 59, 61, 63, 65, 68, 70) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -235,4 +235,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 69 | 06 | Blown tube dies above ~1.1 kHz (1174 Hz silent after 0.3 s, 1568 Hz after 0.25 s at pressure 0.6) and builds over seconds at 55 Hz — high blown notes (bagpipe chanter range) simply vanish | Register sweep 55–1568 Hz: pitch (strongest partial), sustain quarters, peak. Cubic-read experiment alone: no change (still dies) | (a) Cubic Hermite delay reads in Blown::render (less HF loop loss). (b) Reed reflection coefficient −0.95 → **−0.99** (loop gain margin at short delays) | All registers sustain flat (quarters ratio ~1.00 from 220 Hz up), pitch ≤4.5¢ worst (55 Hz), 1174/1568 Hz exact and stable; mid-register level +~2.5 dB (limiter-protected; blown presets re-render clean); physical unit tests pass | **Accepted** — guard test `blown_register_sweep` |
 
-Next queue: Phase-16 batch 19; iterations 70–99 toward checkpoint 100 (260/300 presets).
+| 70 | 16 | Continued breadth toward 300: no mirage/shipyard/fretless/bastion/comet-crash/trill/viola-pizz-section/bongos/temple-chime/klaxon-two/lava-field/blockbuster-four timbres | 260 factory presets | 12 presets: Mirage Pad, Shipyard Drone, Fretless Bass, Bastion Braam, Comet Crash, Trill Riser, Viola Pizz Section, Bongos Percussion, Temple Chime, Klaxon Two Tension, Lava Field Dark, Blockbuster Four | All render `--check` clean; 2 gains tuned (Trill −29.8→−24.8 RMS, Klaxon Two −14.8→−16.9 dBFS); `validate --all` (272) clean; library **260 → 272** | **Accepted** — Phase 16 batch 19 |
+
+Next queue: iterations 71–99 toward the checkpoint-100 regression gate (272/300 presets).
