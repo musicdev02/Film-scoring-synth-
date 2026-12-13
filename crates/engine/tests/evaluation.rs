@@ -3653,6 +3653,60 @@ fn analog_drift_wander() {
     assert!(mx1 < 30.0, "drift exceeds 25c bound: {mx1}");
 }
 
+/// Boom decay law (Phase 13): amp envelope exp(-t/tau) with tau = len/5.
+/// Tone-only boom (len 2.5, tau 0.5) at low drive (pre-saturation tanh is
+/// ~linear): log-RMS slope over 0.3-1.5 s must return tau within 12%.
+#[test]
+fn boom_decay_tau() {
+    use filmsynth_engine::gen::{Cine, CineParams, KIND_BOOM};
+    let sr = 48000.0f32;
+    let mut c = Cine::new(1);
+    let p = CineParams {
+        kind: KIND_BOOM,
+        len: 2.5,
+        tone: 0.3,
+        noise: 0.0,
+        span: 24.0,
+        curve: 0.5,
+        slice_beats: 0.25,
+        bpm: 120.0,
+        drive: 0.0,
+        width: 0.0,
+        f0: 55.0,
+        velocity: 1.0,
+        sr,
+    };
+    c.start(p, 5);
+    let n = 96000usize;
+    let mut x = vec![0.0f32; n];
+    let (mut l, mut r) = (vec![0.0f32; 64], vec![0.0f32; 64]);
+    let mut pos = 0;
+    while pos < x.len() {
+        c.render(&mut l, &mut r);
+        x[pos..pos + 64].copy_from_slice(&l);
+        pos += 64;
+    }
+    let mut pts: Vec<(f64, f64)> = Vec::new();
+    let mut t = 0.3f64;
+    while t < 1.5 {
+        let a = (t * sr as f64) as usize;
+        let seg = &x[a..a + 2400];
+        let rms = (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt();
+        if rms > 1e-9 {
+            pts.push((t + 0.025, (rms as f64).ln()));
+        }
+        t += 0.05;
+    }
+    let npts = pts.len() as f64;
+    let tm: f64 = pts.iter().map(|q| q.0).sum::<f64>() / npts;
+    let lm: f64 = pts.iter().map(|q| q.1).sum::<f64>() / npts;
+    let slope: f64 = pts.iter().map(|q| (q.0 - tm) * (q.1 - lm)).sum::<f64>()
+        / pts.iter().map(|q| (q.0 - tm).powi(2)).sum::<f64>();
+    let tau = -1.0 / slope;
+    println!("W-boom len2.5: ln-RMS slope {slope:.3}/s -> tau {tau:.3} s (expect 0.5)");
+    assert!((tau / 0.5 - 1.0).abs() < 0.12, "boom tau {tau}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

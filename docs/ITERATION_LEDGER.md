@@ -341,4 +341,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 122 | 02 | Analog drift wander unverified (random-walk pitch drift could be absent, excessive, or unbounded despite the 0.25-semitone design bound) | Held A4 sine 12 s, drift 0 vs 1: per-100ms autocorr pitch deviation std/max in cents | Measured (no code change proposed) | Drift on: std **5.15 cents**, max **18.9c** (< 25c bound); off: 0.00c — audible analog wander, correctly bounded | **No code change** — guard test `analog_drift_wander` |
 
-Next queue: iterations 123–149 toward the checkpoint-150 gate (453/300 presets).
+| 123 | 13 | Boom decay law unverified (amp = exp(−t/τ), τ=len/5 by construction; the post-saturation tanh could compress the perceived decay) | Tone-only boom len=2.5 at low drive: log-RMS slope fit over 0.3–1.5 s → τ | Measured (no code change proposed) | Fitted τ **0.511 s vs 0.5 s** (+2.2%, residual tanh compression) | **No code change** — guard test `boom_decay_tau` |
+
+Next queue: iterations 124–149 toward the checkpoint-150 gate (453/300 presets).
