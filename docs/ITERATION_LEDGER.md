@@ -267,4 +267,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 85 | 18 | Windows bundle job red since Iter 81: MSVC rustc STATUS_STACK_OVERFLOW compiling the engine lib (357-entry `all()` in one function + ~11k-line factory module); Linux/macOS/test jobs green. A workflow-file fix was rejected by GitHub (token lacks `workflow` scope), so the fix landed in code | Split `all()` into 6 chunk functions (≤60 entries each) concatenated in order — same preset order/names, verified by factory tests + CLI count | Factory tests pass, CLI reports **357 presets** (unchanged set/order); Windows bundle result pending CI on this commit | **Accepted pending CI** |
 
-Next queue: iterations 86–99 toward the checkpoint-100 regression gate (357/300 presets).
+| 86 | 09 | CC11 expression curve/step response unverified (default value, linearity, smoothing time all affect every CC11-driven preset) | Settled RMS ratios at CC 0/32/64/96/127 + 127→32 step t90 through full Synth | Measured (no code change proposed) | Default = unity (no-CC render = CC127 within 2%); settled ratios **0.000/0.252/0.504/0.756/1.000** vs linear theory exact; step t90 ≈30 ms (10 ms TC chunk smoothing + window quantization) | **No code change** — guard test `expression_cc11_curve` |
+
+Next queue: Phase-16 batch 27; iterations 87–99 toward checkpoint 100.

@@ -1884,6 +1884,117 @@ fn driven_ladder_alias_floor() {
     assert!(worst < -40.0, "driven ladder alias worst {worst} dB");
 }
 
+/// CC11 expression curve + step response through the full Synth (dry sine
+/// patch): settled RMS ratios at CC 0/32/64/96/127 (expect linear in val/127)
+/// and time for gain to reach 90% of a 127→32 step (10 ms smoothing design).
+#[test]
+fn expression_cc11_curve() {
+    use filmsynth_engine::{Event, Preset, Synth, SynthConfig};
+    let mut p = Preset::new("t", "Test");
+    p.set("master.gain", 1.0)
+        .set("rev.return", 0.0)
+        .set("master.ceiling", 0.0);
+    let l = p.add_layer("L");
+    l.set("a.wave1", 3.0)
+        .choose("f1.type", "off")
+        .set("layer.send_rev", 0.0)
+        .set("layer.level", 1.0);
+    l.set("amp.a", 0.001).set("amp.s", 1.0).set("amp.r", 0.05);
+    let rms_at = |cc: Option<u8>| -> f32 {
+        let mut s = Synth::new(SynthConfig {
+            sample_rate: 48000.0,
+            ..Default::default()
+        });
+        s.load_preset(&p);
+        if let Some(v) = cc {
+            s.schedule_at(
+                0,
+                Event::Cc {
+                    ch: 0,
+                    cc: 11,
+                    val: v,
+                },
+            );
+        }
+        s.schedule_at(
+            0,
+            Event::NoteOn {
+                ch: 0,
+                note: 69,
+                vel: 110,
+            },
+        );
+        let (mut l, mut r) = (vec![0.0f32; 48000], vec![0.0f32; 48000]);
+        for (a, b) in l.chunks_mut(256).zip(r.chunks_mut(256)) {
+            s.process(a, b);
+        }
+        let seg = &l[24000..];
+        (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt()
+    };
+    let r_none = rms_at(None);
+    let r127 = rms_at(Some(127));
+    assert!(
+        (r_none / r127 - 1.0).abs() < 0.02,
+        "default expression unity: {r_none} vs {r127}"
+    );
+    for &cc in &[0u8, 32, 64, 96, 127] {
+        let ratio = rms_at(Some(cc)) / r127;
+        let expect = cc as f32 / 127.0;
+        println!("W-cc11 cc {cc:3}: ratio {ratio:.3} (expect {expect:.3})");
+        assert!(
+            (ratio - expect).abs() < 0.03,
+            "cc11 {cc} ratio {ratio} vs {expect}"
+        );
+    }
+    // step response happens inside the 127 render? no — dedicated step render:
+    let mut s = Synth::new(SynthConfig {
+        sample_rate: 48000.0,
+        ..Default::default()
+    });
+    s.load_preset(&p);
+    s.schedule_at(
+        0,
+        Event::NoteOn {
+            ch: 0,
+            note: 69,
+            vel: 110,
+        },
+    );
+    s.schedule_at(
+        24000,
+        Event::Cc {
+            ch: 0,
+            cc: 11,
+            val: 32,
+        },
+    );
+    let (mut l, mut r) = (vec![0.0f32; 48000], vec![0.0f32; 48000]);
+    for (a, b) in l.chunks_mut(256).zip(r.chunks_mut(256)) {
+        s.process(a, b);
+    }
+    // RMS in 10 ms windows after the step, normalised by the pre-step window
+    let target = 32.0 / 127.0;
+    let win_rms = |a: usize| -> f32 {
+        let seg = &l[a..a + 480];
+        (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt()
+    };
+    let pre = win_rms(24000 - 480).max(1e-9);
+    let mut t90_ms = 0.0f32;
+    for hop in 0..200usize {
+        let a = 24000 + hop * 480;
+        if a + 480 > 48000 {
+            break;
+        }
+        let ratio = win_rms(a) / pre;
+        if ratio <= target + 0.1 * (1.0 - target) {
+            t90_ms = hop as f32 * 10.0;
+            break;
+        }
+    }
+    println!("W-cc11 step 127->32 t90 ≈ {t90_ms:.0} ms (design ~23 ms for 10 ms TC to 90%)");
+    assert!(t90_ms > 5.0 && t90_ms < 60.0, "cc11 step t90 {t90_ms} ms");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
