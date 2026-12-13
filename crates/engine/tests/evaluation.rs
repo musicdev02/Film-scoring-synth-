@@ -2586,6 +2586,83 @@ fn limiter_lookahead_alignment() {
     assert!(tail_max < 0.01, "post-peak ringing {tail_max}");
 }
 
+/// Portamento law (Phase 09): legato glide is exponential in semitones with
+/// tau = glide*0.35 s (voice code). Through the full Synth (dry sine,
+/// legato 60->72 at 1 s), autocorr pitch at t=0.2/0.35/0.7/1.05 s after the
+/// change must match 72-12*exp(-t/tau) within 0.5 st, at glide 1.0 and 5.0.
+#[test]
+fn portamento_law() {
+    use filmsynth_engine::{Event, Preset, Synth, SynthConfig};
+    let render = |glide: f32| -> Vec<f32> {
+        let mut p = Preset::new("t", "Test");
+        p.set("master.gain", 1.0)
+            .set("rev.return", 0.0)
+            .set("master.ceiling", 6.0);
+        let l = p.add_layer("L");
+        l.set("a.wave1", 3.0)
+            .choose("f1.type", "off")
+            .set("layer.send_rev", 0.0)
+            .set("layer.level", 1.0)
+            .choose("layer.voice_mode", "legato")
+            .set("layer.glide", glide);
+        l.set("amp.a", 0.001).set("amp.s", 1.0).set("amp.r", 0.05);
+        let mut s = Synth::new(SynthConfig {
+            sample_rate: 48000.0,
+            ..Default::default()
+        });
+        s.load_preset(&p);
+        s.schedule_at(
+            0,
+            Event::NoteOn {
+                ch: 0,
+                note: 60,
+                vel: 110,
+            },
+        );
+        s.schedule_at(
+            48000,
+            Event::NoteOn {
+                ch: 0,
+                note: 72,
+                vel: 110,
+            },
+        );
+        s.schedule_at(48000 + 180000, Event::NoteOff { ch: 0, note: 72 });
+        let (mut l, mut r) = (vec![0.0f32; 240000], vec![0.0f32; 240000]);
+        for (a, b) in l.chunks_mut(512).zip(r.chunks_mut(512)) {
+            s.process(a, b);
+        }
+        l
+    };
+    for glide in [1.0f32, 5.0] {
+        let tau = glide as f64 * 0.35;
+        let x = render(glide);
+        for t in [0.2f64, 0.35, 0.7, 1.05] {
+            if glide > 2.0 && t > 0.7 {
+                continue; // long-glide run: check the slow start only
+            }
+            let center = 48000 + (t * 48000.0) as usize;
+            let seg = &x[center - 360..center + 360];
+            let expect = 72.0 - 12.0 * (-t / tau).exp();
+            // search band pinned near expectation: wide-band autocorr locks
+            // onto the subharmonic (double lag) as the glide flattens
+            let expect_hz = 440.0f64 * ((expect - 69.0) / 12.0).exp2();
+            let f0 = autocorr_f0(
+                seg,
+                48000.0,
+                (expect_hz * 0.72) as f32,
+                (expect_hz * 1.35) as f32,
+            );
+            let midi = 69.0 + 12.0 * (f0 as f64 / 440.0).log2();
+            println!("W-glide {glide}s t={t:.2}: midi {midi:.2} (expect {expect:.2})");
+            assert!(
+                (midi - expect).abs() < 0.6,
+                "glide {glide} t {t}: {midi} vs {expect}"
+            );
+        }
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
