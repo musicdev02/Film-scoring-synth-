@@ -3234,6 +3234,66 @@ fn comb_pitch_law() {
     }
 }
 
+/// Velocity curve mid-law (Phase 09): gain = (1-vs) + vs*(vel/127) linear
+/// law must hold at midpoints too, not just endpoints (existing test covers
+/// vel 8 range). Check full curve at vs default 0.95 and vs=0.5 within 0.4 dB.
+#[test]
+fn velocity_curve_midlaw() {
+    use filmsynth_engine::{Event, Preset, Synth, SynthConfig};
+    let rms_curve = |vs: f32| -> Vec<f32> {
+        let mut p = Preset::new("t", "Test");
+        p.set("master.gain", 1.0)
+            .set("rev.return", 0.0)
+            .set("master.ceiling", 6.0);
+        let l = p.add_layer("L");
+        l.set("a.wave1", 3.0)
+            .choose("f1.type", "off")
+            .set("layer.send_rev", 0.0)
+            .set("layer.level", 1.0)
+            .set("layer.vel_sens", vs);
+        l.set("amp.a", 0.001).set("amp.s", 1.0).set("amp.r", 0.05);
+        let mut out = Vec::new();
+        for vel in [16u8, 32, 48, 64, 80, 96, 112, 127] {
+            let mut s = Synth::new(SynthConfig {
+                sample_rate: 48000.0,
+                ..Default::default()
+            });
+            s.load_preset(&p);
+            s.schedule_at(
+                0,
+                Event::NoteOn {
+                    ch: 0,
+                    note: 60,
+                    vel,
+                },
+            );
+            let (mut l, mut r) = (vec![0.0f32; 48000], vec![0.0f32; 48000]);
+            for (a, b) in l.chunks_mut(256).zip(r.chunks_mut(256)) {
+                s.process(a, b);
+            }
+            let seg = &l[24000..48000];
+            out.push((seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt());
+        }
+        out
+    };
+    for vs in [0.95f32, 0.5] {
+        let curve = rms_curve(vs);
+        let r127 = curve[7];
+        for (i, vel) in [16u8, 32, 48, 64, 80, 96, 112, 127].iter().enumerate() {
+            let model = (1.0 - vs) + vs * (*vel as f32 / 127.0);
+            let meas_db = 20.0 * (curve[i] / r127).log10();
+            let model_db = 20.0 * model.log10();
+            println!(
+                "W-velcurve vs={vs} vel {vel:3}: meas {meas_db:+.2} dB model {model_db:+.2} dB"
+            );
+            assert!(
+                (meas_db - model_db).abs() < 0.4,
+                "vs {vs} vel {vel}: {meas_db} vs {model_db}"
+            );
+        }
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

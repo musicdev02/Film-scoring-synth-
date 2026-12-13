@@ -327,4 +327,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 115 | 03 | Comb-filter pitch law unverified (fractional-delay linear read + in-loop LP phase lag pull resonance off sr/fc, worst at short delays) | Impulse ring autocorr period vs set fc at 110/220/440/2000/8000 Hz | Measured (no code change proposed) | Errors **0.03–0.14%** (≤440 Hz), 0.35% @2 kHz, 1.33% @8 kHz — pitch pull negligible | **No code change** — guard test `comb_pitch_law` |
 
-Next queue: iterations 116–149 toward the checkpoint-150 gate (441/300 presets).
+| 116 | 09 | Velocity curve shape verified only at endpoints (Iter 19 range test); a hidden exponent would warp mid-velocity playing feel everywhere | Full curve at vel_sens 0.95 (default) and 0.5, vel 16…127 through Synth vs linear model (1−vs)+vs·vel/127 | Measured (no code change proposed) | Matches model within **0.01 dB** at all 16 points on both curves | **No code change** — guard test `velocity_curve_midlaw` |
+
+Next queue: iterations 117–149 toward the checkpoint-150 gate (441/300 presets).
