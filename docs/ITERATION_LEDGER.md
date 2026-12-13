@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **target crossed — 537/300** (41 batches, latest = Iter 146; +1 orphan registered Iter 76) |
+| 16 | Create 300+ distinctive professional presets | **target crossed — 549/300** (42 batches, latest = Iter 153; +1 orphan registered Iter 76) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -401,4 +401,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 152 | 04 | Sync wavetable brightness law unverified (sync ratio sweeps 1→7 across frames; morph position is the primary sync-timbre control) | Spectral centroid at pos 0.1/0.5/0.9, table 8, f0=220 | Measured (no code change proposed) | Centroids **2018→2514→2745 Hz** monotonic (+36% range) | **No code change** — guard test `sync_wavetable_brightness` |
 
-Next queue: Phase-16 batch 42; iterations 153–199 toward checkpoint 200.
+| 153 | 16 | Continued breadth past 300: no dune-sea-seventeen/kiln-nineteen/sub-fuzz-nineteen/titan-twenty/fissure-twenty/altitude-twenty-two/viola-solo-twenty-one/tom-twenty-two/temple-bell-twenty-two/perimeter-twenty-three/deep-current-twenty-two/blockbuster-twenty-seven timbres | 537 factory presets | 12 presets: Dune Sea Seventeen Pad, Kiln Nineteen Drone, Sub Fuzz Nineteen Bass, Titan Twenty Braam, Fissure Twenty Impact, Altitude Twenty-Two Riser, Viola Solo Twenty-One, Tom Twenty-Two Percussion, Temple Bell Twenty-Two, Perimeter Twenty-Three Tension, Deep Current Twenty-Two, Blockbuster Twenty-Seven | All render `--check` clean; categories verified from exported JSON; `validate --all` (549) clean; library **537 → 549** | **Accepted** — Phase 16 batch 42 |
+
+Next queue: iterations 154–199 toward the checkpoint-200 gate (549/300 presets).
