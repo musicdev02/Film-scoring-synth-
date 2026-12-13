@@ -333,4 +333,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 118 | 16 | Continued breadth past 300: no dune-sea-nine/kiln-eleven/sub-fuzz-eleven/titan-twelve/fissure-twelve/altitude-fourteen/viola-solo-thirteen/tom-fourteen/temple-bell-fourteen/perimeter-fifteen/deep-current-fourteen/blockbuster-nineteen timbres | 441 factory presets | 12 presets: Dune Sea Nine Pad, Kiln Eleven Drone, Sub Fuzz Eleven Bass, Titan Twelve Braam, Fissure Twelve Impact, Altitude Fourteen Riser, Viola Solo Thirteen, Tom Fourteen Percussion, Temple Bell Fourteen, Perimeter Fifteen Tension, Deep Current Fourteen, Blockbuster Nineteen | All render `--check` clean; categories verified from exported JSON; `validate --all` (453) clean; library **441 → 453** | **Accepted** — Phase 16 batch 34 |
 
-Next queue: iterations 119–149 toward the checkpoint-150 gate (453/300 presets).
+| 119 | 09 | Master A4 path end-to-end unverified (unit test covers `Tuning::equal` only; smoothed global param → rebuild → voice freq chain could lag or mis-scale) | Synth renders at A4=415.3/442 (notes 57/69/72) + fractional osc.pitch +0.5 st: autocorr F0 vs theory | Measured (no code change proposed) | Errors **≤0.042%** all points (415.32 Hz at A4=415.3, 452.88 vs 452.89 fractional) | **No code change** — guard test `master_a4_e2e` |
+
+Next queue: iterations 120–149 toward the checkpoint-150 gate (453/300 presets).

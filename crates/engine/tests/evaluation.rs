@@ -3352,6 +3352,63 @@ fn transient_shaper_law() {
     assert!(s_neg < 0.7 && s_neg > 0.2, "sustain-1 tail {s_neg}");
 }
 
+/// Master A4 end-to-end (Phase 09): global master.a4 -> smoothed rebuild ->
+/// rendered pitch. Dry sine at A4=415.3/442 for notes 57/69/72 must land
+/// within 0.25% of a4*2^((n-69)/12); fractional osc.pitch +0.5 st at A4=440
+/// must give 452.89 Hz within 0.3%.
+#[test]
+fn master_a4_e2e() {
+    use filmsynth_engine::{Event, Preset, Synth, SynthConfig};
+    let render_f0 = |a4: f32, pitch_off: f32, note: u8| -> f32 {
+        let mut p = Preset::new("t", "Test");
+        p.set("master.gain", 1.0)
+            .set("rev.return", 0.0)
+            .set("master.ceiling", 6.0)
+            .set("master.a4", a4);
+        let l = p.add_layer("L");
+        l.set("a.wave1", 3.0)
+            .choose("f1.type", "off")
+            .set("layer.send_rev", 0.0)
+            .set("layer.level", 1.0)
+            .set("osc.pitch", pitch_off);
+        l.set("amp.a", 0.001).set("amp.s", 1.0).set("amp.r", 0.05);
+        let mut s = Synth::new(SynthConfig {
+            sample_rate: 48000.0,
+            ..Default::default()
+        });
+        s.load_preset(&p);
+        s.schedule_at(
+            0,
+            Event::NoteOn {
+                ch: 0,
+                note,
+                vel: 110,
+            },
+        );
+        let (mut l, mut r) = (vec![0.0f32; 48000], vec![0.0f32; 48000]);
+        for (a, b) in l.chunks_mut(512).zip(r.chunks_mut(512)) {
+            s.process(a, b);
+        }
+        let expect = a4 * ((note as f32 - 69.0 + pitch_off) / 12.0).exp2();
+        // band pinned near expectation: wide-band autocorr subharmonic-locks
+        autocorr_f0(&l[20000..32000], 48000.0, expect * 0.8, expect * 1.25)
+    };
+    for a4 in [415.3f32, 442.0] {
+        for note in [57u8, 69, 72] {
+            let expect = a4 * ((note as f32 - 69.0) / 12.0).exp2();
+            let f0 = render_f0(a4, 0.0, note);
+            let err = (f0 / expect - 1.0).abs() * 100.0;
+            println!("W-a4 {a4} note {note}: f0 {f0:.2} Hz expect {expect:.2} (err {err:.3}%)");
+            assert!(err < 0.25, "a4 {a4} note {note}: {f0} vs {expect}");
+        }
+    }
+    let expect = 440.0f32 * (0.5f32 / 12.0).exp2();
+    let f0 = render_f0(440.0, 0.5, 69);
+    let err = (f0 / expect - 1.0).abs() * 100.0;
+    println!("W-a4 fractional +0.5st: {f0:.2} Hz expect {expect:.2} (err {err:.3}%)");
+    assert!(err < 0.3, "fractional pitch {f0} vs {expect}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
