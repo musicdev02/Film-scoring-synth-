@@ -5333,6 +5333,49 @@ fn saturator_tone_law() {
     assert!(rel1 > -3.0, "tone1 must pass HF: {rel1}");
 }
 
+/// Modal bow-gain law (Phase 06): bow_gain = bow/sqrt(decay) drives the
+/// resonators continuously (linear system), so settled RMS must scale
+/// ~linearly with bow: RMS(bow 0.8)/RMS(bow 0.2) = 4 at fixed decay 4.
+#[test]
+fn modal_bow_gain_law() {
+    use filmsynth_engine::osc::physical::{Modal, ModalParams};
+    let sr = 48000.0f32;
+    let rms_at = |bow: f32| -> f64 {
+        let mut m = Modal::new(5);
+        let p = ModalParams {
+            f0: 220.0,
+            set: 5,
+            modes: 4,
+            decay: 4.0,
+            damp: 0.2,
+            stretch: 0.0,
+            hardness: 0.5,
+            pos: 0.25,
+            bow,
+            velocity: 1.0,
+            sr,
+        };
+        m.strike(&p);
+        let (mut l, mut r) = (vec![0.0f32; 64], vec![0.0f32; 64]);
+        let mut e = 0.0f64;
+        let mut count = 0usize;
+        for chunk in 0..3000 {
+            m.render(true, &mut l, &mut r);
+            if chunk >= 1000 {
+                for k in 0..64 {
+                    e += l[k] as f64 * l[k] as f64 + r[k] as f64 * r[k] as f64;
+                    count += 1;
+                }
+            }
+        }
+        (e / count as f64).sqrt()
+    };
+    let (r_lo, r_hi) = (rms_at(0.2), rms_at(0.8));
+    let ratio = r_hi / r_lo;
+    println!("W-modalbow rms bow0.2 {r_lo:.4} bow0.8 {r_hi:.4} ratio {ratio:.2} (expect 4)");
+    assert!((3.2..=4.8).contains(&ratio), "bow gain ratio {ratio}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

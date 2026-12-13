@@ -431,4 +431,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 167 | 16 | Continued breadth past 300: no dune-sea-twenty-one/kiln-twenty-three/sub-fuzz-twenty-three/titan-twenty-four/fissure-twenty-four/altitude-twenty-six/viola-solo-twenty-five/tom-twenty-six/temple-bell-twenty-six/perimeter-twenty-seven/deep-current-twenty-six/blockbuster-thirty-one timbres | 585 factory presets | 12 presets: Dune Sea Twenty-One Pad, Kiln Twenty-Three Drone, Sub Fuzz Twenty-Three Bass, Titan Twenty-Four Braam, Fissure Twenty-Four Impact, Altitude Twenty-Six Riser, Viola Solo Twenty-Five, Tom Twenty-Six Percussion, Temple Bell Twenty-Six, Perimeter Twenty-Seven Tension, Deep Current Twenty-Six, Blockbuster Thirty-One | All render `--check` clean; categories verified from exported JSON; `validate --all` (597) clean; library **585 → 597** | **Accepted** — Phase 16 batch 46 |
 
-Next queue: iterations 168–199 toward the checkpoint-200 gate (597/300 presets).
+| 168 | 06 | Modal bow-gain law unverified (continuous bowed excitation bow/sqrt(decay) drives the resonators; a wiring error would make bowed-modal presets unresponsive) | Settled RMS at bow 0.2 vs 0.8 (decay 4, gate on) vs linear ratio 4.0 | Measured (no code change proposed) | Ratio **4.35** (theory 4.0; strike-tail admixture accounts for the small excess) | **No code change** — guard test `modal_bow_gain_law` |
+
+Next queue: iterations 169–199 toward the checkpoint-200 gate (597/300 presets).
