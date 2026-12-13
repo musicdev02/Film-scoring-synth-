@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | pending |
 | 14 | Emotional pads, drones and atmospheres | pending |
 | 15 | Rhythmic scoring, ostinatos and humanization | pending |
-| 16 | Create 300+ distinctive professional presets | **in progress — 92/300** (batches = Iter 10, 17, 22, 28) |
+| 16 | Create 300+ distinctive professional presets | **in progress — 104/300** (batches = Iter 10, 17, 22, 28, 30) |
 | 17 | Orchestral integration and mix compatibility | pending |
 | 18 | Real-time optimization and plugin stability | pending |
 | 19 | Composer workflow and musical evaluation | pending |
@@ -155,5 +155,7 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 29 | 12 | Braam generator pitch-dive law (span/96 octaves over length) and sub-octave tracking unverified | FFT fundamental-band peak at 0.1–0.44 s and 3.4–3.74 s of a 4 s braam (f0=110 Hz, span 48) | Measured vs analytic prediction (no code change proposed) | Early **106.7 Hz** (predicted 107.4), late **80.0 Hz** (predicted 80.8) — dive law and sub tracking correct within FFT bin resolution | **No code change** — guard test `braam_pitch_dive` |
 
-Next queue: Phase-16 batch 5; approaching iteration 50 regression checkpoint.
-Full regression at 50.
+| 30 | 16 | Library breadth: no 808-style pitch-drop sub, no jet/shpard riser variants, no glockenspiel/anvil/viola solo, no ready-made score-bed hybrid | 92 factory presets | 12 presets: Vox Pad, Factory Drone, 808 Builder (env pitch drop), Tuba Braam (formant squares), Glass Smash, Jet Riser (whistle layer), Viola Solo (bowed), Anvil Percussion (pulsed modal plates), Dental Drill (BP cluster pulse), Glockenspiel (FM+additive), Vinyl Texture (tiny-grain crackle), Score Starter (pulse strings+pad+sub bed) | All render `--check` clean; 3 gains tuned (Score Starter −11.4→−15.7 RMS, Dental Drill −34.1→−25.8, Jet Riser −26.6→−22.9 dBFS); `validate --all` (104) clean; library **92 → 104** | **Accepted** — Phase 16 batch 5 |
+
+Next queue: Phase-18 CPU re-scan of new pulse presets (post-Alarm lesson);
+Phase-16 batch 6. Full regression at 50.
