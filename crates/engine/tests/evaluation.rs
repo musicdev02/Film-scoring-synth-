@@ -4923,6 +4923,56 @@ fn fm_feedback_brightness() {
     assert!(pk8 < 2.0 && pk8.is_finite(), "fb0.8 bounded: {pk8}");
 }
 
+/// Chorus rate law (Phase 11): 2 voices (hard-panned), rate 0.5 Hz, depth 1,
+/// base 15 ms. At LFO extrema (t=0.5 s phase .25, t=1.5 s phase .75) the
+/// single-channel echoes must sit at base*1.0±432 and base*1.06∓432 samples.
+#[test]
+fn chorus_rate_law() {
+    use filmsynth_engine::fx::modfx::{Chorus, ChorusParams};
+    let sr = 48000.0f32;
+    let mut c = Chorus::new(sr);
+    let p = ChorusParams {
+        rate: 0.5,
+        depth: 1.0,
+        voices: 2,
+        delay_ms: 15.0,
+        spread: 1.0,
+    };
+    let n = 120000usize;
+    let (mut il, mut ir) = (vec![0.0f32; n], vec![0.0f32; n]);
+    il[24000] = 1.0;
+    ir[24000] = 1.0;
+    il[72000] = 1.0;
+    ir[72000] = 1.0;
+    let (mut ol, mut or) = (vec![0.0f32; n], vec![0.0f32; n]);
+    c.process(&p, &il, &ir, &mut ol, &mut or);
+    let peak_at = |x: &[f32], c0: usize| -> (usize, f32) {
+        let (mut bi, mut bv) = (0usize, 0.0f32);
+        for (k, v) in x[c0 - 40..c0 + 40].iter().enumerate() {
+            if v.abs() > bv {
+                bv = v.abs();
+                bi = c0 - 40 + k;
+            }
+        }
+        (bi, bv)
+    };
+    // t=0.5s: L voice0 at 720+432=1152, R voice1 at 763-432=331
+    let (pl1, al1) = peak_at(&ol, 24000 + 1152);
+    let (pr1, ar1) = peak_at(&or, 24000 + 331);
+    // t=1.5s: L voice0 at 720-432=288, R voice1 at 763+432=1195
+    let (pl2, al2) = peak_at(&ol, 72000 + 288);
+    let (pr2, ar2) = peak_at(&or, 72000 + 1195);
+    println!("W-chorus-rate: L1@{pl1}({al1:.2}) R1@{pr1}({ar1:.2}) L2@{pl2}({al2:.2}) R2@{pr2}({ar2:.2})");
+    assert!((pl1 as i32 - (24000 + 1152)).abs() <= 4, "L echo1 at {pl1}");
+    assert!((pr1 as i32 - (24000 + 331)).abs() <= 4, "R echo1 at {pr1}");
+    assert!((pl2 as i32 - (72000 + 288)).abs() <= 4, "L echo2 at {pl2}");
+    assert!((pr2 as i32 - (72000 + 1195)).abs() <= 4, "R echo2 at {pr2}");
+    assert!(
+        al1 > 0.5 && ar1 > 0.5 && al2 > 0.5 && ar2 > 0.5,
+        "echo amplitudes {al1:.2} {ar1:.2} {al2:.2} {ar2:.2}"
+    );
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
