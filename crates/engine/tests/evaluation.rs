@@ -2768,6 +2768,60 @@ fn riser_tone_sweep_law() {
     }
 }
 
+/// FM index law (Phase 05): stack algo, op1->op0 with level L gives peak
+/// phase deviation 2L turns, i.e. beta = 4*pi*L radians. Sideband ratios
+/// Jk(beta)/J0(beta) from a coherent FFT must match Bessel theory (series
+/// evaluated in-test) within 20% for L=0.1 (beta 1.26) and 0.25 (beta pi).
+#[test]
+fn fm_index_law() {
+    use filmsynth_engine::osc::fm::{FmOsc, FmParams};
+    fn bessel(n: i32, x: f64) -> f64 {
+        // power series J_n(x) = sum_m (-1)^m (x/2)^(2m+n) / (m! (m+n)!)
+        let mut term = (x / 2.0).powi(n) / (1..=n).fold(1.0f64, |a, i| a * i as f64);
+        let mut sum = term;
+        for m in 1..40 {
+            term *= -(x / 2.0) * (x / 2.0) / (m as f64 * (m + n) as f64);
+            sum += term;
+        }
+        sum
+    }
+    let sr = 48000.0f32;
+    let n = 16384usize;
+    // ratio 1.5 (not 1.0): folded negative sidebands land on distinct bins
+    // (carrier 80, lower1 40 (folded), upper1 200, upper2 320) instead of
+    // summing onto the carrier as J0-J2.
+    let k0 = 80usize;
+    let f0 = k0 as f32 * sr / n as f32;
+    for lvl in [0.1f32, 0.25] {
+        let mut o = FmOsc::default();
+        o.reset();
+        let p = FmParams {
+            f0,
+            ratios: [1.0, 1.5, 1.0, 1.0],
+            levels: [1.0, lvl, 0.0, 0.0],
+            dec: [10.0; 4],
+            sus: [1.0; 4],
+            algo: 0,
+            fb: 0.0,
+            sr,
+        };
+        let mut x = vec![0.0f32; n + 4096];
+        o.render(&p, &mut x);
+        let seg = &x[4096..4096 + n];
+        let sp = filmsynth_engine::util::magnitude_spectrum_rect(seg);
+        let beta = 4.0 * std::f64::consts::PI * lvl as f64;
+        for (bin, sb) in [(200usize, 1i32), (320, 2), (40, 1)] {
+            let meas = sp[bin] / sp[k0].max(1e-12);
+            let theory = (bessel(sb, beta) / bessel(0, beta)).abs();
+            println!("W-fm L={lvl} beta={beta:.2} bin {bin} (J{sb}/J0): meas {meas:.3} theory {theory:.3}");
+            assert!(
+                (meas - theory).abs() / theory.max(0.05) < 0.20,
+                "L {lvl} bin {bin}: {meas} vs {theory}"
+            );
+        }
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
