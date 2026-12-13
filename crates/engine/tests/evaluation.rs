@@ -739,6 +739,67 @@ fn sync_wavetable_alias() {
     }
 }
 
+/// Reverb freeze long-term drift: excite 0.2 s, freeze at 0.3 s, then measure
+/// tail RMS in second 1-2 vs 29-30 (design gain 0.99995/pass predicts ~0 dB/s).
+#[test]
+fn reverb_freeze_drift() {
+    use filmsynth_engine::fx::reverb::{Reverb, ReverbParams};
+    let sr = 48000.0f32;
+    let mut p = ReverbParams {
+        pre_ms: 10.0,
+        size: 0.7,
+        decay: 3.0,
+        damp: 0.3,
+        lowcut: 60.0,
+        diffusion: 0.7,
+        mod_depth: 0.3,
+        mod_rate: 0.4,
+        shimmer: 0.0,
+        freeze: false,
+        width: 1.0,
+    };
+    let mut rv = Reverb::new(sr);
+    let n = 48000 * 30usize;
+    let mut seed = 12345u64;
+    let mut next = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        ((seed >> 40) as f32 / 16777216.0) * 2.0 - 1.0
+    };
+    let mut rms_secs = Vec::new();
+    let mut peak = 0.0f32;
+    let mut chunk_l = [0.0f32; 512];
+    let mut chunk_r = [0.0f32; 512];
+    for sec in 0..30 {
+        let mut e = 0.0f64;
+        for _ in 0..48000 / 512 {
+            let mut inp = [0.0f32; 512];
+            if sec == 0 {
+                for v in inp.iter_mut() {
+                    *v = next() * 0.8;
+                }
+            }
+            p.freeze = sec >= 1;
+            rv.process(&p, &inp, &inp, &mut chunk_l, &mut chunk_r);
+            for i in 0..512 {
+                e += chunk_l[i] as f64 * chunk_l[i] as f64 + chunk_r[i] as f64 * chunk_r[i] as f64;
+                peak = peak.max(chunk_l[i].abs()).max(chunk_r[i].abs());
+            }
+        }
+        rms_secs.push((e / (48000.0 * 2.0)).sqrt() as f32);
+    }
+    let ratio = rms_secs[29] / rms_secs[1].max(1e-12);
+    println!(
+        "W-freeze rms sec1 {:.4} sec29 {:.4} ratio {ratio:.3} peak {peak:.3}",
+        rms_secs[1], rms_secs[29]
+    );
+    // Baseline (fractional modulated reads at freeze): ratio 0.600 over 28 s.
+    // Integer-snapped reads at freeze: 0.969.
+    assert!(ratio > 0.9, "frozen tail drift ratio {ratio}");
+    assert!(peak < 5.0, "frozen tail peak {peak}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

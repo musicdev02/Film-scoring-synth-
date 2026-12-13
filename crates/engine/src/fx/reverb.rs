@@ -260,6 +260,12 @@ impl Reverb {
                     self.mod_ph[i] -= 1.0;
                 }
                 let d = lens[i] + mod_amp * sin_turns(self.mod_ph[i]);
+                // Iteration 40: as freeze engages, snap the read delay to the
+                // nearest integer. Cubic interpolation at a fractional offset
+                // is lossy per recirculation (HF decays every pass), which made
+                // frozen tails sag measurably (-4.4 dB over 28 s). At integer
+                // delays the read is exact, so the frozen tail is lossless.
+                let d = d * (1.0 - fz) + d.round() * fz;
                 y[i] = self.lines[i].read(d);
             }
             // outputs: two orthogonal sign patterns over all 16 lines (decorrelated L / R)

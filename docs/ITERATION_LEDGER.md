@@ -175,4 +175,7 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 39 | 04 | Sync wavetable frames generated from a naive time-domain sawtooth — generation aliasing might bake inharmonic partials into the table | Coherent-FFT alias ratio at 970/2968 Hz, sync (8) vs basic (0) control | Measured before any change | Sync: **−96.2 / −103.5 dB** vs basic −106.3 / −114.9 dB — only ~10 dB worse and inaudible in absolute terms; mip limiting + taper already contains generation alias. Spectral regeneration would chase −100 dB at the cost of timbre churn | **No DSP change** — guard test `sync_wavetable_alias` |
 
-Next queue: Phase-10 freeze drift; continuing toward iteration-50 checkpoint.
+| 40 | 10 | Reverb freeze sagged: frozen tail lost **−4.4 dB over 28 s** (ratio 0.600) — cubic-interpolation reads at fractional modulated delays are lossy per recirculation, so HF energy decays every pass despite the 0.99995 freeze gain | 30 s frozen-tail test (excite 0.2 s, freeze from 1 s): RMS sec29/sec1 = 0.600 | Snap each FDN line's read delay to the nearest integer as freeze engages (`d·(1−fz) + round(d)·fz`; integer reads are exact/lossless, fz itself is the existing 50 ms ramp) | Ratio **0.969** (−0.27 dB over 28 s); in-engine reverb tests (RT60/freeze/shimmer) pass | **Accepted** — guard test `reverb_freeze_drift` |
+
+Next queue: iterations 41–49 DSP/preset work, then the iteration-50
+comprehensive regression checkpoint.
