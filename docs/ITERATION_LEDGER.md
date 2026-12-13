@@ -379,4 +379,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 141 | 03 | Low-drive SVF alias unverified (below drive 0.12 the tanh runs at base rate; the oversampling threshold was set by the Iter-3 high-drive measurement, not the low-drive floor) | Coherent sines 2968/5892 Hz through VoiceFilter svf_lp at drive 0.05/0.12 (base rate) vs 0.8 (2× OS) | Measured (no code change proposed) | Base-rate floors **−48.1 dB** (0.05) / **−43.5 dB** (0.12) @5892 Hz vs −58.0 oversampled — mild low-drive tanh keeps alias products inaudible; threshold validated | **No code change** — guard test `svf_low_drive_alias` |
 
-Next queue: iterations 142–149 toward the checkpoint-150 gate (513/300 presets).
+| 142 | 06 | Karplus pick-position comb unverified (pos should notch harmonics at multiples of f0/pos in the excitation; an indexing error would misplace every plucked-string timbre) | 16-seed-averaged harmonic magnitudes: neighbour-ratio at expected notches (pos0.2→h5/h10, pos0.25→h4) vs pos0.13 control | Measured (no code change proposed) | Suppression vs control: h5 **0.40×**, h10 **0.29×**, h4 **0.44×** — comb notches land at f0/pos multiples as designed (modal-gain bias makes absolute ratios read 0.54/0.38/0.34) | **No code change** — guard test `karplus_pick_notches` |
+
+Next queue: Phase-16 batch 40; iterations 143–149 toward checkpoint 150.

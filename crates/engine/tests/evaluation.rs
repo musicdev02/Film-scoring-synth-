@@ -4454,6 +4454,65 @@ fn svf_low_drive_alias() {
     }
 }
 
+/// Karplus pick-position comb law (Phase 06): excitation difference comb
+/// (delay pd=pos*period) notches harmonics at multiples of f0/pos. At
+/// pos=0.2 harmonic 5 (and 10) must be suppressed vs neighbours; at
+/// pos=0.25 harmonic 4. Early-window FFT (8192 samples, damp=0).
+#[test]
+fn karplus_pick_notches() {
+    use filmsynth_engine::osc::physical::{KarplusStrong, StringParams};
+    use filmsynth_engine::util::Rng;
+    let sr = 48000.0f32;
+    let harm = |pos: f32| -> Vec<f64> {
+        // average magnitudes over 16 excitation seeds: single-pluck white
+        // excitation DFT variance swamps the deterministic comb transfer
+        let mut acc = vec![0.0f64; 12];
+        for seed in 1..=16u64 {
+            let mut ks = KarplusStrong::new();
+            let mut rng = Rng::new(seed * 7919);
+            let p = StringParams {
+                f0: 110.0,
+                decay: 8.0,
+                damp: 0.0,
+                bright: 1.0,
+                pos,
+                velocity: 1.0,
+                sr,
+            };
+            ks.pluck(&p, &mut rng);
+            let mut x = vec![0.0f32; 8192];
+            for c in x.chunks_mut(64) {
+                ks.render(c);
+            }
+            let sp = filmsynth_engine::util::magnitude_spectrum(&x);
+            let bin = sr as f64 / 8192.0;
+            for h in 1..=12usize {
+                let c = ((110.0 * h as f64) / bin).round() as usize;
+                acc[h - 1] += (c - 1..=c + 1).map(|k| sp[k]).fold(0.0f64, f64::max);
+            }
+        }
+        acc
+    };
+    let a20 = harm(0.2);
+    let s5 = a20[4] / (a20[3] * a20[5]).sqrt();
+    let s10 = a20[9] / (a20[8] * a20[10]).sqrt();
+    let a25 = harm(0.25);
+    let s4 = a25[3] / (a25[2] * a25[4]).sqrt();
+    let a13 = harm(0.13);
+    let s5c = a13[4] / (a13[3] * a13[5]).sqrt();
+    let s4c = a13[3] / (a13[2] * a13[4]).sqrt();
+    let s10c = a13[9] / (a13[8] * a13[10]).sqrt();
+    println!("W-pick pos0.2: h5 notch {s5:.2} h10 notch {s10:.2} | pos0.25: h4 notch {s4:.2} | pos0.13 control h5 {s5c:.2} h4 {s4c:.2} h10 {s10c:.2}");
+    // modal gains bias absolute neighbour ratios (control h5 reads 1.35),
+    // so assert suppression relative to the no-notch control at same harmonics
+    assert!(
+        s5 < 0.5 * s5c,
+        "pos0.2 h5 notch weak: {s5} vs control {s5c}"
+    );
+    assert!(s10 < 0.5 * s10c, "pos0.2 h10 notch weak: {s10} vs {s10c}");
+    assert!(s4 < 0.5 * s4c, "pos0.25 h4 notch weak: {s4} vs {s4c}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
