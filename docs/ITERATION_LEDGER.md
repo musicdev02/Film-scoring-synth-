@@ -301,4 +301,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 102 | 09 | Portamento time law unverified (τ=glide×0.35 exponential in semitones is buried in voice code; a factor error would make every legato preset's glide musical timing wrong) | Legato 60→72 (dry sine, full Synth) at glide 1.0/5.0: autocorr pitch at t=0.2…1.05 s vs 72−12·exp(−t/τ) | Measured (no code change proposed) | Matches theory within **0.06 semitones** at all 7 probe points (e.g. glide 1: 65.22/67.53/70.38/71.45 vs 65.22/67.59/70.38/71.40). Wide-band autocorr initially subharmonic-locked as the glide flattens — search band pinned per-point in the guard | **No code change** — guard test `portamento_law` |
 
-Next queue: iterations 103–149 toward the checkpoint-150 gate (405/300 presets).
+| 103 | 10 | Reverb pre-delay accuracy unverified (predelay is a primary composer control for separating dry/wet; DelayLine read semantics + ER tap offsets could shift it) | Impulse wet onset at pre=10/100/250 ms (size 0, first ER tap): differential onset shifts vs exact sample deltas | Measured (no code change proposed) | Onsets 654/4974/12174 → diffs **4320/7200 samples exact** (absolute 654 = 480 pre + 174 first-tap, as designed) | **No code change** — guard test `reverb_predelay_law` |
+
+Next queue: iterations 104–149 toward the checkpoint-150 gate (405/300 presets).

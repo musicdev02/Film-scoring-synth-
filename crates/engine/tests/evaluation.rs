@@ -2663,6 +2663,66 @@ fn portamento_law() {
     }
 }
 
+/// Reverb pre-delay law (Phase 10): wet onset (first early-reflection tap)
+/// must shift by exactly the pre-delay delta. Impulse at s=0, size 0 (first
+/// ER tap at +3.65 ms is the onset and cancels in the differential):
+/// onset(100ms)-onset(10ms)=4320 samples, onset(250)-onset(100)=7200.
+#[test]
+fn reverb_predelay_law() {
+    use filmsynth_engine::fx::reverb::{Reverb, ReverbParams};
+    let sr = 48000.0f32;
+    let onset = |pre_ms: f32| -> f64 {
+        let mut rev = Reverb::new(sr);
+        let p = ReverbParams {
+            pre_ms,
+            size: 0.0,
+            decay: 3.0,
+            damp: 0.5,
+            lowcut: 20.0,
+            diffusion: 0.5,
+            mod_depth: 0.0,
+            mod_rate: 0.5,
+            shimmer: 0.0,
+            freeze: false,
+            width: 1.0,
+        };
+        let n = 24000usize;
+        let (mut il, mut ir) = (vec![0.0f32; n], vec![0.0f32; n]);
+        il[0] = 1.0;
+        ir[0] = 1.0;
+        let (mut ol, mut or) = (vec![0.0f32; n], vec![0.0f32; n]);
+        for c in (0..n).step_by(64) {
+            rev.process(
+                &p,
+                &il[c..c + 64],
+                &ir[c..c + 64],
+                &mut ol[c..c + 64],
+                &mut or[c..c + 64],
+            );
+        }
+        let peak = ol.iter().chain(&or).fold(0.0f32, |m, v| m.max(v.abs()));
+        let thr = peak * 0.05;
+        ol.iter()
+            .zip(&or)
+            .position(|(a, b)| a.abs() > thr || b.abs() > thr)
+            .unwrap_or(usize::MAX) as f64
+    };
+    let o10 = onset(10.0);
+    let o100 = onset(100.0);
+    let o250 = onset(250.0);
+    println!("W-predelay onsets: 10ms@{o10:.0} 100ms@{o100:.0} 250ms@{o250:.0} (diffs {:.0}/{:.0}, expect 4320/7200)", o100 - o10, o250 - o100);
+    assert!(
+        (o100 - o10 - 4320.0).abs() <= 4.0,
+        "predelay 90ms diff {}",
+        o100 - o10
+    );
+    assert!(
+        (o250 - o100 - 7200.0).abs() <= 4.0,
+        "predelay 150ms diff {}",
+        o250 - o100
+    );
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
