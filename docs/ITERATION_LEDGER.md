@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **in progress — 248/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46, 53, 55, 59, 61, 63, 65) |
+| 16 | Create 300+ distinctive professional presets | **in progress — 260/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46, 53, 55, 59, 61, 63, 65, 68) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -231,4 +231,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 67 | 02 | Unison detune law unverified (endpoint voices at ±detune cents?) | Uni=2, detune=100c render: FFT peaks vs theory 207.65/233.08 Hz at f0=220 | Measured (no code change proposed) | Peaks **207.6 Hz (−100¢)** and **233.1 Hz (+100¢)** — exact endpoint law | **No code change** — guard test `unison_detune_law` |
 
-Next queue: Phase-16 batch 18; iterations 68–99 toward checkpoint 100.
+| 68 | 16 | Continued breadth toward 300: no twilight/diesel/breakbeat/warship/quake/helium/viola-pizz/tom/dinner-chime/siren/foghorn/blockbuster-three timbres | 248 factory presets | 12 presets: Twilight Pad, Diesel Drone, Breakbeat Bass (transposed pulse steps), Warship Braam, Quake Impact (boom+subdrop+rumble), Helium Riser (env gliss sine + riser), Viola Pizz Solo, Tom Percussion (descending transposes), Dinner Chime, Siren Tension (formant sweep pulse + sub), Foghorn Dark, Blockbuster Three (pulse strings + choir + CC1 braam + CC1 impact) | All render `--check` clean; 2 gains tuned (Breakbeat −29.1→−25.1 RMS, Helium −28.1→−24.2 dBFS); `validate --all` (260) clean; library **248 → 260** | **Accepted** — Phase 16 batch 18 |
+
+Next queue: iterations 69–99 toward the checkpoint-100 regression gate (260/300 presets).
