@@ -38,7 +38,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 04 | Wavetable and spectral synthesis | **advanced** — phase-coherent frames, sync validated (Iter 18, 39) |
 | 05 | FM, additive synthesis and harmonic complexity | **advanced** — FM bandwidth limiting −63 dB worst alias (Iter 25) |
 | 06 | Physical modelling and acoustic realism | **advanced** — KS pitch ≤0.3¢ analytic, bowed register validated (Iter 16, 33) |
-| 07 | Granular synthesis and organic textures | seeded — cubic grain reads +0.95 dB @18 kHz (Iter 8) |
+| 07 | Granular synthesis and organic textures | **advanced** — cubic grain reads +0.95 dB @18 kHz; gain law verified 1.0 dB spread (Iter 8, 51) |
 | 08 | Envelopes, modulation and natural movement | **advanced** — ADSR/MultiEnv shaping, LFO statistics (Iter 11, 13, 14, 42) |
 | 09 | Expressiveness, legato, articulations and dynamics | **advanced** — velocity default 19.2 dB range, bend linearity 0.2¢ (Iter 19, 45) |
 | 10 | Cinematic reverb and spatial depth | **advanced** — freeze integer-snap, decorrelation verified (Iter 20, 40) |
@@ -197,5 +197,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 50 | 20 | **Comprehensive regression checkpoint (every-50 gate)** | Full CI-equivalent suite on this machine + GitHub Actions | `cargo fmt --check` ✓ · `cargo clippy --workspace --all-targets --release -- -D warnings` ✓ (2 test-code lints fixed this iteration) · `cargo test --workspace --release`: **150 passed, 0 failed** (82 lib + 20 behaviour + 28 evaluation + 7 CLI + presets/smoke/plugin; 1 ignored = calibration tool) · heavy-patch bench 1.00× realtime at 60 voices under co-tenant load (load avg 1.8–2.7; unloaded baseline ~0.93–1.07×) · audit: 0 problems in 176 presets, mono worst −3.05 dB · demos: 11/11 `--check` clean | **Checkpoint passed** — state at Iteration 50: 176 factory presets (from 44), 28 new evaluation guard tests, CI green on every pushed commit. Outstanding by design: genuine listening evaluation, 124 presets to 300, Phases 07/12/13/14 deepening, CPU re-scan on a quiet machine |
 
-Next queue: Phase-16 batch 12; Phase-07 granular deepening; Phase-12/13
-refinement measurement. Checkpoint 100 at iteration 100.
+| 51 | 07 | Granular gain law unverified across density/size (density changes could re-balance every granular preset) | RMS over 1 s renders (builtin noise source) at density 5/20/80 × size 50/200 ms | Measured (no code change proposed) | Full-overlap settings (≥1 s grains/s): **−19.3…−20.3 dBFS (spread 1.0 dB)** — `1/sqrt(overlap)` law + Hann power factor correct. Sparse setting (5/s × 50 ms, 25% duty): −26.9 dBFS, exactly the duty-cycle effect with per-grain peak unchanged (correct behaviour, not a gain bug) | **No code change** — guard test `granular_level_stability` |
+
+Next queue: Phase-16 batch 12; Phase-12 808 pitch-drop measurement.

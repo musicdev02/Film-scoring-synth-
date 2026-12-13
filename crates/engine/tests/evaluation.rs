@@ -962,6 +962,67 @@ fn pitch_bend_linearity() {
     assert!(worst < 3.0, "bend linearity worst {worst}c");
 }
 
+/// Granular level stability: output RMS (builtin noise source, pitch 0) across
+/// density/size settings. The gain law 1/sqrt(overlap) predicts constant RMS
+/// (Hann-window power factor cancels); deviations mean density changes audibly
+/// re-balance every granular preset.
+#[test]
+fn granular_level_stability() {
+    use filmsynth_engine::osc::granular::{builtin_source, GrainParams, GranularOsc, SOURCE_SR};
+    let sr = 48000.0f32;
+    let mut full_overlap_db: Vec<f32> = Vec::new();
+    let mut sparse_db = 0.0f32;
+    for &density in &[5.0f32, 20.0, 80.0] {
+        for &size_ms in &[50.0f32, 200.0] {
+            let mut g = GranularOsc::new(7);
+            let p = GrainParams {
+                pos: 0.3,
+                pos_jit: 0.2,
+                size_ms,
+                density,
+                semi: 0.0,
+                semi_jit: 0.0,
+                spread: 0.0,
+                scan: 0.05,
+                reverse: 0.0,
+                sr,
+                src_sr: SOURCE_SR,
+            };
+            let (mut l, mut r) = (Vec::new(), Vec::new());
+            let (mut bl, mut br) = ([0.0f32; 64], [0.0f32; 64]);
+            for _ in 0..750 {
+                g.render(&p, builtin_source(1), &mut bl, &mut br);
+                l.extend_from_slice(&bl);
+                r.extend_from_slice(&br);
+            }
+            let seg = &l[16000..];
+            let rms = (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt();
+            let db = 20.0 * rms.log10();
+            println!("W-gran density {density:5.0}/s size {size_ms:5.0}ms rms {db:+.1} dBFS");
+            let _ = &r;
+            // overlap = size*density: >=1s of grains per second = full coverage
+            if size_ms * density >= 1000.0 {
+                full_overlap_db.push(db);
+            } else {
+                sparse_db = db;
+            }
+        }
+    }
+    // Measured: full-overlap settings -19.3..-20.3 dBFS (spread 1.0 dB);
+    // sparse (5/s, 50ms, 25% duty) -26.9 dBFS as expected from duty cycle.
+    let lo = full_overlap_db.iter().cloned().fold(f32::MAX, f32::min);
+    let hi = full_overlap_db.iter().cloned().fold(f32::MIN, f32::max);
+    assert!(
+        hi - lo < 2.0,
+        "full-overlap granular RMS spread {} dB",
+        hi - lo
+    );
+    assert!(
+        sparse_db < lo - 3.0,
+        "sparse grains quieter by duty: {sparse_db} vs {lo}"
+    );
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
