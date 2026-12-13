@@ -3707,6 +3707,53 @@ fn boom_decay_tau() {
     assert!((tau / 0.5 - 1.0).abs() < 0.12, "boom tau {tau}");
 }
 
+/// Flanger modulation law (Phase 11): rate=2 Hz, depth=1, base 2 ms gives
+/// delay(t) = 2 + 1.8*sin(2pi*2t) ms. Impulse train echoes must track that
+/// excursion (0.2-3.8 ms) within 4 samples at the LFO extrema/quarters.
+#[test]
+fn flanger_modulation_law() {
+    use filmsynth_engine::fx::modfx::{Flanger, FlangerParams};
+    let sr = 48000.0f32;
+    let mut f = Flanger::new(sr);
+    let p = FlangerParams {
+        mix: 1.0,
+        rate: 2.0,
+        depth: 1.0,
+        feedback: 0.0,
+        delay_ms: 2.0,
+    };
+    let n = 48000usize;
+    let mut l = vec![0.0f32; n];
+    let mut r = vec![0.0f32; n];
+    let imp_times: Vec<usize> = (0..8).map(|k| 3000 + k * 6000).collect();
+    for &t in &imp_times {
+        l[t] = 1.0;
+        r[t] = 1.0;
+    }
+    for ch in (0..n).step_by(32) {
+        f.process(&p, &mut l[ch..ch + 32], &mut r[ch..ch + 32]);
+    }
+    for &t in &imp_times {
+        let t_s = t as f64 / sr as f64;
+        let expect_ms = 2.0 + 1.8 * (2.0 * std::f64::consts::PI * 2.0 * t_s).sin();
+        let expect = expect_ms * 48.0;
+        // echo peak: max |l| in (t+4 .. t+260) (delay range 0.2-3.8ms = 10-182 samples, margin)
+        let (mut bi, mut bv) = (0usize, 0.0f32);
+        for i in t + 4..t + 260 {
+            if l[i].abs() > bv {
+                bv = l[i].abs();
+                bi = i;
+            }
+        }
+        let meas = (bi - t) as f64;
+        println!("W-flanger-mod t={t_s:.3}s echo {meas:.0} samples (expect {expect:.1})");
+        assert!(
+            (meas - expect).abs() <= 4.0,
+            "t {t_s}: echo {meas} vs {expect}"
+        );
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

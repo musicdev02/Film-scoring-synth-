@@ -343,4 +343,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 123 | 13 | Boom decay law unverified (amp = exp(−t/τ), τ=len/5 by construction; the post-saturation tanh could compress the perceived decay) | Tone-only boom len=2.5 at low drive: log-RMS slope fit over 0.3–1.5 s → τ | Measured (no code change proposed) | Fitted τ **0.511 s vs 0.5 s** (+2.2%, residual tanh compression) | **No code change** — guard test `boom_decay_tau` |
 
-Next queue: iterations 124–149 toward the checkpoint-150 gate (453/300 presets).
+| 124 | 11 | Flanger modulation law unverified (static comb was calibrated in Iter 99; rate/depth excursion could mistrack) | Impulse-train echoes at 8 phases: measured echo delay vs 2+1.8·sin(2π·2t) ms theory | Measured (no code change proposed) | Echoes track within **≤3 samples** across the full 0.2–3.8 ms excursion (160/155/34/35 repeating per LFO period) | **No code change** — guard test `flanger_modulation_law` |
+
+Next queue: Phase-16 batch 35; iterations 125–149 toward checkpoint 150.
