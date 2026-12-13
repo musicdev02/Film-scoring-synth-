@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | pending |
 | 14 | Emotional pads, drones and atmospheres | pending |
 | 15 | Rhythmic scoring, ostinatos and humanization | pending |
-| 16 | Create 300+ distinctive professional presets | **in progress — 164/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43) |
+| 16 | Create 300+ distinctive professional presets | **in progress — 176/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46) |
 | 17 | Orchestral integration and mix compatibility | pending |
 | 18 | Real-time optimization and plugin stability | pending |
 | 19 | Composer workflow and musical evaluation | pending |
@@ -187,4 +187,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 45 | 09 | Pitch-bend curve only verified at the +1.0 endpoint in the behaviour suite; linearity across the range (what pitch-wheel vibrato/wide bends rely on) unmeasured | FFT-peak cents vs bend ∈ {−1,−0.5,−0.25,+0.25,+0.5,+1} through full Synth (default ±2 st range) | Measured (no code change proposed) | −200.2 / −100.2 / −50.1 / +49.9 / +100.1 / +199.9 cents vs expected ±200/100/50 — worst error **0.2¢**, perfectly linear | **No code change** — guard test `pitch_bend_linearity` |
 
-Next queue: Phase-16 batch 11; then iterations 47–49 and checkpoint 50.
+| 46 | 16 | No sunrise/organ/moog/baroque/cannon-sub/whistle/pizz-solo/woodblock/porcelain/stalker/ash/station timbres | 164 factory presets | 12 presets: Sunrise Pad, Organ Drone, Moog Bass (legato ladder), Baroque Braam, Cannon Sub, Whistle Riser (env pitch whistle), Pizzicato Solo, Woodblock Percussion, Porcelain Bell, Stalker Tension (bowed cluster pulse + sub), Ash Field, Space Station (FM blips + choir + sub) | All render `--check` clean; 3 gains tuned (Woodblock −34.3→−28.3 RMS, Whistle −27.4→−23.5, Baroque −26.0→−23.1 dBFS); `validate --all` (176) clean; library **164 → 176** | **Accepted** — Phase 16 batch 11 |
+
+Next queue: iterations 47–49, then the iteration-50 comprehensive checkpoint.
