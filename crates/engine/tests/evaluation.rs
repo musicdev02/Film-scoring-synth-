@@ -3783,6 +3783,54 @@ fn wavetable_mip_continuity() {
     }
 }
 
+/// Classic analog-table mip continuity (Phase 02): same truncation-step
+/// risk as wavetables (Iter 126) but half-octave steps. AnalogOsc RMS
+/// across classic_level thresholds 375/1090/3000/6000 Hz for saw, square
+/// (pw 0.3) and triangle.
+#[test]
+fn classic_mip_continuity() {
+    use filmsynth_engine::osc::analog::{AnalogOsc, AnalogParams};
+    use filmsynth_engine::util::Rng;
+    let sr = 48000.0f32;
+    let rms_at = |wave: u8, pw: f32, f0: f32| -> f32 {
+        let mut o = AnalogOsc::new(1);
+        let mut rng = Rng::new(3);
+        o.reset(&mut rng, 0.0);
+        let p = AnalogParams {
+            f1: f0,
+            f2: f0,
+            wave1: wave,
+            wave2: 0,
+            pw,
+            level1: 1.0,
+            level2: 0.0,
+            sub: 0.0,
+            sub_square: false,
+            sub_oct: 0,
+            noise: 0.0,
+            noise_kind: 0,
+            uni: 1,
+            detune_cents: 0.0,
+            spread: 0.0,
+            sr,
+        };
+        let (mut l, mut r) = (vec![0.0f32; 24000], vec![0.0f32; 24000]);
+        for (a, b) in l.chunks_mut(64).zip(r.chunks_mut(64)) {
+            o.render(&p, a, b);
+        }
+        let seg = &l[8000..];
+        (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt()
+    };
+    for wave in [0u8, 1, 2] {
+        for th in [375.0f32, 1090.0, 3000.0, 6000.0] {
+            let (below, above) = (rms_at(wave, 0.3, th * 0.98), rms_at(wave, 0.3, th * 1.02));
+            let db = 20.0 * (above / below).log10();
+            println!("W-classicmip wave {wave} thresh {th}: step {db:+.2} dB (rms {below:.3}->{above:.3})");
+            assert!(db.abs() < 0.35, "wave {wave} thresh {th} step {db} dB");
+        }
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

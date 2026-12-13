@@ -349,4 +349,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 126 | 04 | **Wavetable mip-switch level thumps**: truncating harmonics at mip thresholds dropped bright tables by up to **−1.36 dB** (formant @3 kHz threshold) — pitch glides/bends crossing thresholds stepped in loudness | RMS across mip thresholds (187.5/750/3000 Hz) for tables 0/2/5 before fix | Per-(table,mip,frame) RMS normalization to the lvl0 frame RMS in `WtBank::generate`, peak-capped at 0.98 | Steps now **≤0.07 dB** at all 9 probes (was −1.36 worst); morph-energy, sync-alias and wavetable unit tests pass | **Accepted** — guard test `wavetable_mip_continuity` |
 
-Next queue: iterations 127–149 toward the checkpoint-150 gate (465/300 presets).
+| 127 | 02 | Classic analog-table mip steps (same truncation defect as Iter 126, half-octave steps): measured −0.61 dB saw @6 kHz threshold, −0.27 square, ≤0.05 triangle | AnalogOsc RMS across classic_level thresholds 375/1090/3000/6000 Hz for saw/square(pw0.3)/triangle | Per-level RMS normalization to lvl0 in `ClassicBank::build` (peak-capped 0.98), mirroring Iter 126 | Steps now **≤0.16 dB** all 12 probes; analog unit tests + sync-alias guard pass; Vast Strings audit drift −0.03 dB vs Iter-100 baseline | **Accepted** — guard test `classic_mip_continuity` |
+
+Next queue: Phase-16 batch 36; iterations 128–149 toward checkpoint 150.

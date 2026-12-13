@@ -379,6 +379,7 @@ pub fn classic() -> &'static ClassicBank {
         let build = |spec: Spec| -> Vec<Vec<f32>> {
             let mut out = Vec::new();
             let mut scale = 1.0f64;
+            let mut target_rms = 0.0f64;
             for lvl in 0..CLASSIC_MIPS {
                 let limit = classic_limit(lvl);
                 let mut re = vec![0.0f64; SIZE];
@@ -401,10 +402,25 @@ pub fn classic() -> &'static ClassicBank {
                     im[SIZE - h] = -im[h];
                 }
                 fft(&mut re, &mut im, true);
+                // Iteration 127: per-level RMS normalization to lvl0 (same
+                // defect as Iter 126, smaller at half-octave steps: worst
+                // measured -0.61 dB, saw @6 kHz threshold). Peak-capped 0.98.
+                let mut gain = 1.0f64;
                 if lvl == 0 {
                     scale = 0.98 / re.iter().fold(0.0f64, |a, b| a.max(b.abs())).max(1e-9);
+                    target_rms =
+                        (re.iter().map(|v| (v * scale).powi(2)).sum::<f64>() / SIZE as f64).sqrt();
+                } else {
+                    let raw_rms = (re.iter().map(|v| v * v).sum::<f64>() / SIZE as f64).sqrt();
+                    if raw_rms > 1e-12 {
+                        gain = target_rms / (raw_rms * scale);
+                    }
+                    let pk = re.iter().fold(0.0f64, |a, b| a.max(b.abs())) * scale * gain;
+                    if pk > 0.98 {
+                        gain *= 0.98 / pk;
+                    }
                 }
-                out.push(re.iter().map(|v| (*v * scale) as f32).collect());
+                out.push(re.iter().map(|v| (*v * scale * gain) as f32).collect());
             }
             out
         };
