@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **in progress — 236/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46, 53, 55, 59, 61, 63) |
+| 16 | Create 300+ distinctive professional presets | **in progress — 248/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46, 53, 55, 59, 61, 63, 65) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -225,4 +225,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 64 | 11 | Saturator makeup law unverified across drive (level jumps when automating drive would break mix balances) | Sine RMS vs drive 0→1 for tape/tube/diode modes (1/√g compensation) | Measured (no code change proposed) | Tape: +0.9…−3.1 dB; diode: +0.4…−2.4 dB; tube: −8.1 dB at drive 1.0 (analog-like sag at extreme drive; presets sit at drive ≤0.35 where sag ≤~1.5 dB, and `sat.out_db` exists for compensation). No change: retuning the makeup law would shift every calibrated tube preset | **No code change** — guard test `saturator_makeup_law` (9 dB bound) |
 
-Next queue: Phase-16 batch 17; iterations 65–99 toward checkpoint 100.
+| 65 | 16 | Continued breadth toward 300: no strata/abyss-choir/grind/titan/fissure/altitude/bass-section/shaman/windchime/perimeter/ashfall/blockbuster-two timbres | 236 factory presets | 12 presets: Strata Pad, Abyss Choir Drone, Grind Bass (FM growl), Titan Braam (8-voice stack + braam gen), Fissure Impact (crack noise + subdrop), Altitude Riser, Bass Section (bowed −24), Shaman Drum, Windchime Bell, Perimeter Tension, Ashfall Dark, Blockbuster Two (CC1 braam+impact stack) | All render `--check` clean; 4 gains tuned (Perimeter −11.8→−15.4 RMS, Altitude −34.3→−26.4, Abyss −30.7→−25.1, Strata −14.5→−15.9 dBFS); `validate --all` (248) clean; library **236 → 248** | **Accepted** — Phase 16 batch 17 |
+
+Next queue: iterations 66–99 toward the checkpoint-100 regression gate (248/300 presets).
