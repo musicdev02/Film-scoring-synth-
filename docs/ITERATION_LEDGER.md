@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | seeded — pad/drone preset batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **in progress — 176/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46) |
+| 16 | Create 300+ distinctive professional presets | **in progress — 188/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46, 53) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -201,4 +201,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 52 | 12 | 808 Builder pitch-drop depth unverified (env2→osc.pitch −0.09 normalised over ±48 st range predicts −8.6 st instantaneous drop, recovering over 180 ms decay) | Autocorrelation pitch through full Synth (note C2): early window (20–190 ms, sweep-averaged) vs settled (1 s) | Measured (no code change proposed) | Early average **56.6 Hz (−250¢)** — drop present and recovering; settled **65.5 Hz (+3¢)** exact. Short-window (<2 cycles at ~40 Hz) estimates documented as unreliable for this measurement | **No code change** — guard test `builder_808_pitch_drop` |
 
-Next queue: Phase-16 batch 12; Phase-14 long-pad stability.
+| 53 | 16 | No autumn/reactor/wobble-sub/war-braam/glass-cannon/staircase/section-violins/bass-drum/temple-gong/deadline/deep-current/final-boss timbres | 176 factory presets | 12 presets: Autumn Pad, Reactor Drone, Wobble Sub, War Braam (taiko underlayer), Glass Cannon (subdrop+glass wall), Staircase Riser (beats-synced + stepped additive), Section Violins, Bass Drum Percussion, Temple Gong, Deadline Tension (fast ticking modals + bowed cluster), Deep Current, Final Boss Trailer (CC1 choir→braam→impact stack). One `p.set`/`p.choose` compile error caught and fixed pre-commit | All render `--check` clean; 2 gains tuned (Staircase −38.9→−29.7 RMS, Deep Current −13.6→−16.1 dBFS); `validate --all` (188) clean; library **176 → 188** | **Accepted** — Phase 16 batch 12 |
+
+Next queue: Phase-14 long-pad stability; iterations 54–59; checkpoint 100.
