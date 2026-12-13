@@ -4732,6 +4732,52 @@ fn downer_envelope_law() {
     }
 }
 
+/// SVF cutoff calibration (Phase 03): ZDF SVF (res=0 is Butterworth,
+/// k=1.43) LP -3 dB point must sit at the set fc. Sine sweep crossing
+/// interpolation at fc=200/1000/5000 (LP) and fc=1000 (HP mirror).
+#[test]
+fn svf_cutoff_calibration() {
+    use filmsynth_engine::filter::VoiceFilter;
+    let sr = 48000.0f32;
+    let gain_db = |ty: u8, fc: f32, f: f32| -> f64 {
+        let mut vf = VoiceFilter::default();
+        vf.set(ty, fc, 0.0, 0.0, 0.0, 0.0, sr);
+        let n = 24000usize;
+        let mut x: Vec<f32> = (0..n)
+            .map(|i| (2.0 * std::f32::consts::PI * f * i as f32 / sr).sin() * 0.1)
+            .collect();
+        for c in x.chunks_mut(64) {
+            vf.process(c);
+        }
+        let seg = &x[12000..];
+        let rms = (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt();
+        20.0 * (rms as f64 / (0.1 / std::f64::consts::SQRT_2)).log10()
+    };
+    for (ty, fc) in [(1u8, 200.0f32), (1, 1000.0), (1, 5000.0), (2, 1000.0)] {
+        let mut pts: Vec<(f64, f64)> = Vec::new();
+        for k in -18..=18i32 {
+            let f = fc * (k as f32 / 12.0).exp2();
+            pts.push(((f / fc) as f64, gain_db(ty, fc, f)));
+        }
+        // find -3.01 dB crossing (LP falls through it; HP rises through it)
+        let mut cross = f64::NAN;
+        for w in pts.windows(2) {
+            let (x0, g0) = w[0];
+            let (x1, g1) = w[1];
+            if (g0 + 3.01) * (g1 + 3.01) < 0.0 {
+                cross = x0 + (x1 - x0) * (g0 + 3.01) / (g0 - g1);
+                break;
+            }
+        }
+        println!("W-svfcut ty{ty} fc {fc}: -3dB at ratio {cross:.3}");
+        assert!(cross.is_finite(), "no -3dB crossing ty{ty} fc{fc}");
+        assert!(
+            (cross - 1.0).abs() < 0.04,
+            "ty{ty} fc{fc}: -3dB ratio {cross}"
+        );
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

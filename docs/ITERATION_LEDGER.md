@@ -393,4 +393,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 148 | 13 | Downer envelope law unverified (amp=0.1+0.9(1−u)^(0.5+3·curve); the sweeping lp_cut confounds band-energy reads) | Band power ratios at curve 0.5/0 vs integrated amp² law, allowing the one-sided lp-truncation loss | Measured (no code change proposed) | Ratios **0.112/0.022** (curve0.5) and **0.419/0.204** (curve0) vs amp-only 0.155/0.036/0.596/0.332 — consistent 0.61–0.72× factor from lp_cut sweep harmonic truncation, curve-exponent differentiation preserved | **No code change** — guard test `downer_envelope_law` |
 
-Next queue: iterations 149 toward the checkpoint-150 gate (537/300 presets).
+| 149 | 03 | SVF cutoff calibration unverified (resonance gain was swept in an earlier guard, but the −3 dB frequency vs set fc — the number every preset's cutoff knob promises — was never measured) | Sine-sweep −3.01 dB crossing ratio at fc=200/1000/5000 (LP) and 1000 (HP), res=0 | Measured (no code change proposed) | Ratios **0.988/0.989/0.989** (LP) and **1.012** (HP) — within 1.2% of set fc across the range | **No code change** — guard test `svf_cutoff_calibration` |
+
+Next queue: **Iteration 150 comprehensive checkpoint** (fmt/clippy/full tests/bench/audit-vs-Iter100-baseline/demos/CI), then iterations 151+ (537/300 presets).
