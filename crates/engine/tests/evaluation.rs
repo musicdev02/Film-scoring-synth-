@@ -5,6 +5,7 @@
 use filmsynth_engine::filter::VoiceFilter;
 use filmsynth_engine::fx::dist::{SatParams, Saturator};
 use filmsynth_engine::osc::analog::{AnalogOsc, AnalogParams};
+use filmsynth_engine::osc::granular::{GrainParams, GranularOsc};
 use filmsynth_engine::util::{magnitude_spectrum_rect, fast_tanh, Rng};
 
 fn corr(l: &[f32], r: &[f32]) -> f64 {
@@ -66,6 +67,51 @@ fn noise_render(kind: u8) -> (Vec<f32>, Vec<f32>) {
         r.extend_from_slice(&br);
     }
     (l, r)
+}
+
+/// A 9 kHz sine source (at 44.1 kHz) played back pitched +12 st: output fundamental
+/// at 18 kHz. Goertzel amplitude there exposes interpolation HF droop directly —
+/// grain gains/window are identical between implementations, so only the reader differs.
+#[test]
+fn granular_pitched_playback_keeps_highs() {
+    let src_sr = 44100.0f32;
+    let sr = 48000.0f32;
+    let src: Vec<f32> = (0..44100)
+        .map(|i| (2.0 * std::f32::consts::PI * 9000.0 * i as f32 / src_sr).sin())
+        .collect();
+    let mut g = GranularOsc::new(1);
+    let p = GrainParams {
+        pos: 0.25,
+        pos_jit: 0.0,
+        size_ms: 120.0,
+        density: 60.0,
+        semi: 12.0,
+        semi_jit: 0.0,
+        spread: 0.0,
+        scan: 0.0,
+        reverse: 0.0,
+        sr,
+        src_sr,
+    };
+    let (mut l, mut r) = (Vec::new(), Vec::new());
+    let (mut bl, mut br) = ([0.0f32; 32], [0.0f32; 32]);
+    for _ in 0..1500 {
+        g.render(&p, &src, &mut bl, &mut br);
+        l.extend_from_slice(&bl);
+        r.extend_from_slice(&br);
+    }
+    // Goertzel at 18 kHz over the settled middle second
+    let seg = &l[16000..44000];
+    let (mut re, mut im) = (0.0f64, 0.0f64);
+    for (i, v) in seg.iter().enumerate() {
+        let ph = 2.0 * std::f64::consts::PI * 18000.0 * i as f64 / sr as f64;
+        re += *v as f64 * ph.cos();
+        im -= *v as f64 * ph.sin();
+    }
+    let amp = 2.0 * (re * re + im * im).sqrt() / seg.len() as f64;
+    println!("W-granular 18 kHz Goertzel amplitude = {amp:.4}");
+    // Linear interpolation measured 0.1895; cubic Hermite measures 0.2114.
+    assert!(amp > 0.20, "pitched granular HF amplitude {amp}");
 }
 
 #[test]

@@ -216,9 +216,18 @@ impl GranularOsc {
                 }
                 let i0 = x as usize;
                 let f = x - i0 as f32;
-                let a = src[i0 % src.len()];
-                let b = src[(i0 + 1) % src.len()];
-                let s = (a + (b - a) * f) * w;
+                // Cubic Hermite read (same Catmull-Rom form as DelayLine::read):
+                // linear interpolation droops and images when grains are pitched,
+                // which dulls pitched-up textures; cubic keeps the top octave.
+                let len = src.len();
+                let ym = src[(i0 + len - 1) % len];
+                let y0 = src[i0 % len];
+                let y1 = src[(i0 + 1) % len];
+                let y2 = src[(i0 + 2) % len];
+                let c1 = 0.5 * (y1 - ym);
+                let c2 = ym - 2.5 * y0 + 2.0 * y1 - 0.5 * y2;
+                let c3 = 0.5 * (y2 - ym) + 1.5 * (y0 - y1);
+                let s = (((c3 * f + c2) * f + c1) * f + y0) * w;
                 l += s * g.gl;
                 r += s * g.gr;
                 g.pos = x + g.inc;
