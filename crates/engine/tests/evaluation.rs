@@ -3409,6 +3409,114 @@ fn master_a4_e2e() {
     assert!(err < 0.3, "fractional pitch {f0} vs {expect}");
 }
 
+/// Reverb shimmer octave energy (Phase 10): steady 220 Hz sine through the
+/// wet reverb. The linear FDN alone cannot create 440 Hz content; the
+/// shimmer feedback (granular octave shifter) must. Band-energy ratio
+/// E(440)/E(220) at shimmer 0 vs 0.8 (Hann FFT, 1.5-2.5 s settled window).
+#[test]
+fn reverb_shimmer_octave() {
+    use filmsynth_engine::fx::reverb::{Reverb, ReverbParams};
+    let sr = 48000.0f32;
+    let ratio = |shimmer: f32| -> f64 {
+        let mut rev = Reverb::new(sr);
+        let p = ReverbParams {
+            pre_ms: 10.0,
+            size: 0.7,
+            decay: 4.0,
+            damp: 0.3,
+            lowcut: 20.0,
+            diffusion: 0.7,
+            mod_depth: 0.0,
+            mod_rate: 0.4,
+            shimmer,
+            freeze: false,
+            width: 1.0,
+        };
+        let n = 144000usize;
+        let inp: Vec<f32> = (0..n)
+            .map(|i| (2.0 * std::f32::consts::PI * 220.0 * i as f32 / sr).sin() * 0.5)
+            .collect();
+        let (mut ol, mut or) = (vec![0.0f32; n], vec![0.0f32; n]);
+        for c in (0..n).step_by(64) {
+            rev.process(
+                &p,
+                &inp[c..c + 64],
+                &inp[c..c + 64],
+                &mut ol[c..c + 64],
+                &mut or[c..c + 64],
+            );
+        }
+        let seg = &ol[72000..72000 + 32768];
+        let sp = filmsynth_engine::util::magnitude_spectrum(seg);
+        let bin = sr as f64 / 32768.0;
+        // wide octave bands: shifter output is AM-spread (window rate
+        // 16.7 Hz sidebands) and pulls nearby FDN modes (measured peak
+        // 454 Hz, not exactly 440) — narrow bins miss it
+        let band = |f_lo: f64, f_hi: f64| -> f64 {
+            let (a, b) = ((f_lo / bin) as usize, (f_hi / bin) as usize);
+            (a..b).map(|k| sp[k] * sp[k]).sum::<f64>()
+        };
+        band(400.0, 480.0) / band(200.0, 240.0).max(1e-18)
+    };
+    let r0 = ratio(0.0);
+    let r8 = ratio(0.8);
+    println!("W-shimmer E440/E220: shimmer0 {r0:.4}, shimmer0.8 {r8:.4}");
+    assert!(r0 < 0.08, "linear FDN must not create octave energy: {r0}");
+    assert!(
+        r8 > 0.01 && r8 > 3.0 * r0,
+        "shimmer octave weak: {r8} vs {r0}"
+    );
+    // stability at shimmer=1.0: impulse tail must keep decaying (no
+    // self-sustaining runaway from the raised injection coefficient)
+    for (sz, dec, dmp) in [(0.7f32, 4.0f32, 0.3f32), (1.0, 10.0, 0.0), (0.0, 10.0, 0.0)] {
+        let mut rev = Reverb::new(sr);
+        let p = ReverbParams {
+            pre_ms: 10.0,
+            size: sz,
+            decay: dec,
+            damp: dmp,
+            lowcut: 20.0,
+            diffusion: 0.7,
+            mod_depth: 0.0,
+            mod_rate: 0.4,
+            shimmer: 1.0,
+            freeze: false,
+            width: 1.0,
+        };
+        let n = 288000usize;
+        let (mut il, mut ir) = (vec![0.0f32; n], vec![0.0f32; n]);
+        il[0] = 1.0;
+        ir[0] = 1.0;
+        let (mut ol, mut or) = (vec![0.0f32; n], vec![0.0f32; n]);
+        for c in (0..n).step_by(64) {
+            rev.process(
+                &p,
+                &il[c..c + 64],
+                &ir[c..c + 64],
+                &mut ol[c..c + 64],
+                &mut or[c..c + 64],
+            );
+        }
+        let wrms = |a: usize, b: usize| -> f32 {
+            let mut e = 0.0f64;
+            for i in a..b {
+                e += ol[i] as f64 * ol[i] as f64 + or[i] as f64 * or[i] as f64;
+            }
+            (e / (b - a) as f64).sqrt() as f32
+        };
+        let peak_all = ol.iter().chain(&or).fold(0.0f32, |m, v| m.max(v.abs()));
+        let (e_mid, e_late) = (wrms(96000, 144000), wrms(240000, 288000));
+        println!("W-shimmer stability size{sz} dec{dec} damp{dmp}: peak {peak_all:.2}, rms 2-3s {e_mid:.5}, 5-6s {e_late:.5}");
+        assert!(peak_all < 3.0, "shimmer runaway peak {peak_all}");
+        // decay=10 tails legitimately fall only ~2x in 3 s; runaway modes
+        // instead GROW (coeff 0.5 measured 0.018 -> 238) — assert decay only
+        assert!(
+            e_late < 0.85 * e_mid,
+            "tail sustains/grows: {e_mid} -> {e_late}"
+        );
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

@@ -251,7 +251,16 @@ impl Reverb {
             xl *= inj_gain;
             xr *= inj_gain;
             // shimmer feedback injection
-            let shim_in = self.shim_state * shim * 0.2 * (1.0 - fz * 0.5);
+            // Iteration 120: soft-saturate the shimmer injection. At coeff
+            // 0.2 (pre-fix) the config size=0/decay=10/damp=0/shimmer=1 was
+            // measured UNSTABLE (impulse tail -> 2e8 peak by 6 s): some FDN
+            // modes have loop gain >1 through the shifter path. tanh knee at
+            // 1/16 is transparent at normal shim_in levels (~0.02) and caps
+            // pathological growth below sustain threshold. Raising the coeff
+            // was measured to sustain slow modes (0.25+) or explode (0.5), so
+            // the small-signal level stays 0.2 with saturation as safety net.
+            let shim_raw = self.shim_state * shim * 0.2 * (1.0 - fz * 0.5);
+            let shim_in = crate::util::fast_tanh(shim_raw * 16.0) / 16.0;
             // read delay outputs
             let mut y = [0.0f32; N];
             for i in 0..N {
