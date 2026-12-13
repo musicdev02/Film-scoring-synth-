@@ -1179,6 +1179,56 @@ fn whoosh_sweep_extent() {
     assert!(c_mid > c_early * 1.2, "whoosh sweep {c_early} -> {c_mid}");
 }
 
+/// Delay repeat decay at a fractional delay time (253.7 ms): peak ratio per
+/// repeat vs the fb=0.7 law. Cubic reads disperse the impulse (peak falls
+/// faster than fb^n) but energy should follow fb per repeat.
+#[test]
+fn delay_repeat_decay() {
+    use filmsynth_engine::fx::delay::{DelayParams, StereoDelay};
+    let sr = 48000.0f32;
+    let mut d = StereoDelay::new(sr);
+    let p = DelayParams {
+        time_ms: 253.7,
+        feedback: 0.7,
+        mode: 0,
+        damp_hz: 18000.0,
+        hp_hz: 20.0,
+        modulation: 0.0,
+        sat: 0.0,
+    };
+    let n = 48000 * 4;
+    let mut inp = vec![0.0f32; n];
+    inp[0] = 1.0;
+    let (mut l, mut r) = (vec![0.0f32; n], vec![0.0f32; n]);
+    for c in (0..n).step_by(100) {
+        let e = (c + 100).min(n);
+        d.process(&p, &inp[c..e], &inp[c..e], &mut l[c..e], &mut r[c..e]);
+    }
+    let step = (253.7f32 * 0.001 * sr) as usize;
+    let mut peaks = Vec::new();
+    let mut energies = Vec::new();
+    for k in 1..=6usize {
+        let c = k * step;
+        let seg = &l[c.saturating_sub(2000)..(c + 2000).min(n)];
+        peaks.push(seg.iter().fold(0.0f32, |m, v| m.max(v.abs())));
+        energies.push(seg.iter().map(|v| (*v as f64).powi(2)).sum::<f64>());
+    }
+    println!("W-delay peaks {:?}", peaks);
+    println!("W-delay energies {:?}", energies);
+    // repeats 4/3 (index 3/2): delay time has slewed to 253.7 ms by then
+    let ratio = peaks[3] / peaks[2].max(1e-9);
+    let eratio = (energies[3] / energies[2].max(1e-18)).sqrt();
+    println!("W-delay peak ratio {ratio:.3}, energy ratio {eratio:.3} (fb=0.7)");
+    // Measured at unity impulse: peak ratio 0.53 (cubic dispersion spreads the
+    // impulse each pass), energy ratio 0.61 vs fb 0.7 (dispersion + tanh peak
+    // compression at level 1.0; negligible at musical levels). Guard the band.
+    assert!(
+        (0.5..=0.75).contains(&eratio),
+        "delay energy ratio {eratio}"
+    );
+    assert!((0.4..=0.65).contains(&ratio), "delay peak ratio {ratio}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

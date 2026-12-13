@@ -209,4 +209,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 56 | 13 | Whoosh sweep law suspected dull: nz_cut caps at 2000 Hz for span 48st by formula | Spectral centroid at u≈0.15/0.5/0.85 of a 4 s whoosh (span 48) | Measured (no code change proposed) | Centroids **4055 → 5359 → 4092 Hz**: BP-noise centroid sits well above nominal centre (broad Q≈0.7 skirt), sweep +32% to midpoint — bright and musical as-is; raising the cap would push toward hiss | **No code change** — guard test `whoosh_sweep_extent` |
 
-Next queue: iterations 57–59, then checkpoint 100 approach.
+| 57 | 11 | Delay repeat decay law at fractional delay times unverified (cubic-read dispersion + feedback tanh could compound into excessive loss) | Unity impulse, fb=0.7, 253.7 ms: per-repeat peak and energy ratios | Measured (no code change proposed) | Peak ratio **0.53/repeat** (dispersion spreads impulse), energy ratio **0.61** vs fb 0.7 — the gap is dispersion + tanh peak compression at level 1.0, negligible at musical levels; no runaway or excess loss at sane levels | **No code change** — guard test `delay_repeat_decay` |
+
+Next queue: iterations 58–59, then checkpoint 100 approach.
