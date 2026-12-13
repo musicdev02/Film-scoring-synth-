@@ -339,4 +339,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 121 | 11 | Chorus voice-delay law unverified (per-voice base stagger + depth excursion + pan law all combine in the wet impulse response) | Impulse through Chorus (rate 0, 4 voices, 15 ms, depth 1): wet peak positions vs predicted 720/1195/806/418 samples per channel | Measured (no code change proposed) | L peaks **720/806/1195**, R peaks **418/806/1195** — exact to the sample (amplitudes reduced at fractional delays by the cubic read kernel, as expected) | **No code change** — guard test `chorus_delay_law` |
 
-Next queue: iterations 122–149 toward the checkpoint-150 gate (453/300 presets).
+| 122 | 02 | Analog drift wander unverified (random-walk pitch drift could be absent, excessive, or unbounded despite the 0.25-semitone design bound) | Held A4 sine 12 s, drift 0 vs 1: per-100ms autocorr pitch deviation std/max in cents | Measured (no code change proposed) | Drift on: std **5.15 cents**, max **18.9c** (< 25c bound); off: 0.00c — audible analog wander, correctly bounded | **No code change** — guard test `analog_drift_wander` |
+
+Next queue: iterations 123–149 toward the checkpoint-150 gate (453/300 presets).

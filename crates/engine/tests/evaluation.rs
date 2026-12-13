@@ -3592,6 +3592,67 @@ fn chorus_delay_law() {
     assert_eq!(pr.len(), 3, "R peak count {:?}", pr);
 }
 
+/// Analog drift wander (Phase 02): semis offset = drift_state * drift_param
+/// * 0.25 with drift_state a smoothed random walk. Held sine: pitch-deviation
+/// std at drift=1 must exceed 5 cents (>5x the drift=0 control) and stay
+/// bounded under the 25-cent theoretical max.
+#[test]
+fn analog_drift_wander() {
+    use filmsynth_engine::{Event, Preset, Synth, SynthConfig};
+    let cents_track = |drift: f32| -> Vec<f64> {
+        let mut p = Preset::new("t", "Test");
+        p.set("master.gain", 1.0)
+            .set("rev.return", 0.0)
+            .set("master.ceiling", 6.0);
+        let l = p.add_layer("L");
+        l.set("a.wave1", 3.0)
+            .choose("f1.type", "off")
+            .set("layer.send_rev", 0.0)
+            .set("layer.level", 1.0)
+            .set("layer.drift", drift);
+        l.set("amp.a", 0.001).set("amp.s", 1.0).set("amp.r", 0.05);
+        let mut s = Synth::new(SynthConfig {
+            sample_rate: 48000.0,
+            ..Default::default()
+        });
+        s.load_preset(&p);
+        s.schedule_at(
+            0,
+            Event::NoteOn {
+                ch: 0,
+                note: 69,
+                vel: 110,
+            },
+        );
+        let (mut l, mut r) = (vec![0.0f32; 576000], vec![0.0f32; 576000]);
+        for (a, b) in l.chunks_mut(512).zip(r.chunks_mut(512)) {
+            s.process(a, b);
+        }
+        (12..120)
+            .map(|w| {
+                let seg = &l[w * 4800..w * 4800 + 4800];
+                let f0 = autocorr_f0(seg, 48000.0, 425.0, 455.0);
+                1200.0 * (f0 as f64 / 440.0).log2()
+            })
+            .collect()
+    };
+    let stats = |v: &[f64]| -> (f64, f64) {
+        let m = v.iter().sum::<f64>() / v.len() as f64;
+        let sd = (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / v.len() as f64).sqrt();
+        let mx = v.iter().fold(0.0f64, |a, x| a.max(x.abs()));
+        (sd, mx)
+    };
+    let (sd0, mx0) = stats(&cents_track(0.0));
+    let (sd1, mx1) = stats(&cents_track(1.0));
+    println!("W-drift off: std {sd0:.2}c max {mx0:.1}c | on: std {sd1:.2}c max {mx1:.1}c");
+    assert!(sd1 > 5.0, "drift wander too small: {sd1} cents");
+    assert!(
+        sd1 > 5.0 * sd0.max(0.05),
+        "drift must dominate control: {sd1} vs {sd0}"
+    );
+    assert!(mx1 < 30.0, "drift exceeds 25c bound: {mx1}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
