@@ -295,6 +295,53 @@ fn reverb_tail_decorrelation() {
     );
 }
 
+/// Cinematic impact/down generators started at full amplitude (amp=1 at t=0
+/// with randomised oscillator phases): the first rendered sample is a DC step
+/// (broadband click) unlike boom/braam/subdrop which all have attack ramps.
+/// Metric: max |first sample| and max |sample-to-sample| in the first 5 ms,
+/// worst over 16 seeds at the raw Cine level.
+#[test]
+fn cine_impact_attack_step() {
+    use filmsynth_engine::gen::{Cine, CineParams, KIND_DOWNER, KIND_IMPACT};
+    let sr = 48000.0f32;
+    let mut worst_first = 0.0f32;
+    let mut worst_delta = 0.0f32;
+    for kind in [KIND_IMPACT, KIND_DOWNER] {
+        for seed in 0..16u64 {
+            let mut c = Cine::new(1);
+            let p = CineParams {
+                kind,
+                len: 3.0,
+                tone: 0.6,
+                noise: 0.0, // tone-only: adjacent-sample steps measure the onset step, not HF noise
+                span: 48.0,
+                curve: 0.5,
+                slice_beats: 0.25,
+                bpm: 120.0,
+                drive: 0.4,
+                width: 0.8,
+                f0: 110.0,
+                velocity: 1.0,
+                sr,
+            };
+            c.start(p, 1000 + seed);
+            let (mut l, mut r) = (vec![0.0f32; 240], vec![0.0f32; 240]);
+            c.render(&mut l, &mut r);
+            worst_first = worst_first.max(l[0].abs()).max(r[0].abs());
+            for i in 1..240 {
+                worst_delta = worst_delta
+                    .max((l[i] - l[i - 1]).abs())
+                    .max((r[i] - r[i - 1]).abs());
+            }
+        }
+    }
+    println!("W-cine first sample {worst_first:.3}, worst 5ms tone delta {worst_delta:.3}");
+    // Baseline: first sample 0.542, worst tone step ~0.5+. After the 2 ms
+    // smoothstep attack: first sample 0.000, tone steps <0.1 (sine slope only).
+    assert!(worst_first < 0.05, "cine onset first sample {worst_first}");
+    assert!(worst_delta < 0.15, "cine onset step {worst_delta}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

@@ -2,6 +2,7 @@
 //! glitch/stutter and reverse swells. All are parameterised and tempo-syncable.
 
 use crate::filter::{Svf, SVF_BP, SVF_LP};
+use crate::modulation::env::seg_shape;
 use crate::osc::analog::saw;
 use crate::util::{fast_tanh, sin_turns, Rng};
 
@@ -131,7 +132,7 @@ impl Cine {
         let vel = 0.4 + 0.6 * p.velocity;
 
         // per-kind control values at chunk start/end: (amp0, amp1)
-        let (amp0, amp1);
+        let (mut amp0, mut amp1);
         let mut nz_cut = 1000.0f32;
         let mut nz_q = 0.3f32;
         let mut tone_f = p.f0;
@@ -150,6 +151,12 @@ impl Cine {
                 let e = self.shape(m(u1));
                 amp0 = 0.1 + 0.9 * s;
                 amp1 = 0.1 + 0.9 * e;
+                // Downer starts at full amplitude: 2 ms smoothstep attack so the
+                // onset is a hit, not a DC step (Iteration 23, cf. impact below).
+                if down {
+                    amp0 *= seg_shape(secs / 0.002);
+                    amp1 *= seg_shape((secs + n as f32 / sr) / 0.002);
+                }
                 let lo = 150.0f32;
                 let hi = (lo * (span_oct * 0.35 + 1.0).exp2() * 8.0).min(16000.0);
                 nz_cut = lo * (hi / lo).powf(m(u0));
@@ -162,8 +169,13 @@ impl Cine {
             }
             KIND_IMPACT => {
                 let tau = p.len / 5.0;
-                amp0 = (-secs / tau).exp();
-                amp1 = (-(secs + n as f32 / sr) / tau).exp();
+                // 2 ms smoothstep attack (Iteration 23): previously amp=1.0 at
+                // t=0 with randomised phases -> first-sample step up to 0.54 and
+                // adjacent-sample steps >1.0 (full-scale click). 2 ms preserves
+                // the hit's punch while removing the DC step.
+                amp0 = seg_shape(secs / 0.002) * (-secs / tau).exp();
+                amp1 = seg_shape((secs + n as f32 / sr) / 0.002)
+                    * (-(secs + n as f32 / sr) / tau).exp();
                 let drop = (-secs / 0.045).exp();
                 tone_f = p.f0 * (1.0 + 2.5 * drop);
                 tone_amp = 0.9;

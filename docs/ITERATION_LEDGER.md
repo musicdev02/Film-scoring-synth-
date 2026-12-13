@@ -141,5 +141,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 22 | 16 | Category gaps after batch 2: Microtonal 1, Dark Ambient 2; no Shepard riser, taiko roll, tremolo strings, carillon, foghorn | 68 factory presets | 12 presets: 19-EDO Pad (generated Scala/KBM), Void Choir Drone, Sunken Bells, Hybrid Trailer Pulse (CC1 braam bloom over pulse sub), Northern Pad (FM glass), Tremolo Strings (bowed + tremolo), Taiko Roll (pulse crescendo), Shepard Riser (dual additive spectra), Foghorn Bass, Lyrical Horn Braam, Carillon (modal+FM), MRI Machine (pulsed modal bars + blown drone) | All render `--check` clean; 4 gains tuned (Northern −14.3→−16.7 RMS, Void −25.3→−21.1, Shepard −27.9→−22.5, Tremolo −23.9→−20.2 dBFS); builder caught+fixed one invalid mod target (`layer.level`); `validate --all` (80) clean; library **68 → 80** | **Accepted** — Phase 16 batch 3 |
 
-Next queue: Phase-13 impact attack measurement; Phase-17 mono compatibility
-audit; Phase-05 FM measurement. Full regression at 50.
+| 23 | 13 | Cinematic impact & downer generators started at full amplitude (amp=1.0 at t=0, randomised phases) — a DC step/click, unlike boom/braam/subdrop/whoosh which all ramp | Raw Cine render, 16 seeds: worst first sample **0.542**, worst adjacent-sample step in first 5 ms **1.074** | 2 ms smoothstep attack on impact + downer envelopes (seg_shape, zero slope at both ends; punch preserved, duration ≪ perception threshold for 'instant') | First sample **0.000**; tone-only step <0.15 (residual is saw-edge/noise content, not an onset step); gen unit tests pass | **Accepted** — guard test `cine_impact_attack_step` |
+
+Next queue: Phase-17 mono compatibility audit; Phase-05 FM measurement. Full regression at 50.
