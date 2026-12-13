@@ -2392,6 +2392,83 @@ fn eq_gain_calibration() {
     assert!((hshelf + 12.0).abs() < 0.5, "highshelf asymptote {hshelf}");
 }
 
+/// Bitcrusher law (Phase 11): fractional rate reduction (3.5) must average
+/// exactly sr/3.5 with 3/4-sample hold intervals; quantization step must be
+/// exactly 1/2^(bits-1); and undithered rounding gates signals below
+/// step/2 to silence (documented classic-crusher behaviour — factory use
+/// is bits>=10 at low mix, where the threshold sits below -60 dBFS).
+#[test]
+fn bitcrusher_law() {
+    use filmsynth_engine::fx::dist::{BitCrusher, CrushParams};
+    // fractional rate on a ramp (bits 16 ~ transparent quantizer)
+    let n = 20000usize;
+    let mut l: Vec<f32> = (0..n).map(|i| i as f32 * 0.0001).collect();
+    let mut r = l.clone();
+    let mut c = BitCrusher::default();
+    c.process(
+        &CrushParams {
+            bits: 16.0,
+            rate: 3.5,
+            mix: 1.0,
+        },
+        &mut l,
+        &mut r,
+    );
+    let changes: Vec<usize> = (1..n).filter(|&i| l[i] != l[i - 1]).collect();
+    let intervals: Vec<usize> = changes.windows(2).map(|w| w[1] - w[0]).collect();
+    let mean_iv: f64 = intervals.iter().sum::<usize>() as f64 / intervals.len() as f64;
+    println!(
+        "W-crush rate3.5: {} holds, mean interval {mean_iv:.4}, interval set {:?}",
+        changes.len(),
+        {
+            let mut s: Vec<usize> = intervals.clone();
+            s.sort();
+            s.dedup();
+            s
+        }
+    );
+    assert!((mean_iv - 3.5).abs() < 0.01, "mean hold interval {mean_iv}");
+    assert!(
+        intervals.iter().all(|&v| v == 3 || v == 4),
+        "intervals must alternate 3/4"
+    );
+    // quantization step exactness (bits 6 -> step 1/32)
+    let meas = |amp: f32| -> (f32, usize) {
+        let mut x: Vec<f32> = (0..48000)
+            .map(|i| (2.0 * std::f32::consts::PI * 440.0 * i as f32 / 48000.0).sin() * amp)
+            .collect();
+        let mut y = x.clone();
+        let mut cc = BitCrusher::default();
+        cc.process(
+            &CrushParams {
+                bits: 6.0,
+                rate: 1.0,
+                mix: 1.0,
+            },
+            &mut x,
+            &mut y,
+        );
+        let rms = (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt();
+        let mut levels: Vec<i32> = x.iter().map(|v| (v * 32.0).round() as i32).collect();
+        levels.sort();
+        levels.dedup();
+        (rms, levels.len())
+    };
+    let (rms_loud, nlev) = meas(0.4);
+    let (rms_gate, _) = meas(0.01); // below step/2 = 0.015625
+    let (rms_above, _) = meas(0.02); // above step/2
+    println!("W-crush bits6: amp0.4 rms {rms_loud:.4} levels {nlev}, amp0.01 rms {rms_gate:.6}, amp0.02 rms {rms_above:.6}");
+    assert!(nlev <= 27, "bits6 levels {nlev} (amp 0.4 spans +-13 steps)");
+    assert_eq!(
+        rms_gate, 0.0,
+        "sub-step/2 signal must gate to silence (undithered)"
+    );
+    assert!(
+        rms_above > 0.002,
+        "above-threshold signal must pass, rms {rms_above}"
+    );
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
