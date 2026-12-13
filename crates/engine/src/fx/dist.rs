@@ -1,6 +1,6 @@
 //! Saturation (tape / tube / fold / hard / diode) with 2x oversampling, and a bit-crusher.
 
-use crate::filter::Oversampler2x;
+use crate::filter::Oversampler4x;
 use crate::util::{db_to_lin, fast_tanh, flush, DelayLine};
 
 #[derive(Clone, Copy, Debug)]
@@ -14,7 +14,7 @@ pub struct SatParams {
 
 #[derive(Clone, Debug)]
 pub struct Saturator {
-    os: [Oversampler2x; 2],
+    os: [Oversampler4x; 2],
     dry: [DelayLine; 2],
     tone: [f32; 2],
     dc: [f32; 2],
@@ -44,7 +44,7 @@ fn shape(mode: usize, x: f32) -> f32 {
 impl Saturator {
     pub fn new(sr: f32) -> Self {
         Saturator {
-            os: [Oversampler2x::new(), Oversampler2x::new()],
+            os: [Oversampler4x::new(), Oversampler4x::new()],
             dry: [DelayLine::new(32), DelayLine::new(32)],
             tone: [0.0; 2],
             dc: [0.0; 2],
@@ -72,7 +72,7 @@ impl Saturator {
             for (c, buf) in [&mut *l, &mut *r].into_iter().enumerate() {
                 let x = buf[i];
                 self.dry[c].push(x);
-                let dry = self.dry[c].read_int(Oversampler2x::LATENCY);
+                let dry = self.dry[c].read_int(Oversampler4x::LATENCY);
                 let y = self.os[c].process(x, |s| shape(mode, s * g) * comp);
                 self.tone[c] = flush(self.tone[c] + k * (y - self.tone[c]));
                 // block asymmetric DC

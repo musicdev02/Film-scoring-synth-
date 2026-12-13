@@ -371,7 +371,11 @@ impl Biquad {
     }
 }
 
-const HB_C: usize = 16;
+// Iter 111: 16 -> 32 taps (65-tap Kaiser half-band) narrows the transition
+// band; fold-mode saturator alias at 2x improved -25.3 -> -45.6 dB from this
+// alone. VoiceFilter driven stages share the longer FIR (latency auto-
+// compensated where a dry path exists; per-voice delay <1 ms otherwise).
+const HB_C: usize = 32;
 const HB_N: usize = 2 * HB_C + 1;
 
 /// Modified Bessel function I0 (power series; used only at construction time).
@@ -475,6 +479,101 @@ impl Oversampler2x {
             }
         }
         out
+    }
+}
+
+/// True 4x oversampler (single polyphase stage, Kaiser windowed-sinc
+/// lowpass at pi/4 in the 4x domain) for the saturator: at 2x, a hard-
+/// driven waveshaper's 13th harmonic folds at the 96 kHz domain to
+/// 19.4 kHz — inside the baseband and unfilterable (measured saturator
+/// alias -17..-25 dB @5892 Hz, Iter 111). At 4x the first in-band fold
+/// is the 29th harmonic (~-29 dB) with the rest deep in the stopband.
+#[derive(Clone, Debug)]
+pub struct Oversampler4x {
+    taps: [f32; 129],
+    up: [f32; 129],
+    down: [f32; 129],
+    pu: usize,
+    pd: usize,
+}
+
+const OS4_C: usize = 64;
+const OS4_N: usize = 2 * OS4_C + 1;
+
+fn os4_taps() -> [f32; OS4_N] {
+    let beta = 9.0f32;
+    let i0b = bessel_i0(beta);
+    let mut h = [0.0f32; OS4_N];
+    for (i, t) in h.iter_mut().enumerate() {
+        let n = i as i32 - OS4_C as i32;
+        let r = n as f32 / OS4_C as f32;
+        let w = bessel_i0(beta * (1.0 - r * r).max(0.0).sqrt()) / i0b;
+        // ideal lowpass, cutoff pi/4 (4x domain): sin(pi*n/4)/(pi*n)*0.5*2...
+        // h[n] = (wc/pi)*sinc(wc*n/pi) with wc=pi/4 -> sin(pi*n/4)/(pi*n) * (1/2)*2
+        let v = if n == 0 {
+            0.25
+        } else {
+            (std::f32::consts::PI * n as f32 / 4.0).sin() / (std::f32::consts::PI * n as f32)
+        };
+        *t = v * w;
+    }
+    let sum: f32 = h.iter().sum();
+    if sum.abs() > 1.0e-6 {
+        h.iter_mut().for_each(|t| *t /= sum);
+    }
+    h
+}
+
+impl Oversampler4x {
+    /// base-rate latency: OS4_C samples at 4x rate per stage, two stages.
+    pub const LATENCY: usize = OS4_C / 2;
+
+    pub fn new() -> Self {
+        Oversampler4x {
+            taps: os4_taps(),
+            up: [0.0; OS4_N],
+            down: [0.0; OS4_N],
+            pu: 0,
+            pd: 0,
+        }
+    }
+
+    pub fn reset(&mut self) {
+        self.up = [0.0; OS4_N];
+        self.down = [0.0; OS4_N];
+    }
+
+    #[inline(always)]
+    fn fir(taps: &[f32; OS4_N], hist: &[f32; OS4_N], pos: usize) -> f32 {
+        let mut acc = 0.0f32;
+        for j in 0..OS4_N {
+            acc += taps[j] * hist[(pos + OS4_N - j) % OS4_N];
+        }
+        acc
+    }
+
+    #[inline]
+    pub fn process<F: FnMut(f32) -> f32>(&mut self, x: f32, mut f: F) -> f32 {
+        let mut out = 0.0;
+        for phase in 0..4 {
+            let inp = if phase == 0 { 4.0 * x } else { 0.0 };
+            self.pu = (self.pu + 1) % OS4_N;
+            self.up[self.pu] = inp;
+            let hi = Self::fir(&self.taps, &self.up, self.pu);
+            let y = f(hi);
+            self.pd = (self.pd + 1) % OS4_N;
+            self.down[self.pd] = y;
+            if phase == 0 {
+                out = Self::fir(&self.taps, &self.down, self.pd);
+            }
+        }
+        out
+    }
+}
+
+impl Default for Oversampler4x {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

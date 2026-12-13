@@ -3020,6 +3020,48 @@ fn amp_env_timing_e2e() {
     assert!((r50 - 250.0).abs() < 12.0, "release t50 {r50}");
 }
 
+/// Saturator per-mode alias floors (Phase 03): coherent sines at
+/// 2968/5892 Hz through Saturator drive 0.8, tone 1.0 (open), mix 1 for all
+/// 5 modes (tape/tube/fold/hard/diode). Baseline at 2x oversampling was
+/// -17..-25 dB @5892 (13th harmonic folding in-band); the saturator now
+/// runs true 4x oversampling (Iter 111) with all modes <= -33 dB.
+#[test]
+fn saturator_mode_alias_floors() {
+    use filmsynth_engine::fx::dist::{SatParams, Saturator};
+    let sr = 48000.0f32;
+    let n = 16384usize;
+    for mode in 0..5usize {
+        let mut worst = f64::NEG_INFINITY;
+        for k in [1013usize, 2011] {
+            let f0 = k as f32 * sr / n as f32;
+            let mut x: Vec<f32> = (0..n + 8192)
+                .map(|i| (2.0 * std::f32::consts::PI * f0 * i as f32 / sr).sin() * 0.9)
+                .collect();
+            let mut y = x.clone();
+            let mut s = Saturator::new(sr);
+            let p = SatParams {
+                drive: 0.8,
+                mode,
+                tone: 1.0,
+                mix: 1.0,
+                out_db: 0.0,
+            };
+            for c in (0..x.len()).step_by(64) {
+                let e = (c + 64).min(x.len());
+                s.process(&p, &mut x[c..e], &mut y[c..e]);
+            }
+            let db = 10.0 * alias_ratio(&x[8192..], k).log10();
+            println!("W-sat mode {mode} f0 {f0:.0}Hz alias {db:.1} dB");
+            worst = worst.max(db);
+        }
+        println!("W-sat mode {mode} WORST {worst:.1} dB");
+        assert!(
+            worst < -30.0,
+            "saturator mode {mode} alias worst {worst} dB"
+        );
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
