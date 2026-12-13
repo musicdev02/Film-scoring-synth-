@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Pulse sequencer: the held chord is re-struck on every 1/8 with an accent pattern. Short-string, driving.",
   "global": {
-    "master.gain": 0.619,
+    "master.gain": 0.67,
     "master.bpm": 120,
     "rev.return": 0.5,
     "rev.decay": 3.5,

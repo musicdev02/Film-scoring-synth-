@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Backwards-swelling pad ending in a hard cut; 8 beats at the master tempo.",
   "global": {
-    "master.gain": 1.124,
+    "master.gain": 1.152,
     "master.bpm": 90
   },
   "layers": [

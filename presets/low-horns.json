@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Distant warhorn-ish saw brass with expression-controlled swell.",
   "global": {
-    "master.gain": 0.673,
+    "master.gain": 0.677,
     "rev.decay": 5.5,
     "rev.damp": 0.5,
     "comp.threshold": -20,

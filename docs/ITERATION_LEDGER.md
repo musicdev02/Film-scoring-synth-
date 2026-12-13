@@ -109,5 +109,8 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 6 | 01 | W7: no repeatable per-preset sonic audit; `analyze` lacked band energies/crest (`cli/analyze.rs`, new `cli/audit.rs`) | Ad-hoc preset renders only | `filmsynth audit`: every factory preset through one standardised deterministic phrase (low root + chord, melodic top, sub hit, 4 s tail) → CSV with peak/RMS/crest/centroid/DC/corr/silent/band fractions; `analyze` gains crest + 4-band energies | Baseline captured in `docs/baselines/phase01-audit.csv`: 44 presets, **0 problems**, RMS spread **17.8 dB** (−29.9 Pizzicato Strings … −12.2 Sub Cinema; partly musical duty cycle — see W6) | **Accepted** — this CSV is the regression snapshot for all later phases |
 
-Next: Iter 7 = W6 preset loudness calibration (engine `calibrate` tool targets
-−18 dBFS sustained / −22 dBFS transient categories), verified by re-audit.
+| 7 | 01/17 | W6: preset loudness spread 17.8 dB in the Iter-6 audit; several presets far from the library norm | Audit CSV (Iter 6): Sub Cinema −12.2, Cello Legato −13.2, Sul Pont −13.8, Sub Drop −13.8 dBFS RMS vs sustained-library ≈−19±2; transient presets −26…−30 (crest 26–30 dB) | Ran the engine `calibrate` tool (category targets −18 sustained / −22 transient). Applied its gains where Δ≤+2 dB or any cut (37 presets). **Rejected boosts >+2 dB** (Pizzicato, Harp, Taiko, Metal Percussion, Heartbeat, Music Box, FM Brass Hit): all already peak at the −0.3 dBFS limiter ceiling in the audit phrase, so master-gain boosts would only crush crest through the limiter, not add loudness. Re-exported `presets/*.json` | Re-audit (`phase01-audit-calibrated.csv`): hot four now −21.5…−22.8 dBFS RMS with peaks clear of the ceiling; spread **17.8 → 13.7 dB**; 0 problems; `validate --all` clean. Remaining spread is transient-crest presets, whose fix belongs to dynamics work (Phase 11/13), not gain | **Accepted with rejected sub-experiment** |
+
+Next queue: Phase 02 deepening (modulated-PW alias W8, analog character),
+Phase 07 candidate (granular linear-interpolation HF loss when pitched),
+Phase 16 first preset batch. Full regression suite at iteration 50.

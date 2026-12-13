@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Classic 4-op FM bells with slow decays; high register.",
   "global": {
-    "master.gain": 0.519
+    "master.gain": 0.512
   },
   "layers": [
     {

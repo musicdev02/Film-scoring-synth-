@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Additive vocal-glass spectrum with a slowly rippling partial field.",
   "global": {
-    "master.gain": 0.712,
+    "master.gain": 0.779,
     "rev.return": 0.8,
     "rev.decay": 10,
     "rev.damp": 0.3,

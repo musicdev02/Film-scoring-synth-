@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Short notes pushed into a frozen shimmer reverb. Turn Space up to bloom it.",
   "global": {
-    "master.gain": 1.32,
+    "master.gain": 1.466,
     "rev.return": 1,
     "rev.decay": 20,
     "rev.damp": 0.3,

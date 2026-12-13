@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Bowed strings played near the bridge: bright, glassy and nervous. Keyswitches: tremolo, swell, staccato.",
   "global": {
-    "master.gain": 1.203,
+    "master.gain": 0.341,
     "rev.decay": 5,
     "rev.damp": 0.45,
     "chorus.return": 0.3

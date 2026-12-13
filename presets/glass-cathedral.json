@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Glassy wavetable pad with shimmer reverb tail.",
   "global": {
-    "master.gain": 0.792,
+    "master.gain": 0.9,
     "rev.return": 0.9,
     "rev.decay": 12,
     "rev.damp": 0.35,

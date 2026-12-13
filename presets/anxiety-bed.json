@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Detuned, tremolo-fluttering saw bed with a resonant sweep; Tension macro makes it worse.",
   "global": {
-    "master.gain": 0.475,
+    "master.gain": 0.555,
     "rev.damp": 0.5,
     "phaser.mix": 0.3,
     "phaser.rate": 0.12

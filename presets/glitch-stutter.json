@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Tempo-synced stutter generator, 1/16 grid with digital grit.",
   "global": {
-    "master.gain": 1.305,
+    "master.gain": 1.392,
     "master.bpm": 110,
     "rev.return": 0.3,
     "rev.decay": 2,

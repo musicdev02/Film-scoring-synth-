@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Short filtered noise whoosh with panning sweep; transition fodder.",
   "global": {
-    "master.gain": 0.425,
+    "master.gain": 0.432,
     "rev.return": 0.4,
     "rev.decay": 3,
     "rev.damp": 0.5,

@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Three layers crossfaded by CC1: soft sub-pad (pp), strings (mf), brass-and-granular power (ff).",
   "global": {
-    "master.gain": 0.42,
+    "master.gain": 0.495,
     "rev.return": 0.7,
     "rev.decay": 7,
     "rev.damp": 0.5,

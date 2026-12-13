@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Waveguide bowed string with slow bow-pressure swell; play in the bass register.",
   "global": {
-    "master.gain": 0.49,
+    "master.gain": 0.5,
     "rev.return": 0.55,
     "rev.decay": 5,
     "rev.damp": 0.5

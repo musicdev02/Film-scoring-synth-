@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Mono legato bowed solo with portamento. Overlap notes for glides.",
   "global": {
-    "master.gain": 1.553,
+    "master.gain": 0.564,
     "rev.return": 0.5,
     "rev.decay": 4,
     "rev.damp": 0.5

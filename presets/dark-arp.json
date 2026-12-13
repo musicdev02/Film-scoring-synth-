@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Up-down arpeggio over two octaves with ping-pong delay; moody synth pulse.",
   "global": {
-    "master.gain": 0.625,
+    "master.gain": 0.633,
     "rev.return": 0.4,
     "rev.decay": 4,
     "rev.damp": 0.55,

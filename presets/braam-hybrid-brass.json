@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "FM brass layer on top of a saw braam and a boom; CC1 fades the top layer in.",
   "global": {
-    "master.gain": 0.627,
+    "master.gain": 0.635,
     "rev.return": 0.55,
     "rev.decay": 4.5,
     "rev.damp": 0.5,

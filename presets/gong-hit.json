@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Modal gong with long inharmonic decay.",
   "global": {
-    "master.gain": 0.158,
+    "master.gain": 0.146,
     "rev.return": 0.7,
     "rev.decay": 9
   },

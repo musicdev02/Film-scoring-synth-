@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Sub-heavy detuned drone; endless sustain with slow filter breathing. Play low.",
   "global": {
-    "master.gain": 0.539,
+    "master.gain": 0.528,
     "rev.decay": 14,
     "rev.damp": 0.6,
     "eq1.freq": 70,

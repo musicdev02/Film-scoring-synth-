@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Driven ladder-filtered saw with LFO growl; tension bass.",
   "global": {
-    "master.gain": 0.621,
+    "master.gain": 0.624,
     "rev.return": 0.2,
     "rev.decay": 2.5,
     "rev.damp": 0.6,

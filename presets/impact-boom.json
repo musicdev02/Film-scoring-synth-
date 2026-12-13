@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Cinematic impact: transient, sub boom and a long reverb tail.",
   "global": {
-    "master.gain": 0.331,
+    "master.gain": 0.308,
     "rev.return": 0.8,
     "rev.decay": 7,
     "rev.damp": 0.55,

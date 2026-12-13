@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Choir-source granulation, pitched down slightly, stretched into a hovering cloud.",
   "global": {
-    "master.gain": 0.379,
+    "master.gain": 0.442,
     "rev.return": 0.9,
     "rev.decay": 11,
     "rev.damp": 0.35,

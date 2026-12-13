@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Additive inharmonic bell spectrum with partial-wise decay (higher partials die first).",
   "global": {
-    "master.gain": 0.725,
+    "master.gain": 0.744,
     "rev.decay": 7
   },
   "layers": [

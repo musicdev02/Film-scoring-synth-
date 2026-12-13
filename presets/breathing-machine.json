@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Blown tube with LFO-driven breath cycles, like a sleeping industrial lung.",
   "global": {
-    "master.gain": 1.127,
+    "master.gain": 1.131,
     "rev.damp": 0.5
   },
   "layers": [

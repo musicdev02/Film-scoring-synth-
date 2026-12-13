@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Dense pad-source grain cloud with randomised pitch and slow scan.",
   "global": {
-    "master.gain": 0.35,
+    "master.gain": 0.369,
     "rev.return": 0.8,
     "rev.decay": 8
   },

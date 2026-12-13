@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Formant-filtered saw choir; vowels drift slowly, Evolve speeds them up.",
   "global": {
-    "master.gain": 0.257,
+    "master.gain": 0.262,
     "rev.return": 0.8,
     "rev.decay": 9
   },

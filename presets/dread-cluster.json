@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Minor-second cluster built into the patch (osc2 a semitone up), dark filter, slow swell.",
   "global": {
-    "master.gain": 0.337,
+    "master.gain": 0.373,
     "rev.return": 0.7,
     "rev.decay": 8,
     "rev.damp": 0.55

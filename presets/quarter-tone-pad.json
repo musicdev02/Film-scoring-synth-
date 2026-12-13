@@ -10,7 +10,7 @@
     "kbm": "! 24 notes per octave\n0\n0\n127\n60\n69\n440.0\n24\n"
   },
   "global": {
-    "master.gain": 0.227,
+    "master.gain": 0.241,
     "rev.return": 0.7,
     "rev.decay": 7,
     "rev.damp": 0.45

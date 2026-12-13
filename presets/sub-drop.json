@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Falling sub-bass drop with downer sweep; ends the trailer beat.",
   "global": {
-    "master.gain": 0.366,
+    "master.gain": 0.129,
     "rev.return": 0.4,
     "rev.decay": 3.5,
     "rev.damp": 0.6,

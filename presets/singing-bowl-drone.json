@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Continuously excited modal bowl; sustained beating overtones.",
   "global": {
-    "master.gain": 0.218,
+    "master.gain": 0.256,
     "rev.return": 0.8,
     "rev.decay": 11,
     "rev.damp": 0.3

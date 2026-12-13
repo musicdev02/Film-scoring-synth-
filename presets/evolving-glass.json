@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Looping multi-stage envelope scans a wavetable while a drifting LFO moves the filter.",
   "global": {
-    "master.gain": 0.509,
+    "master.gain": 0.561,
     "rev.return": 0.8,
     "rev.decay": 9,
     "rev.damp": 0.35,

@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Soft triangle/saw bed with tape saturation; warm and unobtrusive under dialogue.",
   "global": {
-    "master.gain": 0.37,
+    "master.gain": 0.374,
     "rev.return": 0.5,
     "rev.decay": 4.5,
     "rev.damp": 0.6,

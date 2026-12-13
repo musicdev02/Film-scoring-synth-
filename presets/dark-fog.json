@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Brown-noise fog beneath a barely-audible pad, slow random filtering.",
   "global": {
-    "master.gain": 0.609,
+    "master.gain": 0.702,
     "rev.return": 0.8,
     "rev.decay": 12,
     "rev.damp": 0.6

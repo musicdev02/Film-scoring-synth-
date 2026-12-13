@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Clean sine sub with soft saturation for harmonics on small speakers; mono legato glide.",
   "global": {
-    "master.gain": 0.699,
+    "master.gain": 0.238,
     "rev.return": 0.15,
     "rev.decay": 2,
     "rev.damp": 0.7,

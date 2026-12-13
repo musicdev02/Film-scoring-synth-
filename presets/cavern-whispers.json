@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Sample-and-hold formant whispers in a cave; breath noise through moving vowels.",
   "global": {
-    "master.gain": 0.81,
+    "master.gain": 0.754,
     "rev.return": 0.9,
     "rev.decay": 10,
     "pan.depth": 0.3,

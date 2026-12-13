@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Tempo-synced tension riser: length is 16 beats at the master tempo, sweep + noise + tone.",
   "global": {
-    "master.gain": 1.746,
+    "master.gain": 1.761,
     "master.bpm": 120,
     "rev.return": 0.5,
     "rev.decay": 4,

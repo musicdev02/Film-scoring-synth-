@@ -6,7 +6,7 @@
   "author": "FilmSynth",
   "description": "Huge detuned saw braam with pitch-dive onset and filter slam. Hold low notes.",
   "global": {
-    "master.gain": 0.726,
+    "master.gain": 0.718,
     "rev.decay": 5,
     "rev.damp": 0.5,
     "sat.drive": 0.35,
