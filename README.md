@@ -38,7 +38,7 @@ The VST3 build passes Steinberg's `validator` from the VST3 SDK (47 of 47 tests)
 | page | what it does |
 |------|--------------|
 | **Header** | preset name and category, previous / next, live voice count, output level, stereo peak meters |
-| **Browser** | search by name, category or description; category chips; 44 factory presets plus your own (**Save as user preset**, stored in `<data dir>/FilmSynth/Presets`) |
+| **Browser** | search by name, category or description; category chips; 56 factory presets plus your own (**Save as user preset**, stored in `<data dir>/FilmSynth/Presets`) |
 | **Perform** | spectrum analyser with a triggered oscilloscope, the preset's description, the 8 performance macros, and the 6 articulations (also on keyswitches C1 to F1) |
 | **Layers** | one card per layer: mix (level, pan, reverb / delay / chorus sends), filter (type, cutoff, resonance, envelope, drive), amp envelope with a live sketch, and four controls specific to the layer's engine (analog, wavetable, FM, additive, granular, physical, modal, cinematic) |
 | **Effects** | reverb (incl. shimmer and freeze), delay (mode, tempo sync), chorus, drive (mode), master width / bass mono / gain / ceiling |
@@ -114,25 +114,25 @@ environment where this was written, so treat live playback as untested.
 | modulation | ADSR with curve, 6-stage looping envelope, 3 LFOs (12 shapes incl. sample-and-hold, smooth random; tempo sync, fade-in), 16-slot-per-layer mod matrix with 25 sources (velocity, key, aftertouch, mod wheel CC1, expression CC11, slide CC74, pitch bend, random, 8 macros, envelopes, LFOs), "via" scaling and 6 curves, MPE-style per-note expression |
 | film features | 8 macros (Tension, Intensity, Darkness, Space, Motion, Weight, Grit, Evolve); up to 8 layers with key / velocity ranges, own filter and FX sends; CC1 (or velocity) dynamics crossfade pp to ff; 6 keyswitch articulations (sustain, staccato, tremolo, pulsing, swell, bright) as patch variants; mono, legato and glide; sustain pedal; 128-voice pool with oldest / quietest / released-first stealing; arpeggiator (up, down, up-down, random, played, chord) and pulse sequencer with swing, gate, humanise, 16 per-step controls; Scala `.scl` / `.kbm` microtuning and A4 reference |
 | effects | 16-line Hadamard FDN reverb with early reflections and in-loop diffusion (pre-delay, damping, modulation, shimmer, freeze), stereo / ping-pong tempo delay, chorus / ensemble, flanger, phaser, tape / tube / fold / hard / diode saturation (2x oversampled), bitcrusher, 4-band parametric EQ, transient shaper, compressor, auto-pan / tremolo, stereo width with bass mono, lookahead master limiter |
-| presets | 44 factory presets (below), versioned JSON format with validation, exported to `presets/*.json` |
+| presets | 56 factory presets (below), versioned JSON format with validation, exported to `presets/*.json` |
 
 ### Factory presets
 
 | category | presets |
 |----------|---------|
 | Pad | Vast Strings, Glass Cathedral, Aurora Wash, Warm Analog Bed |
-| Choir | Choir of Ghosts |
-| Drone | Abyss Drone, Singing Bowl Drone, Bowed Cello Drone, Breathing Machine |
+| Choir | Choir of Ghosts, Angels Choir, Dark Liturgy |
+| Drone | Abyss Drone, Singing Bowl Drone, Bowed Cello Drone, Breathing Machine, Winter Drone |
 | Braam | Braam Classic, Braam Hybrid Brass, Low Horns |
 | Riser | Riser Four Bars, Reverse Swell, Whoosh Pass |
-| Impact | Impact Boom, Sub Drop, Gong Hit |
-| Texture | Evolving Glass, Granular Cloud, Frozen Choir Grains, Shimmer Freeze |
-| Strings | Pizzicato Strings, Harp Pluck, Sul Pont Violins, Cello Legato Solo |
+| Impact | Impact Boom, Sub Drop, Gong Hit, Trailer Hit Stack, Ocean Impact |
+| Texture | Evolving Glass, Granular Cloud, Frozen Choir Grains, Shimmer Freeze, Rain Glass |
+| Strings | Pizzicato Strings, Harp Pluck, Sul Pont Violins, Cello Legato Solo, Bowed Strings |
 | Percussion | Taiko Hybrid, Metal Percussion, Glitch Stutter |
-| Bass | Sub Cinema, Sub Growl |
-| Arp | Ostinato Strings, Dark Arp, Heartbeat |
-| Bell | Glass Bells, Music Box Ice, Crystal Additive Bells |
-| Tension | Anxiety Bed, Dread Cluster |
+| Bass | Sub Cinema, Sub Growl, Reese Pressure, Sub Pulse |
+| Arp | Ostinato Strings, Dark Arp, Heartbeat, Midnight Ostinato |
+| Bell | Glass Bells, Music Box Ice, Crystal Additive Bells, Temple Bells |
+| Tension | Anxiety Bed, Dread Cluster, Cluster Tension |
 | Dark Ambient | Dark Fog, Cavern Whispers |
 | Microtonal | Quarter-Tone Pad (24-EDO via embedded Scala data) |
 | Hybrid | Trailer Dynamics (3 layers on a CC1 crossfade), FM Brass Hit |

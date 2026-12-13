@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | pending |
 | 14 | Emotional pads, drones and atmospheres | pending |
 | 15 | Rhythmic scoring, ostinatos and humanization | pending |
-| 16 | Create 300+ distinctive professional presets | pending (44 at start) |
+| 16 | Create 300+ distinctive professional presets | **in progress — 56/300** (batch 1 = Iter 10) |
 | 17 | Orchestral integration and mix compatibility | pending |
 | 18 | Real-time optimization and plugin stability | pending |
 | 19 | Composer workflow and musical evaluation | pending |
@@ -115,5 +115,7 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 9 | 02 | W8: PWM square used PolyBLEP at any non-50% duty (`osc/analog.rs::run`) | Coherent-FFT alias (f0 = 1013 bins @48k): pw=0.50 table **−109.9 dB**, pw=0.25 PolyBLEP **−27.9 dB** | Mip-mapped PW-square bank (19 duty steps 0.05–0.95 × 17 mips, FFT-built from the exact duty Fourier series incl. cosine terms; ClassicBank builder generalised to use spec phase), interpolated between adjacent duty tables in the analog osc. Convex mixes of band-limited tables stay within the mip harmonic limit at every duty | pw=0.25 **−108.7 dB**, pw=0.10 −103.6 dB, pw=0.85 −108.9 dB (improvement ~81 dB at pw=0.25). Note: a 5 Hz PW-wobble reading (−5.3 dB) is dominated by legitimate modulation sidebands + block stepping, which this alias ratio cannot separate — static-duty numbers are the alias evidence | **Accepted** — guard test `pwm_square_alias_floor`; all 82 lib tests pass |
 
-Next queue: Phase 16 first preset batch (new cinematic patches designed on the
-improved engine), Phase 02 analog character continued. Full regression at 50.
+| 10 | 16 | Library gaps: Choir had 1 preset, Bass 2, Tension 2; no trailer hit-stack, pulse-sub, bowed-ensemble pad, modal temple bells, pitched-noise rain texture | 44 factory presets (Iter-6 audit) | 12 new presets built on distinct engines/recipes (formant choir ×2, Reese bass w/ PWM tables, pulse-seq sub, 3-layer semitone cluster, cine impact/boom/subdrop stack, reverse+whoosh+boom, bowed waveguide ensemble, wavetable ostinato, modal bowl bells, granular noise rain, additive winter drone), each with macros; exported JSON | All 12 render `--check` clean (no clip/NaN/DC/silence); levels tuned from audition renders (e.g. Midnight Ostinato −37.5→−29.3 dBFS RMS, peak −14→−5.4 dBFS; Dark Liturgy −12.6→−17.0 RMS); factory JSON round-trip + `validate --all` clean; library **44 → 56** | **Accepted** — Phase 16 batch 1 of 300+ programme (`presets/*.json` re-exported, README updated) |
+
+Next queue: Phase 02 analog character continued; more Phase-16 batches;
+Phase 08 envelope attack curvature study. Full regression at iteration 50.
