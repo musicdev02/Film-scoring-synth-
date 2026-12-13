@@ -377,4 +377,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 140 | 16 | Continued breadth past 300: no dune-sea-fourteen/kiln-sixteen/sub-fuzz-sixteen/titan-seventeen/fissure-seventeen/altitude-nineteen/viola-solo-eighteen/tom-nineteen/temple-bell-nineteen/perimeter-twenty/deep-current-nineteen/blockbuster-twenty-four timbres | 501 factory presets | 12 presets: Dune Sea Fourteen Pad, Kiln Sixteen Drone, Sub Fuzz Sixteen Bass, Titan Seventeen Braam, Fissure Seventeen Impact, Altitude Nineteen Riser, Viola Solo Eighteen, Tom Nineteen Percussion, Temple Bell Nineteen, Perimeter Twenty Tension, Deep Current Nineteen, Blockbuster Twenty-Four | All render `--check` clean; categories verified from exported JSON; `validate --all` (513) clean; library **501 → 513** | **Accepted** — Phase 16 batch 39 |
 
-Next queue: iterations 141–149 toward the checkpoint-150 gate (513/300 presets).
+| 141 | 03 | Low-drive SVF alias unverified (below drive 0.12 the tanh runs at base rate; the oversampling threshold was set by the Iter-3 high-drive measurement, not the low-drive floor) | Coherent sines 2968/5892 Hz through VoiceFilter svf_lp at drive 0.05/0.12 (base rate) vs 0.8 (2× OS) | Measured (no code change proposed) | Base-rate floors **−48.1 dB** (0.05) / **−43.5 dB** (0.12) @5892 Hz vs −58.0 oversampled — mild low-drive tanh keeps alias products inaudible; threshold validated | **No code change** — guard test `svf_low_drive_alias` |
+
+Next queue: iterations 142–149 toward the checkpoint-150 gate (513/300 presets).

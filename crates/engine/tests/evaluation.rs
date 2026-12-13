@@ -4425,6 +4425,35 @@ fn unison_spread_decorrelation() {
     );
 }
 
+/// Low-drive SVF alias floor (Phase 03): below the oversampling threshold
+/// (drive <= 0.12) the SVF tanh runs at base rate. Coherent sines through
+/// VoiceFilter svf_lp drive 0.05/0.12 (base rate) vs 0.8 (2x OS, Iter-3
+/// baseline ~-52 dB): alias must stay below guard at 2968/5892 Hz.
+#[test]
+fn svf_low_drive_alias() {
+    use filmsynth_engine::filter::VoiceFilter;
+    let sr = 48000.0f32;
+    let n = 16384usize;
+    for drive in [0.05f32, 0.12, 0.8] {
+        let mut worst = f64::NEG_INFINITY;
+        for k in [1013usize, 2011] {
+            let f0 = k as f32 * sr / n as f32;
+            let mut x: Vec<f32> = (0..n + 4096)
+                .map(|i| (2.0 * std::f32::consts::PI * f0 * i as f32 / sr).sin() * 0.9)
+                .collect();
+            let mut vf = VoiceFilter::default();
+            vf.set(1, 18000.0, 0.0, drive, 0.0, 0.0, sr); // svf_lp wide open
+            for c in x.chunks_mut(64) {
+                vf.process(c);
+            }
+            let db = 10.0 * alias_ratio(&x[4096..], k).log10();
+            println!("W-svflow drive {drive} f0 {f0:.0}Hz alias {db:.1} dB");
+            worst = worst.max(db);
+        }
+        assert!(worst < -35.0, "drive {drive} alias worst {worst} dB");
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
