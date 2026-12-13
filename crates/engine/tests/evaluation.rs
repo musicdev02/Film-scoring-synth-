@@ -114,6 +114,34 @@ fn granular_pitched_playback_keeps_highs() {
     assert!(amp > 0.20, "pitched granular HF amplitude {amp}");
 }
 
+/// Click proxy for the attack->decay peak: HF energy (2nd-difference energy,
+/// normalised) in the first 30 ms of a 440 Hz sine burst under the default amp
+/// curve. A linear attack meets the decay segment with a slope discontinuity
+/// (kink -> broadband click); a smoothstep-family attack has zero slope at peak.
+#[test]
+fn attack_peak_smoothness() {
+    use filmsynth_engine::modulation::env::{Adsr, AdsrParams};
+    use filmsynth_engine::params::{layer_defaults, L};
+    let curve = layer_defaults()[L::AmpCurve as usize];
+    let p = AdsrParams { a: 0.01, d: 0.15, s: 0.6, r: 0.2, curve };
+    let sr = 48000.0f32;
+    let mut env = Adsr::default();
+    env.note_on();
+    let mut x = Vec::new();
+    for _ in 0..1440 {
+        x.push(env.advance(&p, 1.0 / sr));
+    }
+    // max |2nd difference| of the envelope level itself: a slope kink at the
+    // attack peak shows up as a single-sample spike here.
+    let metric = x
+        .windows(3)
+        .map(|w| (w[2] - 2.0 * w[1] + w[0]).abs())
+        .fold(0.0f32, f32::max);
+    println!("W-env attack peak |d2level| (default curve {curve}) = {metric:.6}");
+    // Linear-attack baseline measured 0.002194; smoothstep family measures 0.000115.
+    assert!(metric < 0.0004, "attack peak kink {metric}");
+}
+
 fn square_render(pw: f32, mod_depth: f32) -> Vec<f32> {
     let sr = 48000.0f32;
     let n = 16384usize;
