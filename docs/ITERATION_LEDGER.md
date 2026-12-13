@@ -1,0 +1,103 @@
+# FilmSynth — 2,000-Iteration Sonic Refinement Ledger
+
+Goal: transform FilmSynth into a world-class cinematic synthesizer professional film
+composers would permanently include in scoring templates. Sound quality is the absolute
+highest priority. Benchmarks (for aspiration/measurement, original algorithms only):
+Omnisphere, Zebra, Diva, Pigments, Phase Plant, Heavyocity, Spitfire Audio, SWAM,
+Pianoteq, Valhalla.
+
+Repository: https://github.com/musicdev02/Film-scoring-synth-.git (branch `main`)
+
+## Counting rules (anti-triviality)
+
+An **iteration** is counted only when ALL of the following happen and are recorded here:
+
+1. A specific weakness / hypothesis is identified (with file + measurement or code evidence).
+2. A baseline is established (render/test/metric before the change).
+3. One meaningful experiment is implemented (DSP, preset design with musical intent, or
+   evaluation infrastructure that changes what can be measured).
+4. Results are evaluated with loudness-matched or clearly-noted level differences,
+   deterministic renders, and quantitative metrics (alias floor, THD/HF energy, band
+   energies, crest factor, stereo correlation, RT60, CPU, etc.).
+5. Regression check: relevant test suite passes (full suite every 50 iterations).
+6. The change is accepted or reverted on evidence, and the outcome is documented here.
+
+Trivial edits, repetitive tests, cosmetic changes, and arbitrary parameter variations
+do **not** count. No fabricated listening results: headless metrics are labelled as
+metrics; subjective listening claims are only made when a human actually listens.
+
+Commits: verified improvements are committed and pushed directly to `main` as we go.
+
+## Phases (20 × 100 iterations)
+
+| Phase | Name | Status |
+|-------|------|--------|
+| 01 | DSP audit and audio evaluation infrastructure | **in progress** |
+| 02 | Oscillators, anti-aliasing and analog character | pending |
+| 03 | Nonlinear filters, saturation and oversampling | pending |
+| 04 | Wavetable and spectral synthesis | pending |
+| 05 | FM, additive synthesis and harmonic complexity | pending |
+| 06 | Physical modelling and acoustic realism | pending |
+| 07 | Granular synthesis and organic textures | pending |
+| 08 | Envelopes, modulation and natural movement | pending |
+| 09 | Expressiveness, legato, articulations and dynamics | pending |
+| 10 | Cinematic reverb and spatial depth | pending |
+| 11 | Professional effects and dynamics processing | pending |
+| 12 | Massive controlled bass and braams | pending |
+| 13 | Impacts, risers and hybrid percussion | pending |
+| 14 | Emotional pads, drones and atmospheres | pending |
+| 15 | Rhythmic scoring, ostinatos and humanization | pending |
+| 16 | Create 300+ distinctive professional presets | pending (44 at start) |
+| 17 | Orchestral integration and mix compatibility | pending |
+| 18 | Real-time optimization and plugin stability | pending |
+| 19 | Composer workflow and musical evaluation | pending |
+| 20 | Exhaustive sonic refinement and validation | pending |
+
+## Baseline audit (iteration 0 — before any change)
+
+Repository state at audit start: commit `8df983b` on `main`.
+Codebase: ~18,646 lines of Rust. Engine is zero-dependency ("no unsafe" claimed);
+workspace crates: `engine`, `cli`, `plugin`, `xtask`. 44 factory presets.
+
+### Signal path (verified in code)
+
+`Synth` event queue → arpeggiator/sequencer → voices (128 pool) → per-layer
+osc engine → filter1 → filter2 → amp env/tremolo → pan → 8 layer buses →
+dry chain (saturator 2×OS → bitcrusher → 4-band EQ → transient shaper → flanger →
+phaser → auto-pan → compressor) + chorus/delay/FDN-reverb sends →
+stereo width/bass-mono → master gain → lookahead limiter → DC blocker → clamp/sanitise.
+
+Osc engines: analog (mip-mapped tables + PolyBLEP PWM, ≤8 unison),
+wavetable (12 tables × 16 frames × 9 mips), FM (4-op, 8 algorithms),
+additive (≤64 partials), granular, physical (KS, bowed/blown waveguides, modal),
+cinematic generators (riser/impact/boom/braam/whoosh/sub-drop/glitch/reverse).
+
+### Weaknesses identified by code audit (to be measured, then fixed in order)
+
+| # | Location | Weakness | Planned measurement |
+|---|----------|----------|---------------------|
+| W1 | `osc/noise.rs` + `osc/analog.rs` | One shared `Noise` instance is ticked alternately for L and R. Pink/brown filter state is therefore interleaved between channels: each channel effectively runs at half rate through the shared poles (wrong spectral slope/cutoff), and L/R are cross-correlated instead of independent. White is unaffected statistically. | Per-channel pink-noise spectral slope (expect ≈ −3 dB/oct per channel with independent states; interleaved state deviates), L/R correlation for brown noise. |
+| W2 | `util.rs::fast_tanh` | Rational tanh clamps flat beyond ±3 (input clamped). In the ladder/SVF/saturator drive paths this produces a hard non-smooth saturation knee for hot signals instead of a progressively softer asymptote, adding harsh odd harmonics/aliasing. | Max abs error vs true tanh over −10..10; continuity of derivative at clamp; THD of driven ladder before/after. |
+| W3 | `filter/mod.rs` SVF drive | SVF drive applies `fast_tanh` at base rate **without oversampling** (ladder gets 2× OS when drive > 0.12; SVF never does). Driven SVF generates aliasing harmonics. | Alias-energy ratio (coherent FFT, non-harmonic bins) for driven SVF vs ladder at same drive. |
+| W4 | `fx/dist.rs` diode mode | Negative branch asymptote is ≈ −1.28 vs +1.0 positive: asymmetric gain *and* curvature produce strong even-order distortion plus DC that the small internal DC tracker only partly removes. | DC offset and THD after diode saturation of a sine at several levels. |
+| W5 | `filter/mod.rs::Comb` | Damping coefficient fixed at 0.15 regardless of `res`/cutoff; loop filter is a single fixed one-pole. Karplus-style comb tone therefore cannot darken with height and rings uniformly bright. | Comb impulse decay spectrum vs `res` setting. |
+| W6 | Preset library (44) | Factory presets have hand-set `master.gain` values spanning ~0.26…0.79 with no common loudness reference. Category-to-category level jumps make A/B comparison and template mixing unreliable (a core Phase-17 problem). | Standardised render of every preset (same notes/velocity/length): RMS/peak/crest per preset; spread across the library. |
+| W7 | `cli/analyze.rs` | Analyzer reports peak/RMS/centroid/DC/corr but no band energies, crest factor, or short-term loudness trend; there is no repeatable per-preset audit render. Every later phase needs this. | New `audit` command + deterministic musical test renders; baseline CSV committed. |
+| W8 | `osc/analog.rs::run` | `classic()` bank (OnceLock) fine, but wave selection uses table for saw/square/tri and PolyBLEP only for PWM square; PW modulation at audio rate re-evaluates `square()` per sample with `blep_step` — verify alias floor under *modulated* PW, not only static. | Alias ratio with PW LFO at 5 Hz / 100 Hz. |
+
+### What already looks strong (do not regress)
+
+- Mip-mapped FFT-built tables, alias reportedly < −95 dB (tested, coherent FFT).
+- Cubic Hermite delay reads in modulated delays/reverb (tested −0.6 dB at 0.4·Nyquist).
+- Hadamard FDN reverb with in-loop diffusion, measured RT60 test, freeze/shimmer tests.
+- Deterministic renders, sample-accurate events, voice stealing, limiter ceiling tests.
+- Zero allocation in the audio path after construction (by design).
+
+## Iteration log
+
+| Iteration | Phase | Weakness / hypothesis | Baseline | Experiment | Result | Verdict |
+|-----------|-------|------------------------|----------|------------|--------|---------|
+| 0 | 01 | Full-repo audit (above) | commit `8df983b` | Code audit of all signal paths; inventory of 44 presets / ~18.6k LOC | 8 candidate weaknesses W1–W8 recorded with planned measurements | Audit complete; fixes sequenced by measurement |
+
+Next: run baseline test suite + standardised preset renders (W6/W7 harness),
+then fix W1 (stereo noise) and W2/W3 (saturation/oversampling) with before/after metrics.
