@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | pending |
 | 14 | Emotional pads, drones and atmospheres | pending |
 | 15 | Rhythmic scoring, ostinatos and humanization | pending |
-| 16 | Create 300+ distinctive professional presets | **in progress — 80/300** (batches = Iter 10, 17, 22) |
+| 16 | Create 300+ distinctive professional presets | **in progress — 92/300** (batches = Iter 10, 17, 22, 28) |
 | 17 | Orchestral integration and mix compatibility | pending |
 | 18 | Real-time optimization and plugin stability | pending |
 | 19 | Composer workflow and musical evaluation | pending |
@@ -151,4 +151,7 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 27 | 19 | No committed evidence that the four built-in demo cues still render clean after Iterations 1–26; the macro demo example was broken (Darkness + staccato on a held pad measured **−42.9 dBFS RMS**, near-silent) | Ran `demos/render_demos.sh`: all 11 renders pass `--check`, but `vast-strings-dark-staccato.wav` measured peak −14.6 / RMS −42.9 / centroid 435 Hz vs plain Vast Strings −19.3 RMS / 1371 Hz | Fixed the script example (darkness+space macros only, measured −22.5 RMS / 379 Hz centroid — sustained and dark); added `mono-loss` to `analyze` printout; wrote `docs/DEMO_RENDERS.md` with per-cue measured tables (peaks/RMS/crest/centroid/bands/mono-loss) and honest 'no listening claims' note | All 11 demo/audition renders clean; worst cue mono-loss −0.9 dB; demo pack committed as the Phase-19 evidence baseline | **Accepted** |
 
-Next queue: Phase-16 batch 4; Phase 12/13 refinement. Full regression at 50.
+| 28 | 16 | Phase-12/13/15 depth: library had 1 siren-less braam family member variants, no cannon/ordnance impact, no probability-gated arp or geiger tension, no interface blips | 80 factory presets | 12 presets: Siren Braam (LFO pitch siren layer), Cannon Impact, Wobble Bass (square-LFO filter), Bowed Pad, Granular Drone, Broken Arp (random pattern + prob gates), Hail Percussion (transposed modal glass pulse), Underwater Choir, Harmonic Strings (bow pos 0.5 node), Geiger Tension (prob-gated clicks), Children Choir (gender-shifted formant), Sci-Fi Interface (transposed additive blips) | All render `--check` clean; 3 gains tuned (Broken Arp −36.4→−27.3 RMS, Geiger −31.7→−25.0, Wobble peak −14.8→−11.3 dBFS); `validate --all` (92) clean; library **80 → 92** | **Accepted** — Phase 16 batch 4 |
+
+Next queue: Phase-12 braam/bass refinement measurement; Phase-16 batch 5.
+Full regression at 50.
