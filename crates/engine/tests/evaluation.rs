@@ -4197,7 +4197,7 @@ fn additive_spectrum_harmonics() {
                 _ => 0.0,
             },
             _ => {
-                if h % 2 == 1 || h % 5 == 0 {
+                if h % 2 == 1 || h.is_multiple_of(5) {
                     hf.powf(-0.7)
                 } else {
                     0.0
@@ -4315,7 +4315,7 @@ fn pingpong_echo_law() {
         sat: 0.0,
     };
     let n = 240000usize;
-    let (mut il, mut ir) = (vec![0.0f32; n], vec![0.0f32; n]);
+    let (mut il, ir) = (vec![0.0f32; n], vec![0.0f32; n]);
     il[96000] = 1.0; // impulse at 2.0 s, after the 150 ms slew settles
     let (mut ol, mut or) = (vec![0.0f32; n], vec![0.0f32; n]);
     for c in (0..n).step_by(64) {
@@ -4339,11 +4339,11 @@ fn pingpong_echo_law() {
     };
     let t0 = 96000usize;
     let (p1, a1) = peak_at(&ol, t0 + 12000);
-    let (p1r, a1r) = peak_at(&or, t0 + 12000);
+    let (_p1r, a1r) = peak_at(&or, t0 + 12000);
     let (p2, a2) = peak_at(&or, t0 + 24000);
-    let (p2l, a2l) = peak_at(&ol, t0 + 24000);
+    let (_p2l, a2l) = peak_at(&ol, t0 + 24000);
     let (p3, a3) = peak_at(&ol, t0 + 36000);
-    let (p3r, a3r) = peak_at(&or, t0 + 36000);
+    let (_p3r, a3r) = peak_at(&or, t0 + 36000);
     println!(
         "W-pingpong echoes: L@{p1} amp {a1:.3} (R leak {a1r:.3}) | R@{p2} amp {a2:.3} (L leak {a2l:.3}) | L@{p3} amp {a3:.3} (R leak {a3r:.3})"
     );
