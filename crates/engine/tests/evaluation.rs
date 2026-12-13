@@ -4163,6 +4163,86 @@ fn eq_q_bandwidth_law() {
     }
 }
 
+/// Additive spectrum harmonic law (Phase 05): with tilt/odd/ripple/decay
+/// at neutral, partial ratios must equal base_amp(spectrum,h): saw 1/h,
+/// square odd-only 1/h, organ table, glass odd-or-mult5 h^-0.7. Coherent
+/// FFT at bin-exact f0, partials 1..12 within 3%.
+#[test]
+fn additive_spectrum_harmonics() {
+    use filmsynth_engine::osc::additive::{AddOsc, AddParams};
+    let sr = 48000.0f32;
+    let n = 16384usize;
+    let k0 = 100usize;
+    let f0 = k0 as f32 * sr / n as f32;
+    let expect = |spectrum: usize, h: usize| -> f64 {
+        let hf = h as f64;
+        match spectrum {
+            0 => 1.0 / hf,
+            1 => {
+                if h % 2 == 1 {
+                    1.0 / hf
+                } else {
+                    0.0
+                }
+            }
+            2 => match h {
+                1 => 1.0,
+                2 => 0.8,
+                3 => 0.6,
+                4 => 0.5,
+                6 => 0.45,
+                8 => 0.4,
+                10 => 0.3,
+                12 => 0.25,
+                _ => 0.0,
+            },
+            _ => {
+                if h % 2 == 1 || h % 5 == 0 {
+                    hf.powf(-0.7)
+                } else {
+                    0.0
+                }
+            }
+        }
+    };
+    for spectrum in [0usize, 1, 2, 5] {
+        let mut o = AddOsc::default();
+        let p = AddParams {
+            f0,
+            partials: 16,
+            spectrum,
+            tilt: 0.0,
+            odd: 0.0,
+            stretch: 0.0,
+            decay: 0.0,
+            time: 3.0,
+            ripple: 0.0,
+            ripple_rate: 0.3,
+            ripple_size: 8.0,
+            sr,
+        };
+        let mut x = vec![0.0f32; n + 8192];
+        for c in (0..x.len()).step_by(64) {
+            let e = (c + 64).min(x.len());
+            o.render(&p, &mut x[c..e]);
+        }
+        let sp = filmsynth_engine::util::magnitude_spectrum_rect(&x[8192..]);
+        for h in 1..=12usize {
+            let meas = sp[k0 * h] / sp[k0].max(1e-18);
+            let exp = expect(spectrum, h);
+            println!("W-add spec{spectrum} h{h}: meas {meas:.4} expect {exp:.4}");
+            if exp == 0.0 {
+                assert!(meas < 0.01, "spec {spectrum} h{h} should be absent: {meas}");
+            } else {
+                assert!(
+                    (meas / exp - 1.0).abs() < 0.03,
+                    "spec {spectrum} h{h}: {meas} vs {exp}"
+                );
+            }
+        }
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

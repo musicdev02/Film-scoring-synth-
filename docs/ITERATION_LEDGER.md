@@ -365,4 +365,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 134 | 16 | Continued breadth past 300: no dune-sea-twelve/kiln-fourteen/sub-fuzz-fourteen/titan-fifteen/fissure-fifteen/altitude-seventeen/viola-solo-sixteen/tom-seventeen/temple-bell-seventeen/perimeter-eighteen/deep-current-seventeen/blockbuster-twenty-two timbres | 477 factory presets | 12 presets: Dune Sea Twelve Pad, Kiln Fourteen Drone, Sub Fuzz Fourteen Bass, Titan Fifteen Braam, Fissure Fifteen Impact, Altitude Seventeen Riser, Viola Solo Sixteen, Tom Seventeen Percussion, Temple Bell Seventeen, Perimeter Eighteen Tension, Deep Current Seventeen, Blockbuster Twenty-Two | All render `--check` clean; categories verified from exported JSON; `validate --all` (489) clean; library **477 → 489** | **Accepted** — Phase 16 batch 37 |
 
-Next queue: iterations 135–149 toward the checkpoint-150 gate (489/300 presets).
+| 135 | 05 | Additive spectrum harmonic amplitudes unverified (stretch/decay were measured; the base per-spectrum partial tables — saw/square/organ/glass — had no end-to-end check) | Coherent FFT partial ratios 1–12 at neutral tilt/odd/ripple/decay for spectra 0/1/2/5 vs `base_amp` tables | Measured (no code change proposed) | Ratios match tables **to 4 decimal places** at all 48 probes (including exact zeros for square even partials and organ gaps) | **No code change** — guard test `additive_spectrum_harmonics` |
+
+Next queue: iterations 136–149 toward the checkpoint-150 gate (489/300 presets).
