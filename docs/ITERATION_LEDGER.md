@@ -329,4 +329,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 116 | 09 | Velocity curve shape verified only at endpoints (Iter 19 range test); a hidden exponent would warp mid-velocity playing feel everywhere | Full curve at vel_sens 0.95 (default) and 0.5, vel 16…127 through Synth vs linear model (1−vs)+vs·vel/127 | Measured (no code change proposed) | Matches model within **0.01 dB** at all 16 points on both curves | **No code change** — guard test `velocity_curve_midlaw` |
 
-Next queue: iterations 117–149 toward the checkpoint-150 gate (441/300 presets).
+| 117 | 11 | Transient-shaper amount law unverified (bypass click was fixed in Iter 34, but attack/sustain gains vs the ±1 params were never measured — a scale error would make the control useless or explosive) | Burst train (attack 0/+1) and level-drop tail (sustain ±1) through `TransientShaper` vs unity baseline | Measured (no code change proposed) | Attack+1 burst gain **3.93×** (≈+12 dB clamp as designed from fast/slow env difference), attack 0 = 1.00×; sustain+1 tail **2.23×**, sustain−1 **0.46×** — symmetric, clamped, as designed | **No code change** — guard test `transient_shaper_law` |
+
+Next queue: Phase-16 batch 34; iterations 118–149 toward checkpoint 150.

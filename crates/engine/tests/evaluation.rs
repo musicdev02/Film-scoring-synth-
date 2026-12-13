@@ -3294,6 +3294,64 @@ fn velocity_curve_midlaw() {
     }
 }
 
+/// Transient shaper law (Phase 11): attack=+1 must boost burst onsets by
+/// >2.5x (fast/slow env difference drives up to +12 dB clamp, 3 ms smoothing),
+/// sustain=+1 must lift the post-drop tail >1.7x, sustain=-1 must pull it
+/// below 0.7x. Burst train + level-drop probes through TransientShaper.
+#[test]
+fn transient_shaper_law() {
+    use filmsynth_engine::fx::dynamics::TransientShaper;
+    let sr = 48000.0f32;
+    // --- attack: bursts 50ms on / 450ms off, sine 440 amp 0.5 ---
+    let run_bursts = |attack: f32| -> f32 {
+        let mut ts = TransientShaper::new(sr);
+        let n = 96000usize; // 2 s
+        let mut l: Vec<f32> = (0..n)
+            .map(|i| {
+                let t = i as f32 / sr;
+                let gate = if t % 0.5 < 0.05 { 1.0 } else { 0.0 };
+                (2.0 * std::f32::consts::PI * 440.0 * t).sin() * 0.5 * gate
+            })
+            .collect();
+        let mut r = l.clone();
+        for c in (0..n).step_by(64) {
+            ts.process(attack, 0.0, &mut l[c..c + 64], &mut r[c..c + 64]);
+        }
+        // peak in first 15 ms of the burst starting at 1.0 s
+        let a = 48000 + 96;
+        l[a..a + 720].iter().fold(0.0f32, |m, v| m.max(v.abs())) / 0.5
+    };
+    let g0 = run_bursts(0.0);
+    let g1 = run_bursts(1.0);
+    println!("W-transient attack0 gain {g0:.2}x, attack1 gain {g1:.2}x");
+    assert!((g0 - 1.0).abs() < 0.05, "attack0 must be unity-ish {g0}");
+    assert!(g1 > 2.5 && g1 < 4.2, "attack1 burst gain {g1}");
+    // --- sustain: amp 0.5 for 2 s, then 0.1; RMS 100-250 ms after drop ---
+    let run_drop = |sustain: f32| -> f32 {
+        let mut ts = TransientShaper::new(sr);
+        let n = 144000usize;
+        let mut l: Vec<f32> = (0..n)
+            .map(|i| {
+                let amp = if i < 96000 { 0.5 } else { 0.1 };
+                (2.0 * std::f32::consts::PI * 440.0 * i as f32 / sr).sin() * amp
+            })
+            .collect();
+        let mut r = l.clone();
+        for c in (0..n).step_by(64) {
+            ts.process(0.0, sustain, &mut l[c..c + 64], &mut r[c..c + 64]);
+        }
+        let seg = &l[96000 + 4800..96000 + 12000];
+        ((seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt()
+            * std::f32::consts::SQRT_2)
+            / 0.1
+    };
+    let s_pos = run_drop(1.0);
+    let s_neg = run_drop(-1.0);
+    println!("W-transient sustain+1 tail gain {s_pos:.2}x, sustain-1 {s_neg:.2}x");
+    assert!(s_pos > 1.7 && s_pos < 4.0, "sustain+1 tail {s_pos}");
+    assert!(s_neg < 0.7 && s_neg > 0.2, "sustain-1 tail {s_neg}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
