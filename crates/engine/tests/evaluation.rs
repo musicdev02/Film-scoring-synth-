@@ -5263,6 +5263,37 @@ fn fm_meansquare_law() {
     }
 }
 
+/// LFO rate accuracy at extremes (Phase 08): upward zero-crossing counts
+/// over long simulated runs at rate 0.1 Hz (100 s, dt=0.01), 7.77 Hz and
+/// 20 Hz (42,000+ ticks each) must match rate*T within 1 crossing.
+#[test]
+fn lfo_rate_accuracy() {
+    use filmsynth_engine::modulation::lfo::Lfo;
+    let count = |rate: f32, dt: f32, ticks: usize| -> usize {
+        let mut l = Lfo::new(1);
+        l.reset(0.0, 1);
+        let (mut prev, mut up) = (0.0f32, 0usize);
+        for _ in 0..ticks {
+            let v = l.tick(0, rate, dt, 0.0, true);
+            if prev < 0.0 && v >= 0.0 {
+                up += 1;
+            }
+            prev = v;
+        }
+        up
+    };
+    for (rate, dt, ticks) in [
+        (0.1f32, 0.01f32, 10000usize),
+        (7.77, 1.0 / 48000.0, 48000),
+        (20.0, 1.0 / 48000.0, 96000),
+    ] {
+        let expect = (rate as f64 * dt as f64 * ticks as f64).round() as i64;
+        let got = count(rate, dt, ticks) as i64;
+        println!("W-lfo rate {rate}Hz: crossings {got} (expect {expect})");
+        assert!((got - expect).abs() <= 1, "rate {rate}: {got} vs {expect}");
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

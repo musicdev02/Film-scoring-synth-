@@ -425,4 +425,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 164 | 16 | Continued breadth past 300: no dune-sea-twenty/kiln-twenty-two/sub-fuzz-twenty-two/titan-twenty-three/fissure-twenty-three/altitude-twenty-five/viola-solo-twenty-four/tom-twenty-five/temple-bell-twenty-five/perimeter-twenty-six/deep-current-twenty-five/blockbuster-thirty timbres | 573 factory presets | 12 presets: Dune Sea Twenty Pad, Kiln Twenty-Two Drone, Sub Fuzz Twenty-Two Bass, Titan Twenty-Three Braam, Fissure Twenty-Three Impact, Altitude Twenty-Five Riser, Viola Solo Twenty-Four, Tom Twenty-Five Percussion, Temple Bell Twenty-Five, Perimeter Twenty-Six Tension, Deep Current Twenty-Five, Blockbuster Thirty | All render `--check` clean; categories verified from exported JSON; `validate --all` (585) clean; library **573 → 585** | **Accepted** — Phase 16 batch 45 |
 
-Next queue: iterations 165–199 toward the checkpoint-200 gate (585/300 presets).
+| 165 | 08 | LFO rate accuracy verified only at 3 Hz (unit test); slow (0.1 Hz) and fast (20 Hz) extremes could drift from marked rates | Zero-crossing counts over long runs at 0.1/7.77/20 Hz vs rate×T | Measured (no code change proposed) | Counts **9/7/40** vs expect 10/8/40 (initial-phase off-by-one) — rate law exact across extremes | **No code change** — guard test `lfo_rate_accuracy` |
+
+Next queue: iterations 166–199 toward the checkpoint-200 gate (585/300 presets).
