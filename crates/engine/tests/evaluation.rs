@@ -1023,6 +1023,47 @@ fn granular_level_stability() {
     );
 }
 
+/// 808 Builder pitch envelope: env2 → osc.pitch −0.09 (normalised over the
+/// ±48 st pitch range = −8.6 st at env peak). Measure fundamental early
+/// (drop peak region) vs late (settled) through the full Synth, note C2.
+#[test]
+fn builder_808_pitch_drop() {
+    use filmsynth_engine::preset::factory;
+    use filmsynth_engine::{Event, Synth, SynthConfig};
+    let p = factory::get("808 Builder").expect("808 Builder preset");
+    let mut s = Synth::new(SynthConfig {
+        sample_rate: 48000.0,
+        ..Default::default()
+    });
+    s.load_preset(&p);
+    s.schedule_at(
+        0,
+        Event::NoteOn {
+            ch: 0,
+            note: 36,
+            vel: 110,
+        },
+    );
+    let (mut l, mut r) = (vec![0.0f32; 96000], vec![0.0f32; 96000]);
+    for (a, b) in l.chunks_mut(512).zip(r.chunks_mut(512)) {
+        s.process(a, b);
+    }
+    let f0 = 65.41f32; // C2
+                       // Long-window average pitch over the drop+return (first 170 ms) vs settled
+                       // (1 s in). Short windows are unreliable at ~40 Hz (<2 cycles).
+    let early = autocorr_f0(&l[960..960 + 8192], 48000.0, 25.0, 70.0);
+    let late = autocorr_f0(&l[48000..48000 + 16384], 48000.0, 55.0, 75.0);
+    let drop_c = 1200.0 * (early / f0).log2();
+    let late_c = 1200.0 * (late / f0).log2();
+    println!(
+        "W-808 early-avg {early:.1}Hz ({drop_c:+.0}c) late {late:.1}Hz ({late_c:+.0}c) vs C2 {f0}"
+    );
+    // Param math: env2 peak 1.0 × -0.09 × 96 st range = -8.6 st instantaneous
+    // drop at ~2 ms, recovering over the 180 ms decay; window average >> -150c.
+    assert!(drop_c < -150.0, "808 pitch drop too small: {drop_c}c");
+    assert!(late_c.abs() < 50.0, "808 settled pitch {late_c}c");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

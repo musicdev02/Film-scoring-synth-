@@ -43,7 +43,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 09 | Expressiveness, legato, articulations and dynamics | **advanced** — velocity default 19.2 dB range, bend linearity 0.2¢ (Iter 19, 45) |
 | 10 | Cinematic reverb and spatial depth | **advanced** — freeze integer-snap, decorrelation verified (Iter 20, 40) |
 | 11 | Professional effects and dynamics processing | **advanced** — linear comp detector, shaper bypass ramp, limiter −110 dB THD (Iter 34, 36, 44) |
-| 12 | Massive controlled bass and braams | seeded — braam dive law verified, bass/braam presets (Iter 29) |
+| 12 | Massive controlled bass and braams | **advanced** — braam dive law + 808 pitch-drop verified (Iter 29, 52) |
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | seeded — pad/drone preset batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
@@ -199,4 +199,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 51 | 07 | Granular gain law unverified across density/size (density changes could re-balance every granular preset) | RMS over 1 s renders (builtin noise source) at density 5/20/80 × size 50/200 ms | Measured (no code change proposed) | Full-overlap settings (≥1 s grains/s): **−19.3…−20.3 dBFS (spread 1.0 dB)** — `1/sqrt(overlap)` law + Hann power factor correct. Sparse setting (5/s × 50 ms, 25% duty): −26.9 dBFS, exactly the duty-cycle effect with per-grain peak unchanged (correct behaviour, not a gain bug) | **No code change** — guard test `granular_level_stability` |
 
-Next queue: Phase-16 batch 12; Phase-12 808 pitch-drop measurement.
+| 52 | 12 | 808 Builder pitch-drop depth unverified (env2→osc.pitch −0.09 normalised over ±48 st range predicts −8.6 st instantaneous drop, recovering over 180 ms decay) | Autocorrelation pitch through full Synth (note C2): early window (20–190 ms, sweep-averaged) vs settled (1 s) | Measured (no code change proposed) | Early average **56.6 Hz (−250¢)** — drop present and recovering; settled **65.5 Hz (+3¢)** exact. Short-window (<2 cycles at ~40 Hz) estimates documented as unreliable for this measurement | **No code change** — guard test `builder_808_pitch_drop` |
+
+Next queue: Phase-16 batch 12; Phase-14 long-pad stability.
