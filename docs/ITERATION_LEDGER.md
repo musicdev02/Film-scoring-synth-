@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **target crossed — 357/300** (26 batches, latest = Iter 83; +1 orphan registered Iter 76) |
+| 16 | Create 300+ distinctive professional presets | **target crossed — 369/300** (27 batches, latest = Iter 87; +1 orphan registered Iter 76) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -269,4 +269,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 86 | 09 | CC11 expression curve/step response unverified (default value, linearity, smoothing time all affect every CC11-driven preset) | Settled RMS ratios at CC 0/32/64/96/127 + 127→32 step t90 through full Synth | Measured (no code change proposed) | Default = unity (no-CC render = CC127 within 2%); settled ratios **0.000/0.252/0.504/0.756/1.000** vs linear theory exact; step t90 ≈30 ms (10 ms TC chunk smoothing + window quantization) | **No code change** — guard test `expression_cc11_curve` |
 
-Next queue: Phase-16 batch 27; iterations 87–99 toward checkpoint 100.
+| 87 | 16 | Continued breadth past 300: no dune-sea-two/kiln-four/sub-fuzz-four/titan-five/fissure-five/altitude-seven/viola-solo-six/tom-seven/temple-bell-seven/perimeter-eight/deep-current-seven/blockbuster-twelve timbres | 357 factory presets | 12 presets: Dune Sea Two Pad, Kiln Four Drone, Sub Fuzz Four Bass, Titan Five Braam, Fissure Five Impact, Altitude Seven Riser, Viola Solo Six, Tom Seven Percussion, Temple Bell Seven, Perimeter Eight Tension, Deep Current Seven, Blockbuster Twelve. (Registration initially duplicated batch-26's dune_meadow_pad() entry instead of dune_sea_two_pad() — caught by uniqueness test + duplicate scan, corrected) | All render `--check` clean; 2 gains tuned (Deep Current Seven −13.5→−16.1 RMS, Altitude Five carryover verified); `validate --all` (369) clean; library **357 → 369** | **Accepted** — Phase 16 batch 27 |
+
+Next queue: iterations 88–99 toward the checkpoint-100 regression gate (369/300 presets).
