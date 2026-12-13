@@ -1,0 +1,198 @@
+{
+  "format": "filmsynth-preset",
+  "version": 1,
+  "name": "31-EDO Bells",
+  "category": "Microtonal",
+  "author": "FilmSynth",
+  "description": "FM bells in 31-tone equal temperament via Scala data: every third of a tone accounted for.",
+  "tuning": {
+    "scl": "! 31edo.scl\n31 tone equal temperament\n31\n38.70968\n77.41936\n116.12904\n154.83871\n193.54839\n232.25807\n270.96774\n309.67743\n348.38708\n387.09677\n425.80646\n464.51614\n503.22580\n541.93549\n580.64514\n619.35486\n658.06451\n696.77417\n735.48389\n774.19354\n812.90320\n851.61292\n890.32257\n929.03229\n967.74194\n1006.45160\n1045.16125\n1083.87097\n1122.58069\n1161.29028\n2/1\n",
+    "kbm": "! 31 notes per octave\n0\n0\n127\n60\n69\n440.0\n31\n"
+  },
+  "global": {
+    "master.gain": 0.46,
+    "rev.return": 0.8,
+    "rev.decay": 8,
+    "rev.damp": 0.35,
+    "rev.shimmer": 0.2
+  },
+  "layers": [
+    {
+      "name": "31-EDO FM Bell",
+      "params": {
+        "layer.send_rev": 0.55,
+        "osc.mode": "fm",
+        "fm.algo": "twin",
+        "fm.ratio2": 3.5,
+        "fm.ratio4": 8.9,
+        "fm.level2": 0.5,
+        "fm.dec2": 3,
+        "fm.sus2": 0.15,
+        "amp.a": 0.003,
+        "amp.d": 1.8,
+        "amp.s": 0.15,
+        "amp.r": 3
+      },
+      "mod": []
+    }
+  ],
+  "macro_map": [
+    {
+      "macro": "tension",
+      "layer": "all",
+      "param": "osc.detune",
+      "amount": 0.25
+    },
+    {
+      "macro": "tension",
+      "layer": "all",
+      "param": "f1.res",
+      "amount": 0.22
+    },
+    {
+      "macro": "tension",
+      "layer": "all",
+      "param": "f1.cutoff",
+      "amount": 0.06
+    },
+    {
+      "macro": "tension",
+      "layer": "all",
+      "param": "trem.depth",
+      "amount": 0.12
+    },
+    {
+      "macro": "intensity",
+      "layer": "all",
+      "param": "layer.level",
+      "amount": 0.12
+    },
+    {
+      "macro": "intensity",
+      "layer": "all",
+      "param": "f1.cutoff",
+      "amount": 0.16
+    },
+    {
+      "macro": "intensity",
+      "layer": "all",
+      "param": "f1.drive",
+      "amount": 0.25
+    },
+    {
+      "macro": "intensity",
+      "layer": "global",
+      "param": "sat.drive",
+      "amount": 0.12
+    },
+    {
+      "macro": "darkness",
+      "layer": "all",
+      "param": "f1.cutoff",
+      "amount": -0.38
+    },
+    {
+      "macro": "darkness",
+      "layer": "all",
+      "param": "f1.res",
+      "amount": -0.05
+    },
+    {
+      "macro": "space",
+      "layer": "global",
+      "param": "rev.return",
+      "amount": 0.25
+    },
+    {
+      "macro": "space",
+      "layer": "global",
+      "param": "rev.decay",
+      "amount": 0.25
+    },
+    {
+      "macro": "space",
+      "layer": "all",
+      "param": "layer.send_rev",
+      "amount": 0.3
+    },
+    {
+      "macro": "space",
+      "layer": "global",
+      "param": "dly.return",
+      "amount": 0.1
+    },
+    {
+      "macro": "motion",
+      "layer": "all",
+      "param": "lfo1.rate",
+      "amount": 0.1
+    },
+    {
+      "macro": "motion",
+      "layer": "all",
+      "param": "trem.depth",
+      "amount": 0.2
+    },
+    {
+      "macro": "motion",
+      "layer": "global",
+      "param": "chorus.return",
+      "amount": 0.15
+    },
+    {
+      "macro": "motion",
+      "layer": "global",
+      "param": "pan.depth",
+      "amount": 0.25
+    },
+    {
+      "macro": "weight",
+      "layer": "global",
+      "param": "eq1.gain",
+      "amount": 0.28
+    },
+    {
+      "macro": "weight",
+      "layer": "all",
+      "param": "a.sub",
+      "amount": 0.35
+    },
+    {
+      "macro": "grit",
+      "layer": "all",
+      "param": "f1.drive",
+      "amount": 0.4
+    },
+    {
+      "macro": "grit",
+      "layer": "global",
+      "param": "sat.drive",
+      "amount": 0.4
+    },
+    {
+      "macro": "grit",
+      "layer": "global",
+      "param": "bit.mix",
+      "amount": 0.25
+    },
+    {
+      "macro": "evolve",
+      "layer": "all",
+      "param": "wt.pos",
+      "amount": 0.5
+    },
+    {
+      "macro": "evolve",
+      "layer": "all",
+      "param": "gr.pos",
+      "amount": 0.5
+    },
+    {
+      "macro": "evolve",
+      "layer": "all",
+      "param": "lfo2.rate",
+      "amount": 0.08
+    }
+  ]
+}
+

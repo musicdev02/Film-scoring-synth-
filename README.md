@@ -38,7 +38,7 @@ The VST3 build passes Steinberg's `validator` from the VST3 SDK (47 of 47 tests)
 | page | what it does |
 |------|--------------|
 | **Header** | preset name and category, previous / next, live voice count, output level, stereo peak meters |
-| **Browser** | search by name, category or description; category chips; 104 factory presets plus your own (**Save as user preset**, stored in `<data dir>/FilmSynth/Presets`) |
+| **Browser** | search by name, category or description; category chips; 116 factory presets plus your own (**Save as user preset**, stored in `<data dir>/FilmSynth/Presets`) |
 | **Perform** | spectrum analyser with a triggered oscilloscope, the preset's description, the 8 performance macros, and the 6 articulations (also on keyswitches C1 to F1) |
 | **Layers** | one card per layer: mix (level, pan, reverb / delay / chorus sends), filter (type, cutoff, resonance, envelope, drive), amp envelope with a live sketch, and four controls specific to the layer's engine (analog, wavetable, FM, additive, granular, physical, modal, cinematic) |
 | **Effects** | reverb (incl. shimmer and freeze), delay (mode, tempo sync), chorus, drive (mode), master width / bass mono / gain / ceiling |
@@ -114,28 +114,28 @@ environment where this was written, so treat live playback as untested.
 | modulation | ADSR with curve, 6-stage looping envelope, 3 LFOs (12 shapes incl. sample-and-hold, smooth random; tempo sync, fade-in), 16-slot-per-layer mod matrix with 25 sources (velocity, key, aftertouch, mod wheel CC1, expression CC11, slide CC74, pitch bend, random, 8 macros, envelopes, LFOs), "via" scaling and 6 curves, MPE-style per-note expression |
 | film features | 8 macros (Tension, Intensity, Darkness, Space, Motion, Weight, Grit, Evolve); up to 8 layers with key / velocity ranges, own filter and FX sends; CC1 (or velocity) dynamics crossfade pp to ff; 6 keyswitch articulations (sustain, staccato, tremolo, pulsing, swell, bright) as patch variants; mono, legato and glide; sustain pedal; 128-voice pool with oldest / quietest / released-first stealing; arpeggiator (up, down, up-down, random, played, chord) and pulse sequencer with swing, gate, humanise, 16 per-step controls; Scala `.scl` / `.kbm` microtuning and A4 reference |
 | effects | 16-line Hadamard FDN reverb with early reflections and in-loop diffusion (pre-delay, damping, modulation, shimmer, freeze), stereo / ping-pong tempo delay, chorus / ensemble, flanger, phaser, tape / tube / fold / hard / diode saturation (2x oversampled), bitcrusher, 4-band parametric EQ, transient shaper, compressor, auto-pan / tremolo, stereo width with bass mono, lookahead master limiter |
-| presets | 104 factory presets (below), versioned JSON format with validation, exported to `presets/*.json` |
+| presets | 116 factory presets (below), versioned JSON format with validation, exported to `presets/*.json` |
 
 ### Factory presets
 
 | category | presets |
 |----------|---------|
-| Pad | Vast Strings, Glass Cathedral, Aurora Wash, Warm Analog Bed, Northern Pad, Bowed Pad, Vox Pad |
-| Choir | Choir of Ghosts, Angels Choir, Dark Liturgy, Children Choir |
-| Drone | Abyss Drone, Singing Bowl Drone, Bowed Cello Drone, Breathing Machine, Winter Drone, Subharmonic Drone, Granular Drone, Factory Drone |
+| Pad | Vast Strings, Glass Cathedral, Aurora Wash, Warm Analog Bed, Northern Pad, Bowed Pad, Vox Pad, Cloud Strings Pad |
+| Choir | Choir of Ghosts, Angels Choir, Dark Liturgy, Children Choir, Monks Chant |
+| Drone | Abyss Drone, Singing Bowl Drone, Bowed Cello Drone, Breathing Machine, Winter Drone, Subharmonic Drone, Granular Drone, Factory Drone, String Drone |
 | Braam | Braam Classic, Braam Hybrid Brass, Low Horns, Minor Braam Stack, Lyrical Horn Braam, Siren Braam, Tuba Braam |
-| Riser | Riser Four Bars, Reverse Swell, Whoosh Pass, Darker Riser, Shepard Riser, Jet Riser |
+| Riser | Riser Four Bars, Reverse Swell, Whoosh Pass, Darker Riser, Shepard Riser, Jet Riser, Sub Riser |
 | Impact | Impact Boom, Sub Drop, Gong Hit, Trailer Hit Stack, Ocean Impact, Iron Impact, Cannon Impact, Glass Smash |
 | Texture | Evolving Glass, Granular Cloud, Frozen Choir Grains, Shimmer Freeze, Rain Glass, Reverse Bells, Underwater Choir, Vinyl Texture |
 | Strings | Pizzicato Strings, Harp Pluck, Sul Pont Violins, Cello Legato Solo, Bowed Strings, Col Legno, Tremolo Strings, Harmonic Strings, Viola Solo |
-| Percussion | Taiko Hybrid, Metal Percussion, Glitch Stutter, War Drums, Taiko Roll, Hail Percussion, Anvil Percussion |
-| Bass | Sub Cinema, Sub Growl, Reese Pressure, Sub Pulse, Growl Bass, Foghorn Bass, Wobble Bass, 808 Builder |
+| Percussion | Taiko Hybrid, Metal Percussion, Glitch Stutter, War Drums, Taiko Roll, Hail Percussion, Anvil Percussion, Frame Drum |
+| Bass | Sub Cinema, Sub Growl, Reese Pressure, Sub Pulse, Growl Bass, Foghorn Bass, Wobble Bass, 808 Builder, Fuzz Bass |
 | Arp | Ostinato Strings, Dark Arp, Heartbeat, Midnight Ostinato, Clockwork Ostinato, Broken Arp |
 | Bell | Glass Bells, Music Box Ice, Crystal Additive Bells, Temple Bells, Wind Chimes, Carillon, Glockenspiel |
-| Tension | Anxiety Bed, Dread Cluster, Cluster Tension, Alarm Cluster, MRI Machine, Geiger Tension, Dental Drill |
-| Dark Ambient | Dark Fog, Cavern Whispers, Void Choir Drone, Sunken Bells |
-| Microtonal | Quarter-Tone Pad (24-EDO via embedded Scala data), 19-EDO Pad |
-| Hybrid | Trailer Dynamics (3 layers on a CC1 crossfade), FM Brass Hit, Orchestral Hit, Hybrid Trailer Pulse, Sci-Fi Interface, Score Starter |
+| Tension | Anxiety Bed, Dread Cluster, Cluster Tension, Alarm Cluster, MRI Machine, Geiger Tension, Dental Drill, Klaxon Tension |
+| Dark Ambient | Dark Fog, Cavern Whispers, Void Choir Drone, Sunken Bells, Cave Drone, Night Forest |
+| Microtonal | Quarter-Tone Pad (24-EDO via embedded Scala data), 19-EDO Pad, 31-EDO Bells, Just Drone (just intonation) |
+| Hybrid | Trailer Dynamics (3 layers on a CC1 crossfade), FM Brass Hit, Orchestral Hit, Hybrid Trailer Pulse, Sci-Fi Interface, Score Starter, Opera Trailer |
 
 Macros are at 0 when a preset loads, so each patch sounds as authored; raising a macro moves the
 patch toward the named character. Keyswitches live at note 24 (+ articulation index) by default

@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | pending |
 | 14 | Emotional pads, drones and atmospheres | pending |
 | 15 | Rhythmic scoring, ostinatos and humanization | pending |
-| 16 | Create 300+ distinctive professional presets | **in progress — 104/300** (batches = Iter 10, 17, 22, 28, 30) |
+| 16 | Create 300+ distinctive professional presets | **in progress — 116/300** (batches = Iter 10, 17, 22, 28, 30, 32) |
 | 17 | Orchestral integration and mix compatibility | pending |
 | 18 | Real-time optimization and plugin stability | pending |
 | 19 | Composer workflow and musical evaluation | pending |
@@ -159,4 +159,7 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 31 | 18 | Post-Alarm CPU scan of batch-4/5 pulse presets: Dental Drill was the outlier at **147% CPU** (16 voices, within-scan ranking; all others ≤52%) — its 1/16T step (67 ms) was shorter than its envelope life (235 ms), stacking ~3.5× overlapping voices | Scan: Dental Drill 147%, Anvil 48%, Sci-Fi 49%, Score Starter 52%, Taiko Roll 49%, others ≤40% | Preset fit: arp rate 1/16T → dotted-16th (150 ms step), amp decay/release 0.08/0.15 → 0.04/0.08 (life 125 ms < step), gain 1.1 → 1.6 to compensate shorter duty cycle | Active voices at matched bench settings **30 → 15** (structural, load-independent). Absolute % re-measurement was polluted by a co-tenant session on this shared machine (load average 5.4, alternating pairs contradicted each other) — recorded honestly rather than claiming a precise figure; re-scan when the machine is quiet is queued. Render still `--check` clean (−28.6 dBFS RMS, peak −3.3) | **Accepted (structural)** — preset fit; engine unchanged this iteration |
 
-Next queue: Phase-16 batch 6; CPU re-scan on a quiet machine. Full regression at 50.
+| 32 | 16 | Deepening thin categories: Microtonal 2, Dark Ambient 4, Choir 4; no just-intonation drone, klaxon, opera-trailer crescendo, frame drum | 104 factory presets | 12 presets: 31-EDO Bells, Cave Drone, Night Forest, Monks Chant, Cloud Strings Pad, String Drone, Fuzz Bass, Sub Riser, Frame Drum, Klaxon Tension, Opera Trailer (CC1 choir→braam), Just Drone (5-limit just intonation via Scala/KBM — builder validation caught+fixed a KBM map-format error on first pass) | All render `--check` clean; 2 gains tuned (Just Drone −13.6→−15.9 RMS, Cave Drone −30.0→−24.6 dBFS); `validate --all` (116) clean; library **104 → 116** | **Accepted** — Phase 16 batch 6 |
+
+Next queue: Phase-06 bowed-register measurement; Phase-16 batch 7.
+Full regression at 50.

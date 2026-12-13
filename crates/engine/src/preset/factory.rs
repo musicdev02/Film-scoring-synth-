@@ -163,6 +163,18 @@ pub fn all() -> Vec<Preset> {
         glockenspiel(),
         vinyl_texture(),
         score_starter(),
+        edo31_bells(),
+        cave_drone(),
+        night_forest(),
+        monks_chant(),
+        cloud_strings_pad(),
+        string_drone(),
+        fuzz_bass(),
+        sub_riser(),
+        frame_drum(),
+        klaxon_tension(),
+        opera_trailer(),
+        just_drone(),
     ];
     for p in v.iter_mut() {
         if p.author.is_empty() {
@@ -3796,6 +3808,444 @@ fn score_starter() -> Preset {
     b.choose("f1.type", "svf_lp").set("f1.cutoff", 220.0);
     pad_env(b, 0.05, 0.5, 0.8, 1.5);
     b.set("layer.send_rev", 0.15);
+    macros(&mut p);
+    p
+}
+
+// ---------------------------------------------------------------- Phase 16 batch 6 (Iter 32)
+
+fn edo31_bells() -> Preset {
+    let mut p = base(
+        "31-EDO Bells",
+        "Microtonal",
+        "FM bells in 31-tone equal temperament via Scala data: every third of a tone accounted for.",
+    );
+    hall(&mut p, 8.0, 0.8, 0.35);
+    p.set("rev.shimmer", 0.2).set("master.gain", 0.460);
+    let mut scl = String::from("! 31edo.scl\n31 tone equal temperament\n31\n");
+    for i in 1..=31 {
+        if i == 31 {
+            scl.push_str("2/1\n");
+        } else {
+            scl.push_str(&format!("{:.5}\n", 1200.0 * i as f32 / 31.0));
+        }
+    }
+    p.scl = Some(scl);
+    p.kbm = Some("! 31 notes per octave\n0\n0\n127\n60\n69\n440.0\n31\n".to_string());
+    let f = p.add_layer("31-EDO FM Bell");
+    f.choose("osc.mode", "fm")
+        .choose("fm.algo", "twin")
+        .set("fm.ratio2", 3.5)
+        .set("fm.ratio4", 8.9)
+        .set("fm.level2", 0.5)
+        .set("fm.level4", 0.2)
+        .set("fm.dec2", 3.0)
+        .set("fm.sus2", 0.15);
+    pad_env(f, 0.003, 1.8, 0.15, 3.0);
+    f.set("layer.send_rev", 0.55);
+    macros(&mut p);
+    p
+}
+
+fn cave_drone() -> Preset {
+    let mut p = base(
+        "Cave Drone",
+        "Dark Ambient",
+        "Blown tube at the bottom of the cave with dripping formant motion; geology as music.",
+    );
+    hall(&mut p, 12.0, 0.8, 0.6);
+    p.set("master.gain", 0.850);
+    let t = p.add_layer("Cave Tube");
+    t.choose("osc.mode", "blown")
+        .set("phy.pressure", 0.4)
+        .set("phy.speed", 0.35)
+        .set("phy.noise", 0.45)
+        .set("phy.bright", 0.35)
+        .set("layer.transpose", -12.0)
+        .set("layer.level", 0.9);
+    t.choose("f1.type", "formant")
+        .set("f1.vowel", 3.6)
+        .set("f1.res", 0.55)
+        .set("f1.cutoff", 1200.0);
+    pad_env(t, 4.0, 1.0, 1.0, 6.0);
+    t.set("layer.send_rev", 0.6)
+        .set("lfo1.rate", 0.05)
+        .set("lfo1.shape", 7.0);
+    t.modulate("lfo1", "f1.vowel", 0.45)
+        .modulate("lfo1", "phy.speed", 0.15)
+        .modulate("modwheel", "phy.noise", 0.35);
+    macros(&mut p);
+    p
+}
+
+fn night_forest() -> Preset {
+    let mut p = base(
+        "Night Forest",
+        "Dark Ambient",
+        "Pitched-down noise grains like wind through pines over a sine root; something calls, twice.",
+    );
+    hall(&mut p, 9.0, 0.75, 0.45);
+    p.set("master.gain", 0.440);
+    let g = p.add_layer("Pine Wind");
+    g.choose("osc.mode", "granular")
+        .choose("gr.source", "noise")
+        .set("gr.size", 200.0)
+        .set("gr.density", 30.0)
+        .set("gr.pos_jit", 0.5)
+        .set("gr.pitch", -7.0)
+        .set("gr.pitch_jit", 0.2)
+        .set("gr.spread", 0.8)
+        .set("layer.level", 0.9);
+    g.choose("f1.type", "svf_lp").set("f1.cutoff", 800.0);
+    pad_env(g, 3.0, 1.0, 1.0, 5.0);
+    g.set("layer.send_rev", 0.55).set("lfo1.rate", 0.07);
+    g.modulate("lfo1", "f1.cutoff", 0.35);
+    let s = p.add_layer("Root Call");
+    s.set("a.wave1", 3.0)
+        .set("a.level1", 0.35)
+        .set("layer.level", 0.5);
+    s.choose("f1.type", "svf_lp").set("f1.cutoff", 500.0);
+    pad_env(s, 3.0, 1.0, 1.0, 5.0);
+    s.set("layer.send_rev", 0.5);
+    macros(&mut p);
+    p
+}
+
+fn monks_chant() -> Preset {
+    let mut p = base(
+        "Monks Chant",
+        "Choir",
+        "Low chanting formants with a struck bowl underlay; Gregorian dread for sacred spaces.",
+    );
+    hall(&mut p, 10.0, 0.8, 0.5);
+    p.set("master.gain", 0.440);
+    let l = p.add_layer("Chant");
+    l.set("osc.uni", 2.0)
+        .set("osc.detune", 4.0)
+        .set("a.level2", 0.5)
+        .set("a.wave2", 1.0)
+        .set("a.semi2", -12.0)
+        .set("layer.drift", 0.12);
+    l.choose("f1.type", "formant")
+        .set("f1.vowel", 2.8)
+        .set("f1.gender", -0.4)
+        .set("f1.res", 0.6)
+        .set("f1.cutoff", 2000.0);
+    pad_env(l, 4.0, 1.0, 0.98, 5.0);
+    l.set("layer.send_rev", 0.55)
+        .set("lfo1.rate", 0.05)
+        .set("lfo1.shape", 7.0);
+    l.modulate("lfo1", "f1.vowel", 0.35);
+    let b = p.add_layer("Bowl Underlay");
+    b.choose("osc.mode", "modal")
+        .choose("md.set", "bowl")
+        .set("md.modes", 6.0)
+        .set("md.bow", 0.7)
+        .set("md.strike", 0.3)
+        .set("phy.decay", 16.0)
+        .set("layer.transpose", -12.0)
+        .set("layer.level", 0.35);
+    pad_env(b, 3.0, 1.0, 1.0, 6.0);
+    b.set("layer.send_rev", 0.6);
+    macros(&mut p);
+    p
+}
+
+fn cloud_strings_pad() -> Preset {
+    let mut p = base(
+        "Cloud Strings Pad",
+        "Pad",
+        "Bowed strings wrapped in a warm wavetable halo; altitude sickness, pleasant form.",
+    );
+    hall(&mut p, 10.0, 0.85, 0.35);
+    p.set("master.gain", 0.480);
+    let b = p.add_layer("Bowed Cloud");
+    b.choose("osc.mode", "bowed")
+        .set("phy.pressure", 0.4)
+        .set("phy.speed", 0.48)
+        .set("phy.pos", 0.16)
+        .set("phy.bright", 0.4)
+        .set("osc.uni", 2.0)
+        .set("osc.detune", 5.0)
+        .set("layer.level", 0.75);
+    pad_env(b, 2.8, 1.0, 0.95, 4.5);
+    b.set("layer.send_rev", 0.5).set("lfo1.rate", 0.1);
+    b.modulate("lfo1", "phy.pressure", 0.12)
+        .modulate("modwheel", "phy.bright", 0.3);
+    let w = p.add_layer("Warm Halo");
+    w.choose("osc.mode", "wavetable")
+        .choose("wt.table", "warm")
+        .set("wt.pos", 0.3)
+        .set("osc.uni", 2.0)
+        .set("layer.level", 0.5);
+    pad_env(w, 3.0, 1.0, 0.9, 5.0);
+    w.set("layer.send_rev", 0.65)
+        .set("layer.send_cho", 0.3)
+        .set("lfo2.rate", 0.06);
+    w.modulate("lfo2", "wt.pos", 0.25);
+    macros(&mut p);
+    p
+}
+
+fn string_drone() -> Preset {
+    let mut p = base(
+        "String Drone",
+        "Drone",
+        "Bowed cello drone an octave down with a sine fifth; the floor of the orchestra.",
+    );
+    hall(&mut p, 8.0, 0.7, 0.5);
+    p.set("width.bass_mono", 150.0).set("master.gain", 0.460);
+    let b = p.add_layer("Cello Drone");
+    b.choose("osc.mode", "bowed")
+        .set("phy.pressure", 0.45)
+        .set("phy.speed", 0.5)
+        .set("phy.pos", 0.14)
+        .set("phy.bright", 0.35)
+        .set("layer.transpose", -12.0)
+        .set("osc.uni", 2.0)
+        .set("osc.detune", 4.0)
+        .set("layer.level", 0.9);
+    pad_env(b, 2.5, 1.0, 1.0, 4.0);
+    b.set("layer.send_rev", 0.45).set("lfo1.rate", 0.08);
+    b.modulate("lfo1", "phy.pressure", 0.12)
+        .modulate("expression", "phy.speed", 0.25);
+    let s = p.add_layer("Fifth Sine");
+    s.set("a.wave1", 3.0)
+        .set("layer.transpose", -5.0)
+        .set("layer.level", 0.4);
+    pad_env(s, 2.5, 1.0, 1.0, 4.0);
+    s.set("layer.send_rev", 0.35);
+    macros(&mut p);
+    p
+}
+
+fn fuzz_bass() -> Preset {
+    let mut p = base(
+        "Fuzz Bass",
+        "Bass",
+        "Diode-fuzzed saw/square bass with sub anchor; saturation as a rhythmic instrument.",
+    );
+    hall(&mut p, 2.0, 0.2, 0.6);
+    p.choose("sat.mode", "diode")
+        .set("sat.drive", 0.7)
+        .set("sat.mix", 0.85)
+        .set("comp.threshold", -16.0)
+        .set("comp.ratio", 3.0)
+        .set("width.bass_mono", 120.0)
+        .set("master.gain", 0.480);
+    let l = p.add_layer("Fuzz");
+    l.set("osc.uni", 3.0)
+        .set("osc.detune", 10.0)
+        .set("a.level2", 0.8)
+        .set("a.wave2", 1.0)
+        .set("a.pw", 0.35)
+        .set("a.sub", 0.75);
+    l.choose("f1.type", "ladder_lp24")
+        .set("f1.cutoff", 800.0)
+        .set("f1.res", 0.4)
+        .set("f1.drive", 0.5)
+        .set("f1.env", 2.5)
+        .set("f1.vel", 0.9);
+    pad_env(l, 0.005, 0.4, 0.9, 0.8);
+    l.set("layer.send_rev", 0.12);
+    l.modulate("modwheel", "f1.cutoff", 0.35)
+        .modulate("velocity", "f1.drive", 0.2);
+    macros(&mut p);
+    p
+}
+
+fn sub_riser() -> Preset {
+    let mut p = base(
+        "Sub Riser",
+        "Riser",
+        "Cinematic riser over a sine sub sweeping up two octaves; pressure building in the floor.",
+    );
+    hall(&mut p, 6.0, 0.7, 0.45);
+    p.set("width.bass_mono", 120.0).set("master.gain", 0.480);
+    let c = p.add_layer("Riser Gen");
+    c.choose("osc.mode", "cinematic")
+        .choose("cine.kind", "riser")
+        .set("cine.len", 7.0)
+        .set("cine.tone", 0.35)
+        .set("cine.noise", 0.55)
+        .set("cine.span", 42.0)
+        .set("layer.level", 0.65);
+    pad_env(c, 0.01, 1.0, 1.0, 2.0);
+    c.set("layer.send_rev", 0.4);
+    let s = p.add_layer("Rising Sub");
+    s.set("a.wave1", 3.0)
+        .set("layer.transpose", -12.0)
+        .set("layer.level", 0.8);
+    s.choose("f1.type", "svf_lp").set("f1.cutoff", 500.0);
+    pad_env(s, 6.5, 1.0, 0.9, 2.0);
+    s.set("e2.a", 6.5)
+        .set("e2.d", 1.0)
+        .set("e2.s", 0.8)
+        .set("layer.send_rev", 0.3);
+    s.modulate("env2", "osc.pitch", 0.5);
+    macros(&mut p);
+    p
+}
+
+fn frame_drum() -> Preset {
+    let mut p = base(
+        "Frame Drum",
+        "Percussion",
+        "Low Karplus skin thump with modal tube body; hand-played depth for ritual cues.",
+    );
+    hall(&mut p, 3.5, 0.5, 0.5);
+    p.set("width.bass_mono", 150.0)
+        .set("comp.threshold", -16.0)
+        .set("comp.ratio", 3.0)
+        .set("comp.makeup", 2.0)
+        .set("master.gain", 0.500);
+    let k = p.add_layer("Skin");
+    k.choose("osc.mode", "string")
+        .set("phy.decay", 1.5)
+        .set("phy.damp", 0.7)
+        .set("phy.bright", 0.35)
+        .set("phy.pos", 0.5)
+        .set("layer.transpose", -12.0)
+        .set("layer.level", 0.9);
+    pad_env(k, 0.001, 1.0, 1.0, 0.6);
+    k.set("layer.send_rev", 0.35).set("layer.vel_sens", 0.8);
+    k.modulate("velocity", "phy.bright", 0.3);
+    let t = p.add_layer("Tube Body");
+    t.choose("osc.mode", "modal")
+        .choose("md.set", "tube")
+        .set("md.modes", 4.0)
+        .set("md.strike", 0.8)
+        .set("phy.decay", 4.0)
+        .set("layer.transpose", -12.0)
+        .set("layer.level", 0.5);
+    pad_env(t, 0.002, 1.2, 0.1, 2.0);
+    t.set("layer.send_rev", 0.4);
+    macros(&mut p);
+    p
+}
+
+fn klaxon_tension() -> Preset {
+    let mut p = base(
+        "Klaxon Tension",
+        "Tension",
+        "Pulsed formant cluster klaxon over metallic bar strikes; the alarm has a voice.",
+    );
+    hall(&mut p, 3.5, 0.4, 0.5);
+    p.choose("arp.mode_on", "pulse")
+        .set("arp.rate", 7.0)
+        .set("arp.gate", 0.7)
+        .set("arp.steps", 4.0)
+        .set("master.bpm", 120.0)
+        .set("master.gain", 0.440);
+    for (i, v) in [1.0, 0.85, 1.0, 0.9].iter().enumerate() {
+        p.arp_steps[i].vel = *v;
+    }
+    let l = p.add_layer("Klaxon");
+    l.set("a.wave1", 1.0)
+        .set("a.pw", 0.35)
+        .set("a.level2", 0.7)
+        .set("a.wave2", 0.0)
+        .set("a.semi2", 1.0)
+        .set("layer.transpose", 12.0)
+        .set("osc.uni", 2.0)
+        .set("osc.detune", 12.0);
+    l.choose("f1.type", "formant")
+        .set("f1.vowel", 0.2)
+        .set("f1.res", 0.7)
+        .set("f1.cutoff", 3000.0);
+    pad_env(l, 0.01, 0.15, 0.0, 0.25);
+    l.set("layer.send_rev", 0.3).set("lfo1.rate", 0.4);
+    l.modulate("lfo1", "f1.vowel", 0.3);
+    let m = p.add_layer("Bar Strikes");
+    m.choose("osc.mode", "modal")
+        .choose("md.set", "bar")
+        .set("md.modes", 3.0)
+        .set("md.strike", 0.9)
+        .set("phy.decay", 1.0)
+        .set("layer.level", 0.5);
+    pad_env(m, 0.002, 0.4, 0.0, 0.6);
+    m.set("layer.send_rev", 0.3);
+    macros(&mut p);
+    p
+}
+
+fn opera_trailer() -> Preset {
+    let mut p = base(
+        "Opera Trailer",
+        "Hybrid",
+        "Choir formants pp swelling into a full braam stack at ff on CC1; the trailer crescendo patch.",
+    );
+    hall(&mut p, 7.0, 0.75, 0.45);
+    p.set("width.bass_mono", 110.0)
+        .set("comp.threshold", -17.0)
+        .set("comp.ratio", 3.0)
+        .set("comp.makeup", 3.0)
+        .set("master.gain", 0.460);
+    let c = p.add_layer("Choir Swell");
+    c.set("osc.uni", 3.0)
+        .set("osc.detune", 10.0)
+        .set("a.level2", 0.4)
+        .set("a.wave2", 1.0)
+        .set("a.semi2", 12.0);
+    c.choose("f1.type", "formant")
+        .set("f1.vowel", 1.4)
+        .set("f1.res", 0.5)
+        .set("f1.cutoff", 4000.0);
+    pad_env(c, 2.5, 1.0, 0.95, 3.5);
+    c.set("layer.send_rev", 0.6)
+        .set("lfo1.rate", 0.09)
+        .set("lfo1.shape", 7.0);
+    c.modulate("lfo1", "f1.vowel", 0.3)
+        .modulate("modwheel", "f1.cutoff", 0.3);
+    let b = p.add_layer("Braam ff");
+    b.set("osc.uni", 6.0)
+        .set("osc.detune", 28.0)
+        .set("a.sub", 0.55)
+        .choose("layer.dyn_src", "cc1")
+        .set("layer.dyn_lo", 0.4)
+        .set("layer.dyn_hi", 1.0)
+        .set("layer.dyn_fade", 0.3)
+        .set("layer.level", 0.9);
+    b.choose("f1.type", "ladder_lp24")
+        .set("f1.cutoff", 420.0)
+        .set("f1.res", 0.4)
+        .set("f1.drive", 0.5)
+        .set("f1.env", 4.0)
+        .set("f1.vel", 1.0);
+    pad_env(b, 0.06, 2.0, 0.75, 2.5);
+    b.set("layer.send_rev", 0.4);
+    macros(&mut p);
+    p
+}
+
+fn just_drone() -> Preset {
+    let mut p = base(
+        "Just Drone",
+        "Microtonal",
+        "Pure-ratio drone stack (1, 3/2, 5/4, 2) via Scala just intonation; beats vanish, chord blooms.",
+    );
+    hall(&mut p, 10.0, 0.8, 0.4);
+    p.set("master.gain", 0.300);
+    // 7 pitches above the fundamental: 9/8 5/4 4/3 3/2 5/3 15/8 2/1
+    let scl = String::from("! just.scl\njust major scale\n7\n9/8\n5/4\n4/3\n3/2\n5/3\n15/8\n2/1\n");
+    p.scl = Some(scl);
+    p.kbm = Some("! just kbm\n0\n0\n127\n60\n69\n440.0\n7\n".to_string());
+    let l = p.add_layer("Just Stack");
+    l.set("osc.uni", 2.0)
+        .set("osc.detune", 2.0)
+        .set("a.level2", 0.6)
+        .set("a.wave2", 2.0)
+        .set("a.semi2", 12.0)
+        .set("a.sub", 0.4);
+    l.choose("f1.type", "svf_lp")
+        .set("f1.cutoff", 1800.0)
+        .set("f1.res", 0.15);
+    pad_env(l, 2.5, 1.0, 0.95, 4.0);
+    l.set("layer.send_rev", 0.55)
+        .set("layer.send_cho", 0.2)
+        .set("lfo1.rate", 0.07);
+    l.modulate("lfo1", "f1.cutoff", 0.08)
+        .modulate("modwheel", "f1.cutoff", 0.25);
     macros(&mut p);
     p
 }
