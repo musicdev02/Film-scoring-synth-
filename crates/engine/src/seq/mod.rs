@@ -93,6 +93,9 @@ pub struct Arp {
     seq_idx: usize,
     pending_off: [(u8, f64); MAX_HELD],
     npend: usize,
+    /// Timing-humanisation offset (samples) for the upcoming step, drawn when
+    /// the previous step fired. Grid re-syncs every step, so offsets never drift.
+    step_offset: f64,
     rng: Rng,
 }
 
@@ -108,6 +111,7 @@ impl Arp {
             seq_idx: 0,
             pending_off: [(0, 0.0); MAX_HELD],
             npend: 0,
+            step_offset: 0.0,
             rng: Rng::new(seed),
         }
     }
@@ -137,6 +141,7 @@ impl Arp {
             self.grid = now as f64;
             self.step_count = 0;
             self.seq_idx = 0;
+            self.step_offset = 0.0;
         }
     }
 
@@ -162,6 +167,7 @@ impl Arp {
         self.nheld = 0;
         self.phys = 0;
         self.running = false;
+        self.step_offset = 0.0;
     }
 
     fn step_time(&self, p: &ArpParams, dur: f64) -> f64 {
@@ -170,7 +176,7 @@ impl Arp {
         } else {
             0.0
         };
-        self.grid + swing
+        self.grid + swing + self.step_offset
     }
 
     fn step_duration(p: &ArpParams, sr: f32) -> f64 {
@@ -231,6 +237,14 @@ impl Arp {
             self.fire_step(p, steps, dur, t_step, out);
             self.grid += dur;
             self.step_count += 1;
+            // Iteration 26: draw the next step's timing-humanisation offset
+            // (±25% of a step at humanize=1). No draw when humanize==0, so
+            // existing deterministic renders are bit-identical there.
+            self.step_offset = if p.humanize > 0.0 {
+                p.humanize as f64 * dur * 0.25 * self.rng.bipolar() as f64
+            } else {
+                0.0
+            };
         }
     }
 

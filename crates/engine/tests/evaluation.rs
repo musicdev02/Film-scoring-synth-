@@ -376,6 +376,72 @@ fn fm_alias_floor() {
     }
 }
 
+/// Arp timing humanisation: humanize currently jitters velocity only; step
+/// onsets sit exactly on the grid. Measure onset deviations from the ideal
+/// grid (1/8 @120bpm = 12000 samples) over 4 s at humanize=0 and =1.
+#[test]
+fn arp_timing_humanize() {
+    use filmsynth_engine::seq::{Actions, Arp, ArpParams, ArpStep};
+    // Advance one Arp, probing tick() every 16 samples and recording the
+    // deviation of each emitted On from its ideal grid time.
+    let probe = |humanize: f32| -> Vec<f64> {
+        let p = ArpParams {
+            mode: 1,
+            pattern: 0,
+            rate: 6,
+            octaves: 1,
+            gate: 0.5,
+            swing: 0.0,
+            steps: 16,
+            latch: false,
+            humanize,
+            fixed_vel: 0,
+            bpm: 120.0,
+        };
+        let steps = [ArpStep::default(); 16];
+        let mut arp = Arp::new(42);
+        arp.note_on(60, 100, false, 0);
+        let mut deviations = Vec::new();
+        let mut next_grid = 0.0f64;
+        let mut now = 0u64;
+        while deviations.len() < 12 {
+            let mut acts = Actions::default();
+            arp.tick(now, &p, &steps, 48000.0, &mut acts);
+            use filmsynth_engine::seq::ArpAction;
+            if acts.iter().any(|a| matches!(a, ArpAction::On(_, _))) {
+                deviations.push(now as f64 - next_grid);
+                next_grid += 12000.0;
+            }
+            now += 16;
+        }
+        deviations
+    };
+    for humanize in [0.0f32, 1.0] {
+        let devs = probe(humanize);
+        let mean: f64 = devs.iter().sum::<f64>() / devs.len() as f64;
+        let var: f64 = devs.iter().map(|d| (d - mean).powi(2)).sum::<f64>() / devs.len() as f64;
+        let max_abs = devs.iter().map(|d| d.abs()).fold(0.0f64, f64::max);
+        println!(
+            "W-arp humanize {humanize}: onset dev std {:.0} samples, max {:.0}",
+            var.sqrt(),
+            max_abs
+        );
+        if humanize > 0.0 {
+            assert!(
+                var.sqrt() > 300.0,
+                "timing humanize std {} samples",
+                var.sqrt()
+            );
+            assert!(max_abs < 0.3 * 12000.0, "deviation bounded, max {max_abs}");
+        } else {
+            assert!(
+                max_abs <= 16.0,
+                "humanize=0 must stay on grid, max {max_abs}"
+            );
+        }
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

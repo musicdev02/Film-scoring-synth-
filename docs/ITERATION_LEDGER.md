@@ -147,5 +147,7 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 25 | 05 | FM aliasing catastrophic at high pitch/index: 2-op phase modulation at 2968 Hz, mod level 1.0 measured **−2.8 dB** alias energy (sidebands fold across spectrum); level 0.7 −9.4 dB | Coherent-FFT alias ratio, f0 = 970/2968 Hz × levels 0.3/0.7/1.0 | Per-operator Carson-rule bandwidth limit: modulator deviation capped so 2(β+1)·fm stays below Nyquist (×0.45 safety; carrier audio path untouched, cap scales only the modulation path). Safety 0.7 measured −34.1 dB worst; 0.45 measured −63.4 dB — kept 0.45 | Worst alias **−63.4 dB** (from −2.8); 970 Hz cases −116…−127 dB (cap barely engages at normal pitches); FM unit tests pass | **Accepted** — guard test `fm_alias_floor` |
 
-Next queue: Phase-15 timing humanisation study; Phase-19 demo cue renders.
-Full regression at 50.
+| 26 | 15 | Arp `humanize` jittered velocity only; step onsets were sample-exact on the grid (mechanical feel no sequencer setting could soften) | Onset deviations from ideal grid (1/8 @120 BPM) at humanize=1: std **0 samples** | Per-step timing offset drawn at each firing (±25% of step × humanize, uniform), added in `step_time` (swing + offset compose; gate-off times follow the shifted onset; grid re-syncs each step so no drift). No RNG draw when humanize=0 → bit-identical renders there | Onset deviation std **1483 samples (31 ms)**, max 2928 (< 3000 bound) at humanize=1; humanize=0 stays exactly on grid; seq unit tests + arpeggiator behaviour test pass | **Accepted** — guard test `arp_timing_humanize` |
+
+Next queue: Phase-19 demo cue renders + before/after evidence pack;
+Phase-16 batch 4. Full regression at 50.
