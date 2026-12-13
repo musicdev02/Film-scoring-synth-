@@ -820,7 +820,7 @@ fn lfo_shape_statistics() {
         (-0.51, 0.72),
         (0.0, 0.48),
     ];
-    for shape in 0..12usize {
+    for (shape, &(em, er)) in expected.iter().enumerate() {
         let mut l = Lfo::new(42);
         l.reset(0.0, 42);
         let (mut mn, mut mx, mut sum, mut sq, mut cnt) = (1.0f32, -1.0f32, 0.0f64, 0.0f64, 0u64);
@@ -837,7 +837,6 @@ fn lfo_shape_statistics() {
         }
         let mean = (sum / cnt as f64) as f32;
         let rms = ((sq / cnt as f64).sqrt()) as f32;
-        let (em, er) = expected[shape];
         println!(
             "W-lfo shape {shape:2}: range [{mn:+.2},{mx:+.2}] mean {mean:+.3} (exp {em:+.2}) rms {rms:.3} (exp {er:.3})"
         );
@@ -876,7 +875,6 @@ fn compressor_attack_overshoot() {
         c.process(&p, ch.0, ch.1);
     }
     let settled = &l[n - 4800..];
-    let rms = (settled.iter().map(|v| v * v).sum::<f32>() / settled.len() as f32).sqrt();
     let peak_settled = settled.iter().fold(0.0f32, |m, v| m.max(v.abs()));
     // theory: level -0.92 dB, over = 19.08 dB, GR = over*(1-1/4) = 14.3 dB (knee negligible far above)
     let gr_db = 20.0 * (peak_settled / 0.9).log10();

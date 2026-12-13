@@ -32,26 +32,26 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 
 | Phase | Name | Status |
 |-------|------|--------|
-| 01 | DSP audit and audio evaluation infrastructure | **in progress** |
-| 02 | Oscillators, anti-aliasing and analog character | pending |
-| 03 | Nonlinear filters, saturation and oversampling | pending |
-| 04 | Wavetable and spectral synthesis | pending |
-| 05 | FM, additive synthesis and harmonic complexity | pending |
-| 06 | Physical modelling and acoustic realism | pending |
-| 07 | Granular synthesis and organic textures | pending |
-| 08 | Envelopes, modulation and natural movement | pending |
-| 09 | Expressiveness, legato, articulations and dynamics | pending |
-| 10 | Cinematic reverb and spatial depth | pending |
-| 11 | Professional effects and dynamics processing | pending |
-| 12 | Massive controlled bass and braams | pending |
-| 13 | Impacts, risers and hybrid percussion | pending |
-| 14 | Emotional pads, drones and atmospheres | pending |
-| 15 | Rhythmic scoring, ostinatos and humanization | pending |
+| 01 | DSP audit and audio evaluation infrastructure | **advanced** — audit harness + baselines, 28 evaluation guard tests (Iter 6, 24, 48) |
+| 02 | Oscillators, anti-aliasing and analog character | **advanced** — PW tables −108 dB, stereo noise fix, zipper hypothesis rejected (Iter 1, 9, 15, 38) |
+| 03 | Nonlinear filters, saturation and oversampling | **advanced** — Kaiser half-band, Padé tanh, SVF oversampling (Iter 2–4) |
+| 04 | Wavetable and spectral synthesis | **advanced** — phase-coherent frames, sync validated (Iter 18, 39) |
+| 05 | FM, additive synthesis and harmonic complexity | **advanced** — FM bandwidth limiting −63 dB worst alias (Iter 25) |
+| 06 | Physical modelling and acoustic realism | **advanced** — KS pitch ≤0.3¢ analytic, bowed register validated (Iter 16, 33) |
+| 07 | Granular synthesis and organic textures | seeded — cubic grain reads +0.95 dB @18 kHz (Iter 8) |
+| 08 | Envelopes, modulation and natural movement | **advanced** — ADSR/MultiEnv shaping, LFO statistics (Iter 11, 13, 14, 42) |
+| 09 | Expressiveness, legato, articulations and dynamics | **advanced** — velocity default 19.2 dB range, bend linearity 0.2¢ (Iter 19, 45) |
+| 10 | Cinematic reverb and spatial depth | **advanced** — freeze integer-snap, decorrelation verified (Iter 20, 40) |
+| 11 | Professional effects and dynamics processing | **advanced** — linear comp detector, shaper bypass ramp, limiter −110 dB THD (Iter 34, 36, 44) |
+| 12 | Massive controlled bass and braams | seeded — braam dive law verified, bass/braam presets (Iter 29) |
+| 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
+| 14 | Emotional pads, drones and atmospheres | seeded — pad/drone preset batches |
+| 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
 | 16 | Create 300+ distinctive professional presets | **in progress — 176/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46) |
-| 17 | Orchestral integration and mix compatibility | pending |
-| 18 | Real-time optimization and plugin stability | pending |
-| 19 | Composer workflow and musical evaluation | pending |
-| 20 | Exhaustive sonic refinement and validation | pending |
+| 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
+| 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
+| 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
+| 20 | Exhaustive sonic refinement and validation | seeded — audit diffs + this checkpoint (Iter 48, 50) |
 
 ## Baseline audit (iteration 0 — before any change)
 
@@ -195,4 +195,7 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 49 | 19 | Demo evidence pack stale after Iterations 28–48 (compressor detector, FM limiting, envelope shaping, velocity default all touch cue presets) | Re-ran `demos/render_demos.sh` (all 11 files `--check` clean) and diffed vs Iteration-27 table in `docs/DEMO_RENDERS.md` | Updated the pack to the Iteration-49 render (master `b6ac727`+) | All cues intact: RMS drift ≤0.3 dB on every cue (tension-rise −21.5→−21.5, ostinato −20.3→−20.6, trailer −24.4→−24.3); largest peak move Sub Growl −5.9→−8.1 dBFS (deeper compressor GR from Iter 44, crest 16.4→14.4 — controlled, not broken) | **Accepted** — evidence pack refreshed |
 
-Next: Iteration 50 comprehensive regression checkpoint (this turn, final entry).
+| 50 | 20 | **Comprehensive regression checkpoint (every-50 gate)** | Full CI-equivalent suite on this machine + GitHub Actions | `cargo fmt --check` ✓ · `cargo clippy --workspace --all-targets --release -- -D warnings` ✓ (2 test-code lints fixed this iteration) · `cargo test --workspace --release`: **150 passed, 0 failed** (82 lib + 20 behaviour + 28 evaluation + 7 CLI + presets/smoke/plugin; 1 ignored = calibration tool) · heavy-patch bench 1.00× realtime at 60 voices under co-tenant load (load avg 1.8–2.7; unloaded baseline ~0.93–1.07×) · audit: 0 problems in 176 presets, mono worst −3.05 dB · demos: 11/11 `--check` clean | **Checkpoint passed** — state at Iteration 50: 176 factory presets (from 44), 28 new evaluation guard tests, CI green on every pushed commit. Outstanding by design: genuine listening evaluation, 124 presets to 300, Phases 07/12/13/14 deepening, CPU re-scan on a quiet machine |
+
+Next queue: Phase-16 batch 12; Phase-07 granular deepening; Phase-12/13
+refinement measurement. Checkpoint 100 at iteration 100.
