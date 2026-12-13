@@ -211,4 +211,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 57 | 11 | Delay repeat decay law at fractional delay times unverified (cubic-read dispersion + feedback tanh could compound into excessive loss) | Unity impulse, fb=0.7, 253.7 ms: per-repeat peak and energy ratios | Measured (no code change proposed) | Peak ratio **0.53/repeat** (dispersion spreads impulse), energy ratio **0.61** vs fb 0.7 — the gap is dispersion + tanh peak compression at level 1.0, negligible at musical levels; no runaway or excess loss at sane levels | **No code change** — guard test `delay_repeat_decay` |
 
-Next queue: iterations 58–59, then checkpoint 100 approach.
+| 58 | 02 | Unison normalization law: peak/RMS crest vs unison count (1/√n keeps RMS constant — does crest grow unmanageably?) | AnalogOsc saw, detune 25c/spread 0.9, crest at uni 1/4/8 over 1 s | Measured (no code change proposed) | Crest **3.1 → 6.3 → 9.1 dB** (+6.0 dB uni1→8) at constant RMS — inherent random-phase peak growth; 1/√n loudness invariance is the right primary invariant for template levels, limiter handles peaks | **No code change** — guard test `unison_crest_factor` |
+
+Next queue: iteration 59 (batch 14), then checkpoint 100 approach.

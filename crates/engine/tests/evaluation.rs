@@ -1229,6 +1229,58 @@ fn delay_repeat_decay() {
     assert!((0.4..=0.65).contains(&ratio), "delay peak ratio {ratio}");
 }
 
+/// Unison crest factor: peak/RMS of summed saw unison (1 vs 8 voices, detune
+/// 25c, spread 0.9) — if crest grows strongly with unison count, patches get
+/// limiter-hungry exactly when they get wider.
+#[test]
+fn unison_crest_factor() {
+    use filmsynth_engine::osc::analog::{AnalogOsc, AnalogParams};
+    let sr = 48000.0f32;
+    let crest = |uni: usize| -> f32 {
+        let mut o = AnalogOsc::new(5);
+        let mut rng = Rng::new(3);
+        o.reset(&mut rng, 1.0);
+        let p = AnalogParams {
+            f1: 220.0,
+            f2: 220.0,
+            wave1: 0,
+            wave2: 0,
+            pw: 0.5,
+            level1: 1.0,
+            level2: 0.0,
+            sub: 0.0,
+            sub_square: false,
+            sub_oct: 0,
+            noise: 0.0,
+            noise_kind: 0,
+            uni,
+            detune_cents: 25.0,
+            spread: 0.9,
+            sr,
+        };
+        let (mut peak, mut e, mut cnt) = (0.0f32, 0.0f64, 0u64);
+        let (mut bl, mut br) = ([0.0f32; 64], [0.0f32; 64]);
+        for _ in 0..750 {
+            o.render(&p, &mut bl, &mut br);
+            for i in 0..64 {
+                peak = peak.max(bl[i].abs()).max(br[i].abs());
+                e += bl[i] as f64 * bl[i] as f64 + br[i] as f64 * br[i] as f64;
+                cnt += 1;
+            }
+        }
+        let rms = (e / cnt as f64).sqrt() as f32;
+        20.0 * (peak / rms).log10()
+    };
+    let (c1, c4, c8) = (crest(1), crest(4), crest(8));
+    println!("W-uni crest: uni1 {c1:.1} dB, uni4 {c4:.1} dB, uni8 {c8:.1} dB");
+    // Measured crest growth uni1->8 = +6.0 dB at constant RMS (1/sqrt(n) law):
+    // inherent random-phase peak growth. Guard against runaway (>12 dB / +8 dB).
+    assert!(
+        c8 < 12.0 && c8 - c1 < 8.0,
+        "unison crest growth {c1} -> {c8}"
+    );
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
