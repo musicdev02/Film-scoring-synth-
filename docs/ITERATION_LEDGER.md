@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | pending |
 | 14 | Emotional pads, drones and atmospheres | pending |
 | 15 | Rhythmic scoring, ostinatos and humanization | pending |
-| 16 | Create 300+ distinctive professional presets | **in progress — 116/300** (batches = Iter 10, 17, 22, 28, 30, 32) |
+| 16 | Create 300+ distinctive professional presets | **in progress — 128/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35) |
 | 17 | Orchestral integration and mix compatibility | pending |
 | 18 | Real-time optimization and plugin stability | pending |
 | 19 | Composer workflow and musical evaluation | pending |
@@ -165,5 +165,7 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 34 | 11 | TransientShaper bypass clicked: flat `gain=1.0` early-return snapped shaped gain to unity in one sample when automation disengaged it (and stale followers on re-engage) | DC-step signal, disengage 500 samples after step while shaped gain = **3.32×**: bypass jump **2.321** (old code, stashed A/B) | Bypass path now ramps gain to 1.0 with the usual 3 ms smoothing per sample and keeps fast/slow followers tracking | Jump **0.016** (144× lower); dynamics unit tests pass | **Accepted** — guard test `transient_shaper_bypass_click` |
 
-Next queue: Phase-16 batch 7; approaching iteration 50 regression checkpoint.
-Full regression at 50.
+| 35 | 16 | No machine/harp arps, desert/cloud pads, meteor/stinger risers, shaker/church-bell/screech timbres in the library | 116 factory presets | 12 presets: Machine Arp, Harp Arp (KS arp), Desert Pad, Tibetan Drone, Square Bass, War Horn Braam, Meteor Impact (downer→impact→boom), Stinger Riser (beats-synced cine), Cello Harmonics, Shaker Percussion (pulsed noise), Church Bells, Strings Screech (bridge bowed cluster) | All render `--check` clean; 3 gains tuned (Shaker −39.5→−29.8 RMS, Stinger −31.5→−24.5, Machine Arp −28.0→−23.8 dBFS); `validate --all` (128) clean; library **116 → 128** | **Accepted** — Phase 16 batch 7 |
+
+Next queue: batch 8 and continuing DSP iterations toward the
+iteration-50 full regression checkpoint.
