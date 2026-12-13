@@ -4296,6 +4296,81 @@ fn sub_osc_tracking() {
     assert!(err < 0.5, "sub square freq {f0}");
 }
 
+/// Ping-pong delay alternation (Phase 11): L-only impulse (after slew
+/// settle), time 250 ms fb 0.5. Echoes must alternate L/R/L at 12000-sample
+/// spacing, decaying per trip (mono-sum 0.5, then fb through filters and
+/// the fractional-delay cubic kernel).
+#[test]
+fn pingpong_echo_law() {
+    use filmsynth_engine::fx::delay::{DelayParams, StereoDelay};
+    let sr = 48000.0f32;
+    let mut d = StereoDelay::new(sr);
+    let p = DelayParams {
+        time_ms: 250.0,
+        feedback: 0.5,
+        mode: 1,
+        damp_hz: 18000.0,
+        hp_hz: 20.0,
+        modulation: 0.0,
+        sat: 0.0,
+    };
+    let n = 240000usize;
+    let (mut il, mut ir) = (vec![0.0f32; n], vec![0.0f32; n]);
+    il[96000] = 1.0; // impulse at 2.0 s, after the 150 ms slew settles
+    let (mut ol, mut or) = (vec![0.0f32; n], vec![0.0f32; n]);
+    for c in (0..n).step_by(64) {
+        d.process(
+            &p,
+            &il[c..c + 64],
+            &ir[c..c + 64],
+            &mut ol[c..c + 64],
+            &mut or[c..c + 64],
+        );
+    }
+    let peak_at = |x: &[f32], c: usize| -> (usize, f32) {
+        let (mut bi, mut bv) = (0usize, 0.0f32);
+        for (k, v) in x[c - 100..c + 100].iter().enumerate() {
+            if v.abs() > bv {
+                bv = v.abs();
+                bi = c - 100 + k;
+            }
+        }
+        (bi, bv)
+    };
+    let t0 = 96000usize;
+    let (p1, a1) = peak_at(&ol, t0 + 12000);
+    let (p1r, a1r) = peak_at(&or, t0 + 12000);
+    let (p2, a2) = peak_at(&or, t0 + 24000);
+    let (p2l, a2l) = peak_at(&ol, t0 + 24000);
+    let (p3, a3) = peak_at(&ol, t0 + 36000);
+    let (p3r, a3r) = peak_at(&or, t0 + 36000);
+    println!(
+        "W-pingpong echoes: L@{p1} amp {a1:.3} (R leak {a1r:.3}) | R@{p2} amp {a2:.3} (L leak {a2l:.3}) | L@{p3} amp {a3:.3} (R leak {a3r:.3})"
+    );
+    // positions carry a few samples of group delay per trip (cubic read +
+    // in-loop LP/HP filters); amplitudes carry the fractional-delay cubic
+    // kernel loss (~0.74x) and filter spreading per trip — bands, not points
+    assert!(
+        (p1 as i32 - (t0 + 12000) as i32).abs() <= 8,
+        "echo1 pos {p1}"
+    );
+    assert!(
+        (p2 as i32 - (t0 + 24000) as i32).abs() <= 10,
+        "echo2 pos {p2}"
+    );
+    assert!(
+        (p3 as i32 - (t0 + 36000) as i32).abs() <= 14,
+        "echo3 pos {p3}"
+    );
+    assert!((0.30..=0.55).contains(&a1), "echo1 amp {a1}");
+    assert!((0.08..=0.20).contains(&a2), "echo2 amp {a2}");
+    assert!((0.03..=0.11).contains(&a3), "echo3 amp {a3}");
+    assert!(
+        a1r < 0.1 * a1 && a2l < 0.1 * a2 && a3r < 0.1 * a3,
+        "cross-channel leak"
+    );
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

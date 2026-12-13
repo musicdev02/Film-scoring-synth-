@@ -371,4 +371,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 137 | 16 | Continued breadth past 300: no dune-sea-thirteen/kiln-fifteen/sub-fuzz-fifteen/titan-sixteen/fissure-sixteen/altitude-eighteen/viola-solo-seventeen/tom-eighteen/temple-bell-eighteen/perimeter-nineteen/deep-current-eighteen/blockbuster-twenty-three timbres | 489 factory presets | 12 presets: Dune Sea Thirteen Pad, Kiln Fifteen Drone, Sub Fuzz Fifteen Bass, Titan Sixteen Braam, Fissure Sixteen Impact, Altitude Eighteen Riser, Viola Solo Seventeen, Tom Eighteen Percussion, Temple Bell Eighteen, Perimeter Nineteen Tension, Deep Current Eighteen, Blockbuster Twenty-Three | All render `--check` clean; categories verified from exported JSON; `validate --all` (501) clean; library **489 → 501** | **Accepted** — Phase 16 batch 38 |
 
-Next queue: iterations 138–149 toward the checkpoint-150 gate (501/300 presets).
+| 138 | 11 | Ping-pong echo law unverified quantitatively (unit test checks alternation exists; positions/levels/cross-leak unmeasured) | L-only impulse (post-slew) at 250 ms/fb 0.5: echo positions, amplitudes, cross-channel leak for 3 trips | Measured (no code change proposed) | Echoes L/R/L at **+12004/+24007/+36011** (few-sample group delay per trip), amps **0.372/0.125/0.064** (cubic-kernel + filter losses on the naive 0.5/0.25/0.125), cross-leak **0.000** | **No code change** — guard test `pingpong_echo_law` |
+
+Next queue: iterations 139–149 toward the checkpoint-150 gate (501/300 presets).
