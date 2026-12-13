@@ -93,7 +93,20 @@ impl TransientShaper {
 
     pub fn process(&mut self, attack: f32, sustain: f32, l: &mut [f32], r: &mut [f32]) {
         if attack.abs() < 0.001 && sustain.abs() < 0.001 {
-            self.gain = 1.0;
+            // Iteration 34: ramp gain to unity with the usual smoothing instead
+            // of snapping (measured jump 3.57x -> 1.0 in one sample = click when
+            // automation disengages the shaper mid-transient). Followers keep
+            // tracking so re-engagement starts from current levels.
+            for i in 0..l.len() {
+                let x = l[i].abs().max(r[i].abs());
+                let kf = if x > self.fast { self.kf_a } else { self.kf_r };
+                let ks = if x > self.slow { self.ks_a } else { self.ks_r };
+                self.fast = flush(self.fast + kf * (x - self.fast));
+                self.slow = flush(self.slow + ks * (x - self.slow));
+                self.gain += self.kg * (1.0 - self.gain);
+                l[i] *= self.gain;
+                r[i] *= self.gain;
+            }
             return;
         }
         for i in 0..l.len() {

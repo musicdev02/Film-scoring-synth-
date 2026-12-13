@@ -560,6 +560,34 @@ fn bowed_register_sweep() {
     assert!(worst_c < 15.0, "bowed pitch worst {worst_c}c");
 }
 
+/// TransientShaper bypass click: when attack/sustain return to ~0 the early
+/// return set gain=1.0 instantly — any shaped gain (e.g. 1.8x on an attack
+/// transient) snaps to unity in one sample. Metric: output/input ratio jump
+/// across the disengage boundary on a stepped-level signal.
+#[test]
+fn transient_shaper_bypass_click() {
+    use filmsynth_engine::fx::dynamics::TransientShaper;
+    let sr = 48000.0f32;
+    let mut sh = TransientShaper::new(sr);
+    // DC level step: quiet 0.08, then 0.7 at sample 12000 (fast follower leads
+    // the slow one -> attack boost). Disengage 500 samples after the step,
+    // while the shaped gain is still boosted.
+    let split = 12500usize;
+    let mut sig: Vec<f32> = (0..split)
+        .map(|i| if i < 12000 { 0.08 } else { 0.7 })
+        .collect();
+    let mut r = sig.clone();
+    sh.process(0.9, 0.0, &mut sig, &mut r);
+    let shaped_ratio = sig[split - 1] / 0.7;
+    let mut seg = vec![0.7f32; 4800];
+    let mut seg_r = seg.clone();
+    sh.process(0.0, 0.0, &mut seg, &mut seg_r);
+    let jump = (seg[0] / 0.7 - shaped_ratio).abs();
+    println!("W-transient shaped ratio {shaped_ratio:.3} -> bypass first-sample jump {jump:.3}");
+    // Baseline (instant gain=1.0 bypass): jump 2.321. Smoothed ramp: 0.016.
+    assert!(jump < 0.1, "transient shaper bypass jump {jump}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

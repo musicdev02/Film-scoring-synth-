@@ -163,4 +163,7 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 33 | 06 | Bowed-string tuning only verified 110–880 Hz in-engine; README warns of degradation >~880 Hz; narrow-band FFT search suggested −100…−220¢ errors above 220 Hz | Register sweep 55 Hz–2093 Hz, pressure 0.6/pos 0.13 (in-engine test params), pitch by strongest-partial÷harmonic (early+late windows), sustain ratio, peak level | Strongest-partial pitch: ≤2.7¢ everywhere except 2093 Hz early (−10.5¢); sustain ratio 0.91–1.15 (stable, no squeal/decay); peak declines 0.37→0.11 across registers (fixed body-LP ~2.7 kHz — timbre trait, not instability). The alarming narrow-band numbers were an estimator artifact: at bow pos 0.13 the fundamental partial is weak and spurious sub-band energy wins a narrow search — documented in the test | **No DSP change** — guard test `bowed_register_sweep` (15¢, sustain 0.8–1.25) |
 
-Next queue: Phase-11 limiter measurement; Phase-16 batch 7. Full regression at 50.
+| 34 | 11 | TransientShaper bypass clicked: flat `gain=1.0` early-return snapped shaped gain to unity in one sample when automation disengaged it (and stale followers on re-engage) | DC-step signal, disengage 500 samples after step while shaped gain = **3.32×**: bypass jump **2.321** (old code, stashed A/B) | Bypass path now ramps gain to 1.0 with the usual 3 ms smoothing per sample and keeps fast/slow followers tracking | Jump **0.016** (144× lower); dynamics unit tests pass | **Accepted** — guard test `transient_shaper_bypass_click` |
+
+Next queue: Phase-16 batch 7; approaching iteration 50 regression checkpoint.
+Full regression at 50.
