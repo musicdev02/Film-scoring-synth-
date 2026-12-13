@@ -5109,6 +5109,58 @@ fn pwm_duty_nulls() {
     assert!(r50 < 0.02, "pw0.5 A2 must null: {r50}");
 }
 
+/// Blown pressure law (Phase 06): breath target = 0.45+0.4*pressure rises
+/// monotonically, but the reed clamp (0.7+slope*diff clamped to +-1)
+/// chokes amplitude at extreme pressure — measured RMS rises 0.1->0.5 then
+/// falls mildly at 0.9 with pitch held at 440 (no register jump). Guard
+/// locks that emergent behaviour: mid > low, extreme within [0.75,1.05]x mid.
+#[test]
+fn blown_pressure_law() {
+    use filmsynth_engine::osc::physical::{Blown, BlownParams};
+    let sr = 48000.0f32;
+    let render = |pressure: f32| -> Vec<f32> {
+        let mut b = Blown::new(4);
+        let p = BlownParams {
+            f0: 440.0,
+            pressure,
+            noise: 0.0,
+            bright: 0.5,
+            gate: true,
+            sr,
+        };
+        let mut x = vec![0.0f32; 72000];
+        for c in x.chunks_mut(64) {
+            b.render(&p, c);
+        }
+        x
+    };
+    let rms_of = |x: &[f32]| -> f64 {
+        let seg = &x[24000..72000];
+        (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt() as f64
+    };
+    let (r_lo, r_mid, r_hi) = (
+        rms_of(&render(0.1)),
+        rms_of(&render(0.5)),
+        rms_of(&render(0.9)),
+    );
+    let x_hi = render(0.9);
+    let f0_hi = autocorr_f0(&x_hi[24000..36000], sr, 400.0, 480.0);
+    println!("W-blown pressure: 0.1 rms {r_lo:.3} | 0.5 rms {r_mid:.3} | 0.9 rms {r_hi:.3} f0@0.9 {f0_hi:.0}Hz");
+    assert!(
+        r_mid > r_lo,
+        "mid pressure must exceed low: {r_lo} -> {r_mid}"
+    );
+    assert!(
+        (0.75..=1.05).contains(&(r_hi / r_mid)),
+        "extreme-pressure choke ratio {}",
+        r_hi / r_mid
+    );
+    assert!(
+        (f0_hi - 440.0).abs() < 10.0,
+        "pitch at pressure 0.9: {f0_hi}"
+    );
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

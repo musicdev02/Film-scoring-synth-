@@ -415,4 +415,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 159 | 02 | PWM duty harmonic-null law unverified for the table-based PWM (PolyBLEP PWM alias history in Iter 01; duty-interpolated tables must place nulls at h·pw integer) | A2/A1 harmonic ratio at pw 0.25 (expect 0.707) and pw 0.5 (expect null) | Measured (no code change proposed) | **0.695** (−1.7% from 0.707, duty-step interpolation) and **0.0000** null at pw0.5 | **No code change** — guard test `pwm_duty_nulls` |
 
-Next queue: iterations 160–199 toward the checkpoint-200 gate (561/300 presets).
+| 160 | 06 | Blown pressure amplitude law unverified (breath target 0.45+0.4·pressure is monotonic, but the reed clamp equation may choke at extremes) | Settled RMS at pressure 0.1/0.5/0.9 + pitch at 0.9 | Measured (no code change proposed) | RMS **0.188→0.206→0.170**: rises to mid-pressure then mild reed choke at 0.9 (0.83× mid), pitch held at **440 Hz** (no register jump) — emergent physical behaviour, locked as guard | **No code change** — guard test `blown_pressure_law` |
+
+Next queue: Phase-16 batch 44; iterations 161–199 toward checkpoint 200.
