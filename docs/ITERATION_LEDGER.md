@@ -321,4 +321,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 112 | 11 | Compressor release law unverified (attack overshoot was measured in Iter 44, but release-ballistics errors make pumping/breathing wrong on every compressed preset) | Settled burst (thr −20, ratio 4) then silence: fit GR-in-dB slope over 2–12 dB, τ = 0.75·8.686/|slope| vs release setting 50/500 ms | Measured (no code change proposed) | Fitted τ **50 ms / 500 ms exact** (slopes −0.1303/−0.0130 dB/ms) | **No code change** — guard test `compressor_release_law` |
 
-Next queue: iterations 113–149 toward the checkpoint-150 gate (429/300 presets).
+| 113 | 10 | Reverb T60 size-independence unverified (the existing decay guard covers size 0.7 only; gains are computed from loop_s incl. size scale — a scale bug would make small/large rooms ring equally long/short) | Impulse wet energy, decay=3, sizes 0/1, late-field (1–4 s) log-slope fit | Measured (no code change proposed) | T60 **3.01 s (size 0) / 2.89 s (size 1)** — size-invariant as designed. First read falsely implied ~2× slow decay from a *test* bug (doubling the energy-dB slope: 10log₁₀(mean-square) has the same slope as 20log₁₀(RMS)); band-slope cross-check at decay 2/3/6 (−30/−20/−10 dB/s) confirmed the law before the fix to the test | **No code change** — guard test `reverb_size_decay_independence` |
+
+Next queue: iterations 114–149 toward the checkpoint-150 gate (429/300 presets).

@@ -3125,6 +3125,79 @@ fn compressor_release_law() {
     }
 }
 
+/// Reverb size/decay independence (Phase 10): per-line gains are set from
+/// loop time/decay, so the broadband T60 must equal the decay parameter
+/// (3.0 s) at both size 0 and size 1. Impulse wet energy, 250 ms windows,
+/// log-linear fit over the late field 1.0-4.0 s (the 0.3-1.8 s window reads
+/// the build-up transient and under-measures the modal slope ~1.8x).
+#[test]
+fn reverb_size_decay_independence() {
+    use filmsynth_engine::fx::reverb::{Reverb, ReverbParams};
+    let sr = 48000.0f32;
+    let mut t60s = Vec::new();
+    for size in [0.0f32, 1.0] {
+        let mut rev = Reverb::new(sr);
+        let p = ReverbParams {
+            pre_ms: 10.0,
+            size,
+            decay: 3.0,
+            damp: 0.0,
+            lowcut: 20.0,
+            diffusion: 0.7,
+            mod_depth: 0.0,
+            mod_rate: 0.5,
+            shimmer: 0.0,
+            freeze: false,
+            width: 1.0,
+        };
+        let n = 240000usize;
+        let (mut il, mut ir) = (vec![0.0f32; n], vec![0.0f32; n]);
+        il[0] = 1.0;
+        ir[0] = 1.0;
+        let (mut ol, mut or) = (vec![0.0f32; n], vec![0.0f32; n]);
+        for c in (0..n).step_by(64) {
+            rev.process(
+                &p,
+                &il[c..c + 64],
+                &ir[c..c + 64],
+                &mut ol[c..c + 64],
+                &mut or[c..c + 64],
+            );
+        }
+        let mut pts: Vec<(f64, f64)> = Vec::new();
+        let mut t = 1.0f64;
+        while t < 4.0 {
+            let a = (t * sr as f64) as usize;
+            let seg_e: f64 = (0..12000)
+                .map(|i| ol[a + i] as f64 * ol[a + i] as f64 + or[a + i] as f64 * or[a + i] as f64)
+                .sum::<f64>()
+                / 12000.0;
+            if seg_e > 1e-14 {
+                pts.push((t + 0.125, 10.0 * seg_e.log10()));
+            }
+            t += 0.25;
+        }
+        let npts = pts.len() as f64;
+        let tm: f64 = pts.iter().map(|q| q.0).sum::<f64>() / npts;
+        let dm: f64 = pts.iter().map(|q| q.1).sum::<f64>() / npts;
+        let slope: f64 = pts.iter().map(|q| (q.0 - tm) * (q.1 - dm)).sum::<f64>()
+            / pts.iter().map(|q| (q.0 - tm).powi(2)).sum::<f64>();
+        // 10log10(mean-square) has the SAME slope as 20log10(RMS) — do not
+        // double it (Iter 113 first read: -120/slope falsely implied 2x decay)
+        let t60 = -60.0 / slope;
+        println!(
+            "W-reverb size {size}: energy slope {slope:.1} dB/s -> T60 {t60:.2} s (expect 3.0)"
+        );
+        t60s.push(t60);
+        assert!((t60 / 3.0 - 1.0).abs() < 0.3, "size {size}: T60 {t60}");
+    }
+    assert!(
+        (t60s[0] / t60s[1] - 1.0).abs() < 0.2,
+        "sizes disagree: {:?}",
+        t60s
+    );
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
