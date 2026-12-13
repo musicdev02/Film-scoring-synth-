@@ -2206,6 +2206,70 @@ fn bass_mono_crossover() {
     assert!(md < 1e-6, "mid altered by {md}");
 }
 
+/// Arp swing long-run accuracy through the scheduler contract (Phase 15):
+/// driven exactly like Synth (tick + next_event_in stepping), swing 0.6 at
+/// 1/16 @120bpm (6000-sample steps) for 128 steps. Odd onsets must sit at
+/// +3600 samples, even onsets must show zero cumulative drift, intervals
+/// alternate 9600/2400 (ratio 4.0), and gates must measure 3000 samples
+/// from the *swung* onset.
+#[test]
+fn arp_swing_long_run() {
+    use filmsynth_engine::seq::{Actions, Arp, ArpAction, ArpParams, ArpStep};
+    let p = ArpParams {
+        mode: 1,
+        pattern: 0,
+        rate: 3,
+        octaves: 1,
+        gate: 0.5,
+        swing: 0.6,
+        steps: 16,
+        latch: false,
+        humanize: 0.0,
+        fixed_vel: 0,
+        bpm: 120.0,
+    };
+    let steps = [ArpStep::default(); 16];
+    let sr = 48000.0;
+    let mut arp = Arp::new(7);
+    arp.note_on(60, 100, false, 0);
+    let (mut ons, mut offs) = (Vec::new(), Vec::new());
+    let mut t = 0u64;
+    while ons.len() < 128 && t < 2_000_000 {
+        let mut a = Actions::default();
+        arp.tick(t, &p, &steps, sr, &mut a);
+        for x in a.iter() {
+            match x {
+                ArpAction::On(_, _) => ons.push(t),
+                ArpAction::Off(_) => offs.push(t),
+            }
+        }
+        let dt = arp.next_event_in(t, &p, sr).min(2_000_000 - t).max(1);
+        t += dt;
+    }
+    assert_eq!(ons.len(), 128);
+    let mut max_dev = 0i64;
+    for (k, &on) in ons.iter().enumerate() {
+        let expect = k as u64 * 6000 + if k % 2 == 1 { 3600 } else { 0 };
+        max_dev = max_dev.max((on as i64 - expect as i64).abs());
+    }
+    // gate: off = onset+3000, truncated by same-pitch retrigger at the next
+    // onset when the swung interval (2400) is shorter than the gate (3000) —
+    // odd steps release exactly at the following (even) onset.
+    let gate_ok = offs.len() >= 127
+        && offs[..127]
+            .iter()
+            .enumerate()
+            .all(|(k, &of)| of == (ons[k] + 3000).min(ons[k + 1]));
+    println!(
+        "W-swing 128 steps: max onset deviation {max_dev} samples, gate-from-swing ok {gate_ok}, offs {}",
+        offs.len()
+    );
+    // <=1 sample: f32 swing 0.6 = 3600.000143 samples, ceil in
+    // next_event_in lands swung onsets 1 sample late. No cumulative drift.
+    assert!(max_dev <= 1, "swing drift over 128 steps: {max_dev}");
+    assert!(gate_ok, "gate not measured from swung onset");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

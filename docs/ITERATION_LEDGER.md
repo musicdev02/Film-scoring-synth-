@@ -283,4 +283,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 93 | 12 | Bass-mono crossover law unverified (every bass/braam preset sets `width.bass_mono` 80–400 Hz; gentle 1-pole complementary removal could leave out-of-phase LF) | Pure side (antiphase) sines 30/60/120/240/960 Hz through `Width` at fc=120 Hz: retained side RMS vs exact 1−H theory; mid-preservation check | Measured (no code change proposed) | Retained **0.241/0.444/0.702/0.887/0.985** vs theory 0.242/0.447/0.707/0.894/0.997 — exact complementary crossover (−3.1 dB at fc); mid deviation **0.0**. Gentle slope matches theory by design; steepening would retune the whole library's low-end image without measured need | **No code change** — guard test `bass_mono_crossover` |
 
-Next queue: iterations 94–99 toward the checkpoint-100 regression gate (393/300 presets).
+| 94 | 15 | Arp swing long-run accuracy unverified (unit test covers 3 steps; cumulative drift or gate-from-grid bugs would compound over a cue) | Scheduler-driven probe (tick + `next_event_in`, as Synth drives it), swing 0.6, 1/16 @120bpm, 128 steps: onset deviation vs ideal swung grid, gate lengths | Measured (no code change proposed) | Max deviation **1 sample** over 128 steps (f32 swing 0.6 = 3600.000143 samples → ceil; no cumulative drift); gates = onset+3000 truncated correctly by same-pitch retrigger when swung interval (2400) < gate (3000) | **No code change** — guard test `arp_swing_long_run` |
+
+Next queue: iterations 95–99 toward the checkpoint-100 regression gate (393/300 presets).
