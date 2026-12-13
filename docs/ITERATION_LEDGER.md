@@ -237,4 +237,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 70 | 16 | Continued breadth toward 300: no mirage/shipyard/fretless/bastion/comet-crash/trill/viola-pizz-section/bongos/temple-chime/klaxon-two/lava-field/blockbuster-four timbres | 260 factory presets | 12 presets: Mirage Pad, Shipyard Drone, Fretless Bass, Bastion Braam, Comet Crash, Trill Riser, Viola Pizz Section, Bongos Percussion, Temple Chime, Klaxon Two Tension, Lava Field Dark, Blockbuster Four | All render `--check` clean; 2 gains tuned (Trill −29.8→−24.8 RMS, Klaxon Two −14.8→−16.9 dBFS); `validate --all` (272) clean; library **260 → 272** | **Accepted** — Phase 16 batch 19 |
 
-Next queue: iterations 71–99 toward the checkpoint-100 regression gate (272/300 presets).
+| 71 | 05 | Additive stretch law unverified (partial frequencies f0·h·√(1+stretch·h²) through the rotation oscillator) | FFT peaks of partials 1/5/10/20 at stretch=0.001, f0=220 Hz | Measured (no code change proposed) | All partials within **0.2¢** of theory (e.g. h20: 5206.2 vs 5206.2 Hz) | **No code change** — guard test `additive_stretch_law` |
+
+Next queue: Phase-16 batch 20; iterations 72–99 toward checkpoint 100.

@@ -1590,6 +1590,63 @@ fn blown_register_sweep() {
     assert!(worst_c < 15.0, "blown pitch worst {worst_c}c");
 }
 
+/// Additive stretch law: partial h should sit at f0·h·sqrt(1+stretch·h²).
+/// Measure partials 1/5/10/20 FFT peaks at stretch=0.001, f0=220 Hz.
+#[test]
+fn additive_stretch_law() {
+    use filmsynth_engine::osc::additive::{AddOsc, AddParams};
+    let sr = 48000.0f32;
+    let stretch = 0.001f32;
+    let mut o = AddOsc::default();
+    let p = AddParams {
+        f0: 220.0,
+        partials: 32,
+        spectrum: 0,
+        tilt: 0.0,
+        odd: 0.0,
+        stretch,
+        decay: 0.0,
+        time: 3.0,
+        ripple: 0.0,
+        ripple_rate: 0.0,
+        ripple_size: 8.0,
+        sr,
+    };
+    let mut x = vec![0.0f32; 32768 + 4096];
+    for chunk in x.chunks_mut(64) {
+        o.render(&p, chunk);
+    }
+    let seg = &x[4096..4096 + 32768];
+    let sp = filmsynth_engine::util::magnitude_spectrum(seg);
+    let bin_hz = sr / seg.len() as f32;
+    let mut worst = 0.0f32;
+    for &h in &[1.0f32, 5.0, 10.0, 20.0] {
+        let expect = 220.0 * h * (1.0 + stretch * h * h).sqrt();
+        let lo = ((expect * 0.97) / bin_hz) as usize;
+        let hi = ((expect * 1.03) / bin_hz) as usize;
+        let mut bk = lo.max(1);
+        for k in lo.max(1)..=hi.min(sp.len() - 2) {
+            if sp[k] > sp[bk] {
+                bk = k;
+            }
+        }
+        let (a, bb, c) = (sp[bk - 1].ln(), sp[bk].ln(), sp[bk + 1].ln());
+        let denom = a - 2.0 * bb + c;
+        let shift = if denom.abs() > 1e-12 {
+            0.5 * (a - c) / denom
+        } else {
+            0.0
+        };
+        let est = (bk as f32 + shift.clamp(-1.0, 1.0) as f32) * bin_hz;
+        let cents = 1200.0 * (est / expect).log2();
+        println!(
+            "W-addstretch partial {h:.0}: est {est:.1}Hz expect {expect:.1}Hz cents {cents:+.1}"
+        );
+        worst = worst.max(cents.abs());
+    }
+    assert!(worst < 5.0, "additive stretch worst {worst}c");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
