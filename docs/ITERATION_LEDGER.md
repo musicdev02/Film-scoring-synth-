@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **target crossed — 333/300** (24 batches, latest = Iter 79; +1 orphan registered Iter 76) |
+| 16 | Create 300+ distinctive professional presets | **target crossed — 345/300** (25 batches, latest = Iter 81; +1 orphan registered Iter 76) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -257,4 +257,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 80 | 07 | Granular loop-boundary click: grains wrapping a non-looping user sample mid-grain step by up to window×loop-discontinuity (measured worst **0.387** vs 0.0002 typical slew on a ramp source) | Ramp source (0→1), pos 0.9±jitter, density 20: max |Δsample| over 4 s renders | 128-source-sample edge fades at both boundaries in the grain reader (value→0 at the wrap point from both sides; seamless built-in sources see only a ≤5 ms dip on boundary crossings) | Max step **0.007** (55× lower); granular unit tests pass; builtin-source textures unaffected except rare boundary crossings | **Accepted** — guard test `granular_wrap_click` |
 
-Next queue: Phase-16 batch 25; iterations 81–99 toward checkpoint 100.
+| 81 | 16 | Continued breadth past 300: no dune-sea/foundry/sub-fuzz-two/titan-three/fissure-three/altitude-five/viola-solo-four/tom-five/temple-bell-five/perimeter-six/deep-current-five/blockbuster-ten timbres | 333 factory presets | 12 presets: Dune Sea Pad, Foundry Drone, Sub Fuzz Two Bass, Titan Three Braam, Fissure Three Impact, Altitude Five Riser, Viola Solo Four, Tom Five Percussion, Temple Bell Five, Perimeter Six Tension, Deep Current Five, Blockbuster Ten. (Duplicate `viola_solo_three` fn caught by compiler pre-commit, renamed) | All render `--check` clean; 2 gains tuned (Deep Current Five −13.6→−16.1 RMS, Altitude Five −28.3→−24.3 dBFS); `validate --all` (345) clean; library **333 → 345** | **Accepted** — Phase 16 batch 25 |
+
+Next queue: iterations 82–99 toward the checkpoint-100 regression gate (345/300 presets).
