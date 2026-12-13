@@ -143,7 +143,12 @@ pub struct CompParams {
 #[derive(Clone, Debug)]
 pub struct Compressor {
     sr: f32,
-    env_db: f32,
+    /// Linear-domain peak envelope (Iteration 44). The previous dB-domain
+    /// detector started at -120 dB, so a burst from silence took ~18 ms just
+    /// to cross a -20 dB threshold at 10 ms attack (measured overshoot
+    /// duration 25.8 ms). A linear RC peak detector (analog topology) crosses
+    /// threshold in ~1 ms and settles to the same GR law.
+    env_lin: f32,
     pub gain_reduction_db: f32,
 }
 
@@ -151,7 +156,7 @@ impl Compressor {
     pub fn new(sr: f32) -> Self {
         Compressor {
             sr,
-            env_db: -120.0,
+            env_lin: 0.0,
             gain_reduction_db: 0.0,
         }
     }
@@ -166,10 +171,11 @@ impl Compressor {
         let makeup = db_to_lin(p.makeup_db);
         let slope = 1.0 - 1.0 / p.ratio;
         for i in 0..l.len() {
-            let lvl = lin_to_db(l[i].abs().max(r[i].abs()));
-            let k = if lvl > self.env_db { ka } else { kr };
-            self.env_db += k * (lvl - self.env_db);
-            let over = self.env_db - p.threshold_db;
+            let lvl_lin = l[i].abs().max(r[i].abs());
+            let k = if lvl_lin > self.env_lin { ka } else { kr };
+            self.env_lin = flush(self.env_lin + k * (lvl_lin - self.env_lin));
+            let lvl = lin_to_db(self.env_lin);
+            let over = lvl - p.threshold_db;
             let red = if 2.0 * over < -p.knee_db {
                 0.0
             } else if 2.0 * over.abs() <= p.knee_db {

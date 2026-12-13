@@ -850,6 +850,56 @@ fn lfo_shape_statistics() {
     }
 }
 
+/// Compressor attack behaviour: sine burst 0.9 (above -20 dB threshold,
+/// ratio 4) — measure settled gain reduction vs theory and the overshoot
+/// peak/duration in the first 50 ms at attack=10 ms.
+#[test]
+fn compressor_attack_overshoot() {
+    use filmsynth_engine::fx::dynamics::{CompParams, Compressor};
+    let sr = 48000.0f32;
+    let p = CompParams {
+        threshold_db: -20.0,
+        ratio: 4.0,
+        attack_ms: 10.0,
+        release_ms: 100.0,
+        makeup_db: 0.0,
+        mix: 1.0,
+        knee_db: 6.0,
+    };
+    let mut c = Compressor::new(sr);
+    let n = 48000usize;
+    let mut l: Vec<f32> = (0..n)
+        .map(|i| 0.9 * (2.0 * std::f32::consts::PI * 440.0 * i as f32 / sr).sin())
+        .collect();
+    let mut r = l.clone();
+    for ch in l.chunks_mut(64).zip(r.chunks_mut(64)) {
+        c.process(&p, ch.0, ch.1);
+    }
+    let settled = &l[n - 4800..];
+    let rms = (settled.iter().map(|v| v * v).sum::<f32>() / settled.len() as f32).sqrt();
+    let peak_settled = settled.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+    // theory: level -0.92 dB, over = 19.08 dB, GR = over*(1-1/4) = 14.3 dB (knee negligible far above)
+    let gr_db = 20.0 * (peak_settled / 0.9).log10();
+    let onset_peak = l[..2400].iter().fold(0.0f32, |m, v| m.max(v.abs()));
+    let over_db = 20.0 * (onset_peak / peak_settled).log10();
+    // overshoot duration: samples above 1.5x settled peak in the first 100 ms
+    let over_dur_ms = l[..4800]
+        .iter()
+        .filter(|v| v.abs() > peak_settled * 1.5)
+        .count() as f32
+        * 1000.0
+        / sr;
+    println!(
+        "W-comp settled peak {peak_settled:.3} (GR {gr_db:.1} dB, theory -14.3), onset overshoot {over_db:+.1} dB, over-duration {over_dur_ms:.1} ms"
+    );
+    assert!((gr_db + 14.3).abs() < 1.5, "settled GR {gr_db}");
+    // Baseline (dB-domain detector from -120 dB): 25.8 ms. Linear detector: 6.7 ms.
+    assert!(
+        over_dur_ms < 10.0,
+        "comp overshoot duration {over_dur_ms} ms"
+    );
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
