@@ -355,4 +355,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 129 | 11 | Delay modulation law unverified (modulated read delay = time + mod_depth·3 ms·sin(0.7 Hz·t); rate/depth errors would detune the chorus-like wobble rate) | Impulse echoes at 8 phases (after slew settle): measured echo offset vs 12000+144·sin(2π·0.7·t_echo) | Measured (no code change proposed) | Tracks within **≤5 samples** across the ±144-sample excursion (residual +4 bias from read-time vs impulse-time phase) | **No code change** — guard test `delay_modulation_law` |
 
-Next queue: iterations 130–149 toward the checkpoint-150 gate (477/300 presets).
+| 130 | 15 | Arp velocity humanization unverified (timing humanize was measured in Iter 26; velocity jitter magnitude affects ostinato feel on every humanized pattern) | 200 On velocities at humanize 0 vs 1 (base vel 100): mean/std/range vs uniform ±12 theory (std 6.93) | Measured (no code change proposed) | hum0 constant 100.0; hum1 mean **99.0** (u8 truncation), std **6.58**, range **[88,111]** — uniform law as designed | **No code change** — guard test `arp_velocity_humanize_law` |
+
+Next queue: iterations 131–149 toward the checkpoint-150 gate (477/300 presets).

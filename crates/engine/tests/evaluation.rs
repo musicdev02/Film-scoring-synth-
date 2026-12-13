@@ -3879,6 +3879,62 @@ fn delay_modulation_law() {
     }
 }
 
+/// Arp velocity humanization law (Phase 15): vel = base + humanize*12*bipolar
+/// (uniform ±12 at humanize=1, std 12/sqrt(3)=6.93). Probe On velocities
+/// over 200 steps at humanize 0 (constant) vs 1 (uniform spread).
+#[test]
+fn arp_velocity_humanize_law() {
+    use filmsynth_engine::seq::{Actions, Arp, ArpAction, ArpParams, ArpStep};
+    let vels = |humanize: f32| -> Vec<f64> {
+        let p = ArpParams {
+            mode: 1,
+            pattern: 0,
+            rate: 6,
+            octaves: 1,
+            gate: 0.5,
+            swing: 0.0,
+            steps: 16,
+            latch: false,
+            humanize,
+            fixed_vel: 0,
+            bpm: 120.0,
+        };
+        let steps = [ArpStep::default(); 16];
+        let mut arp = Arp::new(42);
+        arp.note_on(60, 100, false, 0);
+        let mut out = Vec::new();
+        let mut now = 0u64;
+        while out.len() < 200 && now < 10_000_000 {
+            let mut acts = Actions::default();
+            arp.tick(now, &p, &steps, 48000.0, &mut acts);
+            for a in acts.iter() {
+                if let ArpAction::On(_, v) = a {
+                    out.push(*v as f64);
+                }
+            }
+            now += 256;
+        }
+        out
+    };
+    let v0 = vels(0.0);
+    let v1 = vels(1.0);
+    let (m0, s0) = (v0.iter().sum::<f64>() / v0.len() as f64, 0.0f64);
+    let m1 = v1.iter().sum::<f64>() / v1.len() as f64;
+    let s1 = (v1.iter().map(|x| (x - m1).powi(2)).sum::<f64>() / v1.len() as f64).sqrt();
+    let (mn, mx) = (
+        v1.iter().fold(f64::MAX, |a, x| a.min(*x)),
+        v1.iter().fold(f64::MIN, |a, x| a.max(*x)),
+    );
+    println!("W-arpvel hum0 mean {m0:.1} std {s0:.2} | hum1 mean {m1:.1} std {s1:.2} range [{mn:.0},{mx:.0}]");
+    assert!(
+        v0.iter().all(|&x| x == 100.0),
+        "humanize=0 must be constant 100"
+    );
+    assert!((s1 - 6.93).abs() < 1.5, "uniform +-12 std {s1}");
+    assert!(mn >= 87.0 && mx <= 113.0, "range [{mn},{mx}]");
+    assert!((m1 - 100.0).abs() < 2.0, "mean {m1}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
