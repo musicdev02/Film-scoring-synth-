@@ -113,5 +113,7 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 8 | 07 | Granular pitched playback read with linear interpolation (`osc/granular.rs`): HF droop/imaging when `semi` ≠ 0 | 9 kHz sine source pitched +12 st → 18 kHz output fundamental Goertzel amplitude **0.1895** (identical grains/window/gains; only the reader differs) | Cubic Hermite (Catmull-Rom) 4-point read, same form as `DelayLine::read` | Amplitude **0.2114 (+0.95 dB at 18 kHz)**; existing granular tests pass. Effect grows with source frequency/pitch ratio | **Accepted** — guard test `granular_pitched_playback_keeps_highs` (threshold 0.20) |
 
-Next queue: Phase 02 deepening (modulated-PW alias W8, analog character),
-Phase 16 first preset batch. Full regression suite at iteration 50.
+| 9 | 02 | W8: PWM square used PolyBLEP at any non-50% duty (`osc/analog.rs::run`) | Coherent-FFT alias (f0 = 1013 bins @48k): pw=0.50 table **−109.9 dB**, pw=0.25 PolyBLEP **−27.9 dB** | Mip-mapped PW-square bank (19 duty steps 0.05–0.95 × 17 mips, FFT-built from the exact duty Fourier series incl. cosine terms; ClassicBank builder generalised to use spec phase), interpolated between adjacent duty tables in the analog osc. Convex mixes of band-limited tables stay within the mip harmonic limit at every duty | pw=0.25 **−108.7 dB**, pw=0.10 −103.6 dB, pw=0.85 −108.9 dB (improvement ~81 dB at pw=0.25). Note: a 5 Hz PW-wobble reading (−5.3 dB) is dominated by legitimate modulation sidebands + block stepping, which this alias ratio cannot separate — static-duty numbers are the alias evidence | **Accepted** — guard test `pwm_square_alias_floor`; all 82 lib tests pass |
+
+Next queue: Phase 16 first preset batch (new cinematic patches designed on the
+improved engine), Phase 02 analog character continued. Full regression at 50.

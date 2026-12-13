@@ -312,7 +312,29 @@ pub struct ClassicBank {
     pub saw: Vec<Vec<f32>>,
     pub square: Vec<Vec<f32>>,
     pub tri: Vec<Vec<f32>>,
+    /// Pulse-width square tables: [duty step][mip][samples], duty = 0.05 + step*0.05.
+    /// PolyBLEP PWM measured -27.9 dB alias (Phase-01 W8) vs -109.9 dB for the 50%
+    /// table; interpolating between adjacent band-limited duty tables keeps the
+    /// mip limit at every duty, including while PW is modulated.
+    pub pw_square: Vec<Vec<Vec<f32>>>,
 }
+
+/// Fourier spec of a zero-mean ±1 square wave with duty cycle `pw` (high on [0, pw)).
+/// Cosine coeff a_h = (2/πh)·sin(2πh·pw), sine coeff b_h = (2/πh)·(1−cos(2πh·pw));
+/// stored as (amplitude, phase) with amplitude·sin(θ+phase) = a_h·cosθ + b_h·sinθ.
+pub fn pw_square_spec(pw: f32) -> Spec {
+    (1..=HMAX)
+        .map(|h| {
+            let hf = h as f32;
+            let a = (2.0 / (std::f32::consts::PI * hf)) * (2.0 * std::f32::consts::PI * hf * pw).sin();
+            let b = (2.0 / (std::f32::consts::PI * hf))
+                * (1.0 - (2.0 * std::f32::consts::PI * hf * pw).cos());
+            ((a * a + b * b).sqrt(), a.atan2(b))
+        })
+        .collect()
+}
+
+pub const PW_STEPS: usize = 19;
 
 pub const CLASSIC_MIPS: usize = 17;
 static CLASSIC: OnceLock<ClassicBank> = OnceLock::new();
@@ -327,7 +349,8 @@ pub fn classic() -> &'static ClassicBank {
                 let mut re = vec![0.0f64; SIZE];
                 let mut im = vec![0.0f64; SIZE];
                 for h in 1..=limit {
-                    let a = spec[h - 1].0 as f64 * SIZE as f64 * 0.5;
+                    let (amp, ph) = spec[h - 1];
+                    let a = amp as f64 * SIZE as f64 * 0.5;
                     // light sigma taper on the top 10% of harmonics against Gibbs ringing
                     let edge = limit as f64 * 0.9;
                     let w = if (h as f64) > edge {
@@ -336,10 +359,11 @@ pub fn classic() -> &'static ClassicBank {
                     } else {
                         1.0
                     };
-                    re[h] = 0.0;
-                    im[h] = -a * w;
-                    re[SIZE - h] = 0.0;
-                    im[SIZE - h] = a * w;
+                    // amp·sin(θ+ph): re = a·sin(ph), im = −a·cos(ph) (ph=0 ⇒ pure sine)
+                    re[h] = a * (ph as f64).sin() * w;
+                    im[h] = -a * (ph as f64).cos() * w;
+                    re[SIZE - h] = re[h];
+                    im[SIZE - h] = -im[h];
                 }
                 fft(&mut re, &mut im, true);
                 if lvl == 0 {
@@ -353,6 +377,9 @@ pub fn classic() -> &'static ClassicBank {
             saw: build(s_saw()),
             square: build(s_square()),
             tri: build(s_tri()),
+            pw_square: (0..PW_STEPS)
+                .map(|i| build(pw_square_spec(0.05 + 0.05 * i as f32)))
+                .collect(),
         }
     })
 }

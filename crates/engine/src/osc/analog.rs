@@ -193,11 +193,25 @@ impl AnalogOsc {
                 let tab = &bank.saw[lvl];
                 lp!(|t| read(tab, t))
             }
-            1 if (pw - 0.5).abs() < 0.004 => {
-                let tab = &bank.square[lvl];
-                lp!(|t| read(tab, t))
+            1 => {
+                // Mip-mapped PW tables (Phase-01 W8): PolyBLEP PWM aliased at
+                // -27.9 dB measured; duty-interpolated band-limited tables keep
+                // the mip harmonic limit at every pulse width.
+                let pos = ((pw.clamp(0.05, 0.95) - 0.05) / 0.05).min(17.999);
+                let i0 = pos as usize;
+                let frac = pos - i0 as f32;
+                let ta = &bank.pw_square[i0][lvl];
+                let tb = &bank.pw_square[i0 + 1][lvl];
+                for i in 0..n {
+                    let y = (1.0 - frac) * read(ta, t) + frac * read(tb, t);
+                    out_l[i] += y * gl;
+                    out_r[i] += y * gr;
+                    t += dt;
+                    if t >= 1.0 {
+                        t -= 1.0;
+                    }
+                }
             }
-            1 => lp!(|t| square(t, dt, pw)),
             2 => {
                 // table triangle is in sine phase; offset by 3/4 cycle to match `tri()`
                 let tab = &bank.tri[lvl];

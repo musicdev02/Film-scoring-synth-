@@ -114,6 +114,72 @@ fn granular_pitched_playback_keeps_highs() {
     assert!(amp > 0.20, "pitched granular HF amplitude {amp}");
 }
 
+fn square_render(pw: f32, mod_depth: f32) -> Vec<f32> {
+    let sr = 48000.0f32;
+    let n = 16384usize;
+    let k = 1013usize;
+    let f0 = k as f32 * sr / n as f32;
+    let mut o = AnalogOsc::new(1);
+    let mut rng = Rng::new(3);
+    o.reset(&mut rng, 0.0);
+    let mut out = Vec::new();
+    let (mut l, mut r) = ([0.0f32; 64], [0.0f32; 64]);
+    let mut blk = 0u64;
+    while out.len() < n {
+        // optional slow PW wobble, updated per 64-sample block like the voice chunk rate
+        let pw_now = if mod_depth > 0.0 {
+            0.3 + mod_depth * (2.0 * std::f32::consts::PI * 5.0 * blk as f32 * 64.0 / sr).sin()
+        } else {
+            pw
+        };
+        let p = AnalogParams {
+            f1: f0,
+            f2: f0,
+            wave1: 1,
+            wave2: 0,
+            pw: pw_now,
+            level1: 1.0,
+            level2: 0.0,
+            sub: 0.0,
+            sub_square: false,
+            sub_oct: 0,
+            noise: 0.0,
+            noise_kind: 0,
+            uni: 1,
+            detune_cents: 0.0,
+            spread: 0.0,
+            sr,
+        };
+        o.render(&p, &mut l, &mut r);
+        out.extend_from_slice(&l);
+        blk += 1;
+    }
+    out.truncate(n);
+    out
+}
+
+#[test]
+fn pwm_square_alias_floor() {
+    let n = 16384usize;
+    let k = 1013usize;
+    // Baseline (PolyBLEP): pw=0.25 measured -27.9 dB. The wobble case is printed
+    // only: its reading includes legitimate PW-modulation sidebands, which the
+    // coherent-bin alias ratio cannot separate from true aliasing.
+    for (label, pw, depth, guard) in [
+        ("static pw=0.50 (table)", 0.5f32, 0.0f32, -75.0),
+        ("static pw=0.25 (PolyBLEP was -27.9)", 0.25, 0.0, -75.0),
+        ("static pw=0.10", 0.10, 0.0, -75.0),
+        ("static pw=0.85", 0.85, 0.0, -75.0),
+        ("pw wobble 0.3±0.2 @5Hz (info only)", 0.3, 0.2, 0.0),
+    ] {
+        let x = square_render(pw, depth);
+        let db = 10.0 * alias_ratio(&x, k).log10();
+        println!("W8 {label}: alias {db:.1} dB");
+        assert!(db < guard, "{label}: alias {db} dB");
+        assert_eq!(x.len(), n);
+    }
+}
+
 #[test]
 fn stereo_pink_and_brown_noise_are_independent() {
     for (kind, name) in [(1u8, "pink"), (2, "brown")] {
