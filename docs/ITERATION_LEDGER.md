@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **target crossed — 417/300** (31 batches, latest = Iter 105; +1 orphan registered Iter 76) |
+| 16 | Create 300+ distinctive professional presets | **target crossed — 429/300** (32 batches, latest = Iter 109; +1 orphan registered Iter 76) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -313,4 +313,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 108 | 06 | Modal decay calibration unverified (pole radius formula `10^(−3/(T60·sr))` per mode — a factor error would make every bell/tube preset's ring time wrong) | Single-mode tube strike, decay 0.5/2.0: log-linear fit of 50 ms-window RMS decay slope → fitted T60 | Measured (no code change proposed) | Fitted T60 **0.50 s / 2.00 s exact** (slopes −120.0/−30.0 dB/s) | **No code change** — guard test `modal_decay_law` |
 
-Next queue: Phase-16 batch 32; iterations 109–149 toward checkpoint 150.
+| 109 | 16 | Continued breadth past 300: no dune-sea-seven/kiln-nine/sub-fuzz-nine/titan-ten/fissure-ten/altitude-twelve/viola-solo-eleven/tom-twelve/temple-bell-twelve/perimeter-thirteen/deep-current-twelve/blockbuster-seventeen timbres | 417 factory presets | 12 presets: Dune Sea Seven Pad, Kiln Nine Drone, Sub Fuzz Nine Bass, Titan Ten Braam, Fissure Ten Impact, Altitude Twelve Riser, Viola Solo Eleven, Tom Twelve Percussion, Temple Bell Twelve, Perimeter Thirteen Tension, Deep Current Twelve, Blockbuster Seventeen | All render `--check` clean; categories verified from exported JSON; `validate --all` (429) clean; library **417 → 429** | **Accepted** — Phase 16 batch 32 |
+
+Next queue: iterations 110–149 toward the checkpoint-150 gate (429/300 presets).
