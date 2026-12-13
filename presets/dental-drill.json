@@ -6,13 +6,13 @@
   "author": "FilmSynth",
   "description": "Fast pulsed high sine cluster with resonant noise sweep; the drill starts up.",
   "global": {
-    "master.gain": 1.1,
+    "master.gain": 1.6,
     "master.bpm": 150,
     "rev.return": 0.35,
     "rev.decay": 2.5,
     "rev.damp": 0.5,
     "arp.mode_on": "pulse",
-    "arp.rate": 2,
+    "arp.rate": 4,
     "arp.steps": 4
   },
   "layers": [
@@ -29,9 +29,9 @@
         "f1.type": "svf_bp",
         "f1.cutoff": 4200,
         "f1.res": 0.65,
-        "amp.d": 0.08,
+        "amp.d": 0.04,
         "amp.s": 0,
-        "amp.r": 0.15,
+        "amp.r": 0.08,
         "lfo1.rate": 0.7
       },
       "mod": [

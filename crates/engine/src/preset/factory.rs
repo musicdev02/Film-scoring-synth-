@@ -3653,11 +3653,11 @@ fn dental_drill() -> Preset {
     );
     hall(&mut p, 2.5, 0.35, 0.5);
     p.choose("arp.mode_on", "pulse")
-        .set("arp.rate", 2.0)
+        .set("arp.rate", 4.0)
         .set("arp.gate", 0.6)
         .set("arp.steps", 4.0)
         .set("master.bpm", 150.0)
-        .set("master.gain", 1.100);
+        .set("master.gain", 1.600);
     for (i, v) in [1.0, 0.85, 1.0, 0.9].iter().enumerate() {
         p.arp_steps[i].vel = *v;
     }
@@ -3674,7 +3674,7 @@ fn dental_drill() -> Preset {
     l.choose("f1.type", "svf_bp")
         .set("f1.cutoff", 4200.0)
         .set("f1.res", 0.65);
-    pad_env(l, 0.005, 0.08, 0.0, 0.15);
+    pad_env(l, 0.005, 0.04, 0.0, 0.08); // fits inside the dotted-16th step (Iter 31 CPU fix)
     l.set("lfo1.rate", 0.7).set("layer.send_rev", 0.3);
     l.modulate("lfo1", "f1.cutoff", 0.3)
         .modulate("lfo1", "osc.pitch", 0.01);
