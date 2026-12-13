@@ -419,4 +419,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 161 | 16 | Continued breadth past 300: no dune-sea-nineteen/kiln-twenty-one/sub-fuzz-twenty-one/titan-twenty-two/fissure-twenty-two/altitude-twenty-four/viola-solo-twenty-three/tom-twenty-four/temple-bell-twenty-four/perimeter-twenty-five/deep-current-twenty-four/blockbuster-twenty-nine timbres | 561 factory presets | 12 presets: Dune Sea Nineteen Pad, Kiln Twenty-One Drone, Sub Fuzz Twenty-One Bass, Titan Twenty-Two Braam, Fissure Twenty-Two Impact, Altitude Twenty-Four Riser, Viola Solo Twenty-Three, Tom Twenty-Four Percussion, Temple Bell Twenty-Four, Perimeter Twenty-Five Tension, Deep Current Twenty-Four, Blockbuster Twenty-Nine | All render `--check` clean; categories verified from exported JSON; `validate --all` (573) clean; library **561 → 573** | **Accepted** — Phase 16 batch 44 |
 
-Next queue: iterations 162–199 toward the checkpoint-200 gate (573/300 presets).
+| 162 | 11 | Delay feedback damping law unverified (damp_hz one-pole in the fb path should progressively dull repeats; a wiring error would leave echoes bright or double-filtered) | Echo2/echo1 diff-energy ratio at damp 800 vs 18000 Hz (fb 0.6, settled slew) | Measured (no code change proposed) | **0.002 vs 0.146** (73× duller at 800 Hz) — damping law as designed | **No code change** — guard test `delay_damp_brightness` |
+
+Next queue: iterations 163–199 toward the checkpoint-200 gate (573/300 presets).

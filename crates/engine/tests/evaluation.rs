@@ -5161,6 +5161,60 @@ fn blown_pressure_law() {
     );
 }
 
+/// Delay damping law (Phase 11): feedback one-pole at damp_hz smooths each
+/// repeat. Echo2/echo1 diff-energy ratio (HF proxy) at damp=800 must fall
+/// well below damp=18000 (near-transparent), both after slew settle.
+#[test]
+fn delay_damp_brightness() {
+    use filmsynth_engine::fx::delay::{DelayParams, StereoDelay};
+    let sr = 48000.0f32;
+    let ratio = |damp_hz: f32| -> f64 {
+        let mut d = StereoDelay::new(sr);
+        let p = DelayParams {
+            time_ms: 250.0,
+            feedback: 0.6,
+            mode: 0,
+            damp_hz,
+            hp_hz: 20.0,
+            modulation: 0.0,
+            sat: 0.0,
+        };
+        let n = 200000usize;
+        let (mut il, mut ir) = (vec![0.0f32; n], vec![0.0f32; n]);
+        il[96000] = 1.0;
+        ir[96000] = 1.0;
+        let (mut ol, mut or) = (vec![0.0f32; n], vec![0.0f32; n]);
+        for c in (0..n).step_by(64) {
+            d.process(
+                &p,
+                &il[c..c + 64],
+                &ir[c..c + 64],
+                &mut ol[c..c + 64],
+                &mut or[c..c + 64],
+            );
+        }
+        let diff_e = |a: usize, b: usize| -> f64 {
+            ol[a..b]
+                .windows(2)
+                .map(|w| (w[1] - w[0]).powi(2) as f64)
+                .sum::<f64>()
+        };
+        let e1 = diff_e(96000 + 11800, 96000 + 12200);
+        let e2 = diff_e(96000 + 23800, 96000 + 24200);
+        e2 / e1.max(1e-18)
+    };
+    let (r800, r18000) = (ratio(800.0), ratio(18000.0));
+    println!("W-dlydamp echo2/echo1 diff-energy: damp800 {r800:.3} damp18000 {r18000:.3}");
+    assert!(
+        r18000 > 0.10,
+        "transparent damping keeps echo2 HF: {r18000}"
+    );
+    assert!(
+        r800 < r18000 * 0.7,
+        "damp800 must dull echo2: {r800} vs {r18000}"
+    );
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
