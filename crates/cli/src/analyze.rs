@@ -183,11 +183,12 @@ impl Stats {
             self.non_finite
         );
         println!(
-            "  bands: sub {:.0}%  low {:.0}%  mid {:.0}%  high {:.0}%",
+            "  bands: sub {:.0}%  low {:.0}%  mid {:.0}%  high {:.0}%  mono-loss {:+.1} dB",
             self.band_sub * 100.0,
             self.band_low * 100.0,
             self.band_mid * 100.0,
-            self.band_high * 100.0
+            self.band_high * 100.0,
+            self.mono_loss_db
         );
     }
 

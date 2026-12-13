@@ -18,9 +18,12 @@ for p in "Vast Strings" "Braam Classic" "Glass Bells" "Choir of Ghosts" "Sub Gro
   $FS render --preset "$p" --out "$f" --check
 done
 
-# macro / articulation example: the same preset dark and staccato
-$FS render --preset "Vast Strings" --macro darkness=0.8 --macro space=0.6 --articulation staccato \
-  --out "$OUT/vast-strings-dark-staccato.wav" --check
+# macro example: the same preset darkened and given more space
+# (note: adding --articulation staccato here would turn the held pad into
+# 0.18 s plucks over a long-silence render — measured -42.9 dBFS RMS, a
+# misleading demo; staccato shines on short-note phrases instead)
+$FS render --preset "Vast Strings" --macro darkness=0.8 --macro space=0.6 \
+  --out "$OUT/vast-strings-dark.wav" --check
 
 echo
 echo "rendered to $OUT/"
