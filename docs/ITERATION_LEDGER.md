@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **target crossed — 525/300** (40 batches, latest = Iter 143; +1 orphan registered Iter 76) |
+| 16 | Create 300+ distinctive professional presets | **target crossed — 537/300** (41 batches, latest = Iter 146; +1 orphan registered Iter 76) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -387,4 +387,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 145 | 03 | Allpass-chain (filter type 11) magnitude law unverified — the 0.5·(x+chain) output mix must never boost, and notch frequencies must follow the bilinear section phase | Sine sweep 80 Hz–12 kHz gain at fc=1000, res=0: worst boost, notch locations vs phase theory | Measured (no code change proposed) | Worst gain **−0.00 dB** (no boost anywhere); notches at **194/1480/4634 Hz** (first within 2.5% of 199 Hz prediction) | **No code change** — guard test `allpass_chain_magnitude` |
 
-Next queue: Phase-16 batch 41; iterations 146–149 toward checkpoint 150.
+| 146 | 16 | Continued breadth past 300: no dune-sea-sixteen/kiln-eighteen/sub-fuzz-eighteen/titan-nineteen/fissure-nineteen/altitude-twenty-one/viola-solo-twenty/tom-twenty-one/temple-bell-twenty-one/perimeter-twenty-two/deep-current-twenty-one/blockbuster-twenty-six timbres | 525 factory presets | 12 presets: Dune Sea Sixteen Pad, Kiln Eighteen Drone, Sub Fuzz Eighteen Bass, Titan Nineteen Braam, Fissure Nineteen Impact, Altitude Twenty-One Riser, Viola Solo Twenty, Tom Twenty-One Percussion, Temple Bell Twenty-One, Perimeter Twenty-Two Tension, Deep Current Twenty-One, Blockbuster Twenty-Six | All render `--check` clean; categories verified from exported JSON; `validate --all` (537) clean; library **525 → 537** | **Accepted** — Phase 16 batch 41 |
+
+Next queue: iterations 147–149 toward the checkpoint-150 gate (537/300 presets).
