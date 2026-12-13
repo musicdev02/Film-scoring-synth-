@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **in progress — 200/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46, 53, 55) |
+| 16 | Create 300+ distinctive professional presets | **in progress — 212/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46, 53, 55, 59) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -213,4 +213,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 58 | 02 | Unison normalization law: peak/RMS crest vs unison count (1/√n keeps RMS constant — does crest grow unmanageably?) | AnalogOsc saw, detune 25c/spread 0.9, crest at uni 1/4/8 over 1 s | Measured (no code change proposed) | Crest **3.1 → 6.3 → 9.1 dB** (+6.0 dB uni1→8) at constant RMS — inherent random-phase peak growth; 1/√n loudness invariance is the right primary invariant for template levels, limiter handles peaks | **No code change** — guard test `unison_crest_factor` |
 
-Next queue: iteration 59 (batch 14), then checkpoint 100 approach.
+| 59 | 16 | Continued breadth: no velvet/string-machine/dub-techno/hydra/comet/elevator/viola-section/bottle/ice-bells/countdown/ashen/blockbuster timbres | 200 factory presets | 12 presets: Velvet Pad, String Machine Drone, Dub Techno Bass (offbeat pulse), Hydra Braam (3 transposed stacks), Comet Impact (whoosh+subdrop+glass), Elevator Riser (env gliss sine), Viola Section, Bottle Percussion (FM+modal pulse), Ice Bells, Countdown Tension (ticking modals + riser bed), Ashen Choir, Blockbuster Score (pulse strings + choir + CC1 braam + sub) | All render `--check` clean; 2 gains tuned (Velvet −12.8→−15.3 RMS, Ice Bells −30.3→−25.4 dBFS); `validate --all` (212) clean; library **200 → 212** | **Accepted** — Phase 16 batch 14 |
+
+Next queue: iterations 60–99 toward the checkpoint-100 regression gate.
