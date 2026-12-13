@@ -53,9 +53,26 @@ impl FmOsc {
         let norm = 1.0 / ncar.sqrt();
         let mut inc = [0.0f32; 4];
         let mut dmul = [0.0f32; 4];
+        // Iteration 25: per-operator modulation bandwidth limit (Carson rule).
+        // Uncapped FM at 3 kHz fundamental + high index measured -2.8 dB alias
+        // (sidebands fold across the whole spectrum). Cap each modulator's peak
+        // deviation (turns) so its sideband extent stays below Nyquist:
+        // BW ~= 2(beta+1)*fm <= sr  =>  beta_turns <= (sr/(2*fm) - 1) / (2*pi),
+        // with a 0.45 safety factor (0.7 measured -34 dB alias, 0.45 -63 dB).
+        // At low pitches the cap rarely engages.
+        let mut mod_scale = [1.0f32; 4];
         for i in 0..4 {
             inc[i] = (p.f0 * p.ratios[i] / p.sr).min(0.45);
             dmul[i] = (-1.0 / (p.dec[i].max(0.01) * p.sr)).exp();
+            if mods_any(&mods, i) {
+                let fm = (p.f0 * p.ratios[i]).abs();
+                let peak_turns = 2.0 * p.levels[i].abs();
+                if fm > 1.0 && peak_turns > 1.0e-6 {
+                    let beta_max =
+                        ((p.sr * 0.5 / fm) - 1.0).max(0.0) * 0.45 / (2.0 * std::f32::consts::PI);
+                    mod_scale[i] = (beta_max / peak_turns).min(1.0);
+                }
+            }
         }
         let mut y = [0.0f32; 4];
         for o in out.iter_mut() {
@@ -79,7 +96,7 @@ impl FmOsc {
                     sum += s;
                 }
                 if mods_any(&mods, i) {
-                    y[i] = s * 2.0;
+                    y[i] = s * 2.0 * mod_scale[i];
                 }
                 self.ph[i] += inc[i];
                 if self.ph[i] >= 1.0 {

@@ -342,6 +342,40 @@ fn cine_impact_attack_step() {
     assert!(worst_delta < 0.15, "cine onset step {worst_delta}");
 }
 
+/// FM alias floor: 2-operator phase modulation (carrier + one modulator at
+/// index up to 2 turns) at coherent fundamentals. Sidebands above Nyquist fold
+/// to inharmonic bins — the classic FM aliasing failure at high pitch/index.
+#[test]
+fn fm_alias_floor() {
+    use filmsynth_engine::osc::fm::{FmOsc, FmParams};
+    let sr = 48000.0f32;
+    let n = 16384usize;
+    for &k in &[331usize, 1013] {
+        let f0 = k as f32 * sr / n as f32;
+        for &lvl in &[0.3f32, 0.7, 1.0] {
+            let mut o = FmOsc::default();
+            o.reset();
+            let p = FmParams {
+                f0,
+                ratios: [1.0, 1.0, 1.0, 1.0],
+                levels: [1.0, lvl, 0.0, 0.0],
+                dec: [10.0; 4],
+                sus: [1.0; 4],
+                algo: 0,
+                fb: 0.0,
+                sr,
+            };
+            let mut x = vec![0.0f32; n + 4096];
+            o.render(&p, &mut x);
+            let db = 10.0 * alias_ratio(&x[4096..], k).log10();
+            println!("W-fm f0 {f0:.0}Hz modlevel {lvl}: alias {db:.1} dB");
+            // Baseline (uncapped): 2968 Hz lvl1.0 = -2.8 dB, lvl0.7 = -9.4 dB.
+            // Bandwidth-limited (0.45 safety): worst -63.4 dB.
+            assert!(db < -55.0, "fm alias {db} dB at f0 {f0} lvl {lvl}");
+        }
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

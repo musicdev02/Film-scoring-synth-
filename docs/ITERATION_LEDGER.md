@@ -145,5 +145,7 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 24 | 17 | Mono compatibility of the full library never measured (film/TV mixes fold to mono in trailers, broadcast, phones); analyzer had no fold-down metric | Added `mono_loss_db` to `analyze::Stats` + `audit` CSV (0 dB = mono-perfect, −3.01 dB = uncorrelated physics floor), re-audited all 80 presets (`docs/baselines/phase01-audit-mono.csv`) | Worst: Whoosh Pass **−2.99 dB** (decorrelated noise at the theoretical floor — no cancellation), Cavern Whispers −2.47, risers ≈−1.9; **median −0.49 dB; zero presets below −3 dB** | **No preset/DSP change** — library is mono-compatible by measurement; new metric guards future batches (guard: analyze unit test) |
 
-Next queue: Phase-05 FM measurement; Phase-15 timing humanisation study.
+| 25 | 05 | FM aliasing catastrophic at high pitch/index: 2-op phase modulation at 2968 Hz, mod level 1.0 measured **−2.8 dB** alias energy (sidebands fold across spectrum); level 0.7 −9.4 dB | Coherent-FFT alias ratio, f0 = 970/2968 Hz × levels 0.3/0.7/1.0 | Per-operator Carson-rule bandwidth limit: modulator deviation capped so 2(β+1)·fm stays below Nyquist (×0.45 safety; carrier audio path untouched, cap scales only the modulation path). Safety 0.7 measured −34.1 dB worst; 0.45 measured −63.4 dB — kept 0.45 | Worst alias **−63.4 dB** (from −2.8); 970 Hz cases −116…−127 dB (cap barely engages at normal pitches); FM unit tests pass | **Accepted** — guard test `fm_alias_floor` |
+
+Next queue: Phase-15 timing humanisation study; Phase-19 demo cue renders.
 Full regression at 50.
