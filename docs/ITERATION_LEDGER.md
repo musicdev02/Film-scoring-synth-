@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **target crossed — 573/300** (44 batches, latest = Iter 161; +1 orphan registered Iter 76) |
+| 16 | Create 300+ distinctive professional presets | **target crossed — 585/300** (45 batches, latest = Iter 164; +1 orphan registered Iter 76) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -423,4 +423,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 163 | 05 | FM carrier power law unverified (long-assumed constant-power FM — actually ratio-1 phase modulation biases dwell time: mean-square = ½(1−J₂(2β)), deviating up to +13% power at β=π) | Stack FM RMS at mod level 0/0.25/0.5/1.0 vs Bessel mean-square prediction | Measured (no code change proposed) | RMS **0.7071/0.8025/0.7688/0.7486** matches ½(1−J₂(2β)) prediction **to 4 decimals** at all levels (initial constant-power premise was falsified by the measurement and corrected) | **No code change** — guard test `fm_meansquare_law` |
 
-Next queue: Phase-16 batch 45; iterations 164–199 toward checkpoint 200.
+| 164 | 16 | Continued breadth past 300: no dune-sea-twenty/kiln-twenty-two/sub-fuzz-twenty-two/titan-twenty-three/fissure-twenty-three/altitude-twenty-five/viola-solo-twenty-four/tom-twenty-five/temple-bell-twenty-five/perimeter-twenty-six/deep-current-twenty-five/blockbuster-thirty timbres | 573 factory presets | 12 presets: Dune Sea Twenty Pad, Kiln Twenty-Two Drone, Sub Fuzz Twenty-Two Bass, Titan Twenty-Three Braam, Fissure Twenty-Three Impact, Altitude Twenty-Five Riser, Viola Solo Twenty-Four, Tom Twenty-Five Percussion, Temple Bell Twenty-Five, Perimeter Twenty-Six Tension, Deep Current Twenty-Five, Blockbuster Thirty | All render `--check` clean; categories verified from exported JSON; `validate --all` (585) clean; library **573 → 585** | **Accepted** — Phase 16 batch 45 |
+
+Next queue: iterations 165–199 toward the checkpoint-200 gate (585/300 presets).
