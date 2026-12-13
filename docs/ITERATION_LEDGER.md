@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **in progress — 272/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46, 53, 55, 59, 61, 63, 65, 68, 70) |
+| 16 | Create 300+ distinctive professional presets | **in progress — 284/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46, 53, 55, 59, 61, 63, 65, 68, 70, 72) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -239,4 +239,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 71 | 05 | Additive stretch law unverified (partial frequencies f0·h·√(1+stretch·h²) through the rotation oscillator) | FFT peaks of partials 1/5/10/20 at stretch=0.001, f0=220 Hz | Measured (no code change proposed) | All partials within **0.2¢** of theory (e.g. h20: 5206.2 vs 5206.2 Hz) | **No code change** — guard test `additive_stretch_law` |
 
-Next queue: Phase-16 batch 20; iterations 72–99 toward checkpoint 100.
+| 72 | 16 | Continued breadth toward 300: no sunset/harbor-fog/acid-two/colossus/cave-in/vibrato/viola-pizz-choir/click/porcelain-tower/perimeter-two/ashfall-two/blockbuster-five timbres | 272 factory presets | 12 presets: Sunset Boulevard Pad, Harbor Fog Drone, Acid Two Bass, Colossus Braam, Cave-In Impact, Vibrato Riser, Viola Pizz Choir, Click Percussion, Porcelain Tower Bell, Perimeter Two Tension, Ashfall Two Dark, Blockbuster Five. (Registration initially duplicated batch-19's viola_pizz_section() instead of the new viola_pizz_choir() — caught by the uniqueness test, corrected by adding the distinct function) | All render `--check` clean; 2 gains tuned (Trill/Click verified in-family after batch-20 tuning); `validate --all` (284) clean; library **272 → 284** | **Accepted** — Phase 16 batch 20 |
+
+Next queue: iterations 73–99 toward the checkpoint-100 regression gate (284/300 presets).

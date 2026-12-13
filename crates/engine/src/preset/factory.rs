@@ -331,6 +331,18 @@ pub fn all() -> Vec<Preset> {
         klaxon_two_tension(),
         lava_field_dark(),
         blockbuster_four(),
+        sunset_boulevard_pad(),
+        harbor_fog_drone(),
+        acid_two_bass(),
+        colossus_braam(),
+        cave_in_impact(),
+        vibrato_riser(),
+        viola_pizz_choir(),
+        click_percussion(),
+        porcelain_tower_bell(),
+        perimeter_two_tension(),
+        ashfall_two_dark(),
+        blockbuster_five(),
     ];
     for p in v.iter_mut() {
         if p.author.is_empty() {
@@ -10052,6 +10064,30 @@ fn viola_pizz_section() -> Preset {
     p
 }
 
+fn viola_pizz_choir() -> Preset {
+    let mut p = base(
+        "Viola Pizz Choir",
+        "Strings",
+        "Karplus viola pizzicato choir, brighter pluck edge and longer ring for rhythm writing.",
+    );
+    hall(&mut p, 3.5, 0.5, 0.45);
+    p.set("master.gain", 0.490);
+    let l = p.add_layer("Viola Pizz Choir");
+    l.choose("osc.mode", "string")
+        .set("phy.decay", 1.8)
+        .set("phy.damp", 0.45)
+        .set("phy.bright", 0.62)
+        .set("phy.pos", 0.16)
+        .set("osc.uni", 3.0)
+        .set("osc.detune", 7.0)
+        .set("layer.level", 1.0);
+    pad_env(l, 0.001, 1.0, 1.0, 0.5);
+    l.set("layer.send_rev", 0.4).set("layer.vel_sens", 0.75);
+    l.modulate("velocity", "phy.bright", 0.3);
+    macros(&mut p);
+    p
+}
+
 fn bongos_percussion() -> Preset {
     let mut p = base(
         "Bongos Percussion",
@@ -10286,6 +10322,490 @@ fn blockbuster_four() -> Preset {
         .set("layer.level", 0.6);
     pad_env(u, 0.02, 0.6, 0.85, 1.2);
     u.set("layer.send_rev", 0.15);
+    macros(&mut p);
+    p
+}
+
+// ---------------------------------------------------------------- Phase 16 batch 20 (Iter 72)
+
+fn sunset_boulevard_pad() -> Preset {
+    let mut p = base(
+        "Sunset Boulevard Pad",
+        "Pad",
+        "Formant triangle pad crawling toward dusk; neon warmth, long shadows.",
+    );
+    hall(&mut p, 10.0, 0.85, 0.4);
+    p.set("master.gain", 0.460);
+    let l = p.add_layer("Sunset");
+    l.set("a.wave1", 2.0)
+        .set("a.level2", 0.5)
+        .set("a.wave2", 3.0)
+        .set("a.semi2", 12.0)
+        .set("osc.uni", 3.0)
+        .set("osc.detune", 11.0)
+        .set("layer.drift", 0.25);
+    l.choose("f1.type", "formant")
+        .set("f1.vowel", 2.2)
+        .set("f1.res", 0.45)
+        .set("f1.cutoff", 2800.0);
+    pad_env(l, 3.0, 1.2, 0.9, 5.0);
+    l.set("layer.send_rev", 0.6)
+        .set("layer.send_cho", 0.3)
+        .set("lfo1.rate", 0.08)
+        .set("lfo1.shape", 7.0);
+    l.modulate("lfo1", "f1.vowel", 0.25)
+        .modulate("modwheel", "f1.cutoff", 0.3);
+    macros(&mut p);
+    p
+}
+
+fn harbor_fog_drone() -> Preset {
+    let mut p = base(
+        "Harbor Fog Drone",
+        "Drone",
+        "Blown foghorn breath over sub sine; visibility zero, mood complete.",
+    );
+    hall(&mut p, 10.0, 0.85, 0.5);
+    p.set("width.bass_mono", 160.0).set("master.gain", 0.460);
+    let t = p.add_layer("Fog Breath");
+    t.choose("osc.mode", "blown")
+        .set("phy.pressure", 0.45)
+        .set("phy.speed", 0.4)
+        .set("phy.noise", 0.5)
+        .set("phy.bright", 0.35)
+        .set("layer.level", 0.8);
+    pad_env(t, 3.0, 1.0, 1.0, 5.0);
+    t.set("layer.send_rev", 0.55).set("lfo1.rate", 0.06);
+    t.modulate("lfo1", "phy.speed", 0.15)
+        .modulate("modwheel", "phy.noise", 0.35);
+    let s = p.add_layer("Fog Sub");
+    s.set("a.wave1", 3.0)
+        .set("a.sub", 0.5)
+        .set("layer.transpose", -12.0)
+        .set("layer.level", 0.6);
+    pad_env(s, 3.0, 1.0, 1.0, 5.0);
+    s.set("layer.send_rev", 0.4);
+    macros(&mut p);
+    p
+}
+
+fn acid_two_bass() -> Preset {
+    let mut p = base(
+        "Acid Two Bass",
+        "Bass",
+        "Second-generation acid: legato ladder squelch with slower glide and fatter sub.",
+    );
+    hall(&mut p, 2.5, 0.3, 0.55);
+    p.choose("sat.mode", "diode")
+        .set("sat.drive", 0.35)
+        .set("sat.mix", 0.6)
+        .set("width.bass_mono", 150.0)
+        .set("master.gain", 0.500);
+    let l = p.add_layer("Acid Two");
+    l.set("a.wave1", 0.0)
+        .set("a.level2", 0.75)
+        .set("a.wave2", 1.0)
+        .set("a.pw", 0.42)
+        .set("a.sub", 0.65)
+        .choose("layer.voice_mode", "legato")
+        .set("layer.glide", 0.09);
+    l.choose("f1.type", "ladder_lp24")
+        .set("f1.cutoff", 520.0)
+        .set("f1.res", 0.75)
+        .set("f1.drive", 0.4)
+        .set("f1.env", 3.5)
+        .set("f1.vel", 1.0);
+    pad_env(l, 0.003, 0.3, 0.8, 0.5);
+    l.set("e2.a", 0.002)
+        .set("e2.d", 0.18)
+        .set("e2.s", 0.15)
+        .set("layer.send_rev", 0.15);
+    l.modulate("modwheel", "f1.cutoff", 0.35)
+        .modulate("velocity", "f1.res", 0.15);
+    macros(&mut p);
+    p
+}
+
+fn colossus_braam() -> Preset {
+    let mut p = base(
+        "Colossus Braam",
+        "Braam",
+        "Festival colossus stack: eight saws, braam generator keel, sub bedrock.",
+    );
+    hall(&mut p, 5.5, 0.65, 0.5);
+    p.set("width.bass_mono", 110.0)
+        .set("comp.threshold", -17.0)
+        .set("comp.ratio", 3.5)
+        .set("comp.makeup", 3.0)
+        .set("master.gain", 0.440);
+    let l = p.add_layer("Colossus Stack");
+    l.set("osc.uni", 8.0)
+        .set("osc.detune", 30.0)
+        .set("a.level2", 0.85)
+        .set("a.wave2", 1.0)
+        .set("a.semi2", -12.0)
+        .set("a.sub", 0.6);
+    l.choose("f1.type", "ladder_lp24")
+        .set("f1.cutoff", 360.0)
+        .set("f1.res", 0.48)
+        .set("f1.drive", 0.55)
+        .set("f1.env", 4.2)
+        .set("f1.vel", 1.0);
+    pad_env(l, 0.05, 2.2, 0.68, 2.8);
+    l.set("e2.a", 0.04)
+        .set("e2.d", 2.0)
+        .set("e2.s", 0.3)
+        .set("layer.send_rev", 0.35);
+    l.modulate("env2", "osc.detune", 0.27)
+        .modulate("modwheel", "f1.cutoff", 0.3);
+    let b = p.add_layer("Colossus Generator");
+    b.choose("osc.mode", "cinematic")
+        .choose("cine.kind", "braam")
+        .set("cine.len", 6.0)
+        .set("cine.tone", 0.6)
+        .set("cine.drive", 0.55)
+        .set("layer.level", 0.5);
+    pad_env(b, 0.01, 1.0, 1.0, 2.5);
+    b.set("layer.send_rev", 0.35);
+    macros(&mut p);
+    p
+}
+
+fn cave_in_impact() -> Preset {
+    let mut p = base(
+        "Cave-In Impact",
+        "Impact",
+        "Brown-noise collapse into boom and sub-drop; the roof gives way, politely.",
+    );
+    hall(&mut p, 5.5, 0.7, 0.5);
+    p.set("width.bass_mono", 110.0)
+        .set("comp.threshold", -17.0)
+        .set("comp.ratio", 4.0)
+        .set("comp.makeup", 3.0)
+        .set("master.gain", 0.460);
+    let n = p.add_layer("Cave Collapse");
+    n.set("a.wave1", 3.0)
+        .set("a.level1", 0.0)
+        .set("a.noise", 0.85)
+        .choose("a.noise_type", "brown")
+        .set("layer.level", 0.7);
+    n.choose("f1.type", "svf_lp")
+        .set("f1.cutoff", 900.0)
+        .set("f1.env", 1.8)
+        .set("f1.vel", 0.7);
+    pad_env(n, 0.01, 2.2, 0.6, 3.0);
+    n.set("layer.send_rev", 0.4);
+    let b = p.add_layer("Cave Boom");
+    b.choose("osc.mode", "cinematic")
+        .choose("cine.kind", "boom")
+        .set("cine.len", 5.0)
+        .set("cine.tone", 0.38)
+        .set("layer.level", 0.8);
+    pad_env(b, 0.01, 1.0, 1.0, 2.5);
+    b.set("layer.send_rev", 0.4);
+    let d = p.add_layer("Cave Drop");
+    d.choose("osc.mode", "cinematic")
+        .choose("cine.kind", "subdrop")
+        .set("cine.len", 3.0)
+        .set("cine.span", 36.0)
+        .set("layer.level", 0.75);
+    pad_env(d, 0.01, 1.0, 1.0, 2.0);
+    d.set("layer.send_rev", 0.35);
+    macros(&mut p);
+    p
+}
+
+fn vibrato_riser() -> Preset {
+    let mut p = base(
+        "Vibrato Riser",
+        "Riser",
+        "Cinematic riser under a vibrato sine gliss; excitement with classical manners.",
+    );
+    hall(&mut p, 6.5, 0.7, 0.4);
+    p.set("master.gain", 0.470);
+    let c = p.add_layer("Vibrato Gen");
+    c.choose("osc.mode", "cinematic")
+        .choose("cine.kind", "riser")
+        .set("cine.len", 6.0)
+        .set("cine.tone", 0.4)
+        .set("cine.noise", 0.5)
+        .set("cine.span", 42.0)
+        .set("layer.level", 0.6);
+    pad_env(c, 0.01, 1.0, 1.0, 2.0);
+    c.set("layer.send_rev", 0.45);
+    let s = p.add_layer("Vibrato Sine");
+    s.set("a.wave1", 3.0)
+        .set("layer.level", 0.3)
+        .set("lfo1.rate", 5.0)
+        .set("lfo1.fade", 3.0);
+    pad_env(s, 5.5, 1.0, 0.9, 2.0);
+    s.set("e2.a", 5.5)
+        .set("e2.d", 1.0)
+        .set("e2.s", 0.85)
+        .set("layer.send_rev", 0.55);
+    s.modulate("env2", "osc.pitch", 0.75)
+        .modulate("lfo1", "osc.pitch", 0.02);
+    macros(&mut p);
+    p
+}
+
+fn cello_pizz_section() -> Preset {
+    let mut p = base(
+        "Cello Pizz Section",
+        "Strings",
+        "Karplus cello pizzicato section an octave down; rhythmic pluck choir.",
+    );
+    hall(&mut p, 3.5, 0.5, 0.5);
+    p.set("width.bass_mono", 150.0).set("master.gain", 0.490);
+    let l = p.add_layer("Cello Pizz Section");
+    l.choose("osc.mode", "string")
+        .set("phy.decay", 1.8)
+        .set("phy.damp", 0.45)
+        .set("phy.bright", 0.5)
+        .set("phy.pos", 0.18)
+        .set("osc.uni", 3.0)
+        .set("osc.detune", 5.0)
+        .set("layer.transpose", -12.0)
+        .set("layer.level", 1.0);
+    pad_env(l, 0.001, 1.0, 1.0, 0.5);
+    l.set("layer.send_rev", 0.35).set("layer.vel_sens", 0.75);
+    l.modulate("velocity", "phy.bright", 0.3);
+    macros(&mut p);
+    p
+}
+
+fn click_percussion() -> Preset {
+    let mut p = base(
+        "Click Percussion",
+        "Percussion",
+        "Dry modal bar clicks pulsed at sixteenth accents; metronome with attitude.",
+    );
+    hall(&mut p, 2.5, 0.35, 0.45);
+    p.choose("arp.mode_on", "pulse")
+        .set("arp.rate", 3.0)
+        .set("arp.gate", 0.25)
+        .set("arp.steps", 8.0)
+        .set("master.bpm", 140.0)
+        .set("master.gain", 0.480);
+    for (i, v) in [1.0, 0.45, 0.8, 0.5, 0.95, 0.5, 0.85, 0.6]
+        .iter()
+        .enumerate()
+    {
+        p.arp_steps[i].vel = *v;
+    }
+    let m = p.add_layer("Click Bars");
+    m.choose("osc.mode", "modal")
+        .choose("md.set", "bar")
+        .set("md.modes", 3.0)
+        .set("md.strike", 0.95)
+        .set("phy.decay", 0.5)
+        .set("layer.transpose", 12.0)
+        .set("layer.level", 0.7);
+    pad_env(m, 0.001, 0.25, 0.0, 0.4);
+    m.set("layer.send_rev", 0.25);
+    macros(&mut p);
+    p
+}
+
+fn porcelain_tower_bell() -> Preset {
+    let mut p = base(
+        "Porcelain Tower Bell",
+        "Bell",
+        "High modal glass tower bell with FM crown echo; porcelain against the sky.",
+    );
+    hall(&mut p, 10.0, 0.85, 0.3);
+    p.set("rev.shimmer", 0.25).set("master.gain", 0.460);
+    let g = p.add_layer("Tower Glass");
+    g.choose("osc.mode", "modal")
+        .choose("md.set", "glass")
+        .set("md.modes", 12.0)
+        .set("md.strike", 0.85)
+        .set("md.stretch", 0.02)
+        .set("phy.decay", 9.0)
+        .set("layer.transpose", 12.0)
+        .set("layer.level", 0.8);
+    pad_env(g, 0.003, 1.8, 0.12, 4.0);
+    g.set("layer.send_rev", 0.55);
+    let f = p.add_layer("Tower Crown FM");
+    f.choose("osc.mode", "fm")
+        .choose("fm.algo", "twin")
+        .set("fm.ratio2", 3.5)
+        .set("fm.ratio4", 8.9)
+        .set("fm.level2", 0.42)
+        .set("fm.level4", 0.18)
+        .set("fm.dec2", 2.2)
+        .set("fm.sus2", 0.13)
+        .set("layer.transpose", 12.0);
+    pad_env(f, 0.003, 1.5, 0.08, 3.0);
+    f.set("layer.send_rev", 0.55).set("layer.level", 0.5);
+    macros(&mut p);
+    p
+}
+
+fn perimeter_two_tension() -> Preset {
+    let mut p = base(
+        "Perimeter Two Tension",
+        "Tension",
+        "Second perimeter watch: formant klaxon pulse over sub fence drone; still patrolling.",
+    );
+    hall(&mut p, 4.0, 0.5, 0.5);
+    p.choose("arp.mode_on", "pulse")
+        .set("arp.rate", 5.0)
+        .set("arp.gate", 0.65)
+        .set("arp.steps", 4.0)
+        .set("master.bpm", 118.0)
+        .set("width.bass_mono", 140.0)
+        .set("master.gain", 0.450);
+    for (i, v) in [1.0, 0.85, 1.0, 0.9].iter().enumerate() {
+        p.arp_steps[i].vel = *v;
+    }
+    let l = p.add_layer("Perimeter Klaxon");
+    l.set("a.wave1", 1.0)
+        .set("a.pw", 0.37)
+        .set("a.level2", 0.7)
+        .set("a.wave2", 0.0)
+        .set("a.semi2", 1.0)
+        .set("osc.uni", 2.0)
+        .set("osc.detune", 13.0);
+    l.choose("f1.type", "formant")
+        .set("f1.vowel", 0.5)
+        .set("f1.res", 0.65)
+        .set("f1.cutoff", 3400.0);
+    pad_env(l, 0.01, 0.2, 0.0, 0.3);
+    l.set("layer.send_rev", 0.35)
+        .set("lfo1.rate", 0.45)
+        .set("lfo1.shape", 1.0);
+    l.modulate("lfo1", "f1.vowel", 0.3);
+    let s = p.add_layer("Perimeter Hum");
+    s.set("a.wave1", 3.0)
+        .set("layer.transpose", -12.0)
+        .set("layer.level", 0.65);
+    pad_env(s, 0.01, 0.4, 0.0, 0.5);
+    s.set("layer.send_rev", 0.25);
+    macros(&mut p);
+    p
+}
+
+fn ashfall_two_dark() -> Preset {
+    let mut p = base(
+        "Ashfall Two Dark",
+        "Dark Ambient",
+        "Second ashfall: blown ember breath over granular fall; the field cools slower.",
+    );
+    hall(&mut p, 11.0, 0.85, 0.5);
+    p.set("master.gain", 0.460);
+    let t = p.add_layer("Ember Breath");
+    t.choose("osc.mode", "blown")
+        .set("phy.pressure", 0.42)
+        .set("phy.speed", 0.38)
+        .set("phy.noise", 0.5)
+        .set("phy.bright", 0.34)
+        .set("layer.transpose", -12.0)
+        .set("layer.level", 0.8);
+    pad_env(t, 3.5, 1.0, 1.0, 6.0);
+    t.set("layer.send_rev", 0.55)
+        .set("lfo1.rate", 0.05)
+        .set("lfo1.shape", 7.0);
+    t.modulate("lfo1", "phy.speed", 0.15)
+        .modulate("modwheel", "phy.noise", 0.35);
+    let g = p.add_layer("Second Ash");
+    g.choose("osc.mode", "granular")
+        .choose("gr.source", "noise")
+        .set("gr.size", 320.0)
+        .set("gr.density", 16.0)
+        .set("gr.pos_jit", 0.35)
+        .set("gr.pitch", -12.0)
+        .set("gr.pitch_jit", 0.08)
+        .set("gr.spread", 0.7)
+        .set("layer.level", 0.7);
+    g.choose("f1.type", "svf_lp").set("f1.cutoff", 720.0);
+    pad_env(g, 3.5, 1.0, 1.0, 6.0);
+    g.set("layer.send_rev", 0.5).set("lfo2.rate", 0.04);
+    g.modulate("lfo2", "f1.cutoff", 0.35);
+    macros(&mut p);
+    p
+}
+
+fn blockbuster_five() -> Preset {
+    let mut p = base(
+        "Blockbuster Five",
+        "Hybrid",
+        "Fifth-act escalation: pulse strings + choir + CC1 braam + impact crown; sequel's sequel.",
+    );
+    hall(&mut p, 6.0, 0.7, 0.45);
+    p.choose("arp.mode_on", "pulse")
+        .set("arp.rate", 6.0)
+        .set("arp.gate", 0.5)
+        .set("arp.steps", 8.0)
+        .set("master.bpm", 126.0)
+        .set("width.bass_mono", 120.0)
+        .set("comp.threshold", -16.0)
+        .set("comp.ratio", 4.0)
+        .set("comp.makeup", 3.0)
+        .set("master.gain", 0.440);
+    for (i, v) in [1.0, 0.55, 0.78, 0.55, 0.95, 0.55, 0.82, 0.68]
+        .iter()
+        .enumerate()
+    {
+        p.arp_steps[i].vel = *v;
+    }
+    let s = p.add_layer("Fifth Pulse Strings");
+    s.set("osc.uni", 4.0)
+        .set("osc.detune", 14.0)
+        .set("layer.level", 0.65);
+    s.choose("f1.type", "ladder_lp12")
+        .set("f1.cutoff", 1650.0)
+        .set("f1.res", 0.16)
+        .set("f1.env", 1.7)
+        .set("f1.vel", 1.0);
+    pad_env(s, 0.008, 0.2, 0.3, 0.8);
+    s.set("layer.send_rev", 0.35);
+    let c = p.add_layer("Fifth Choir");
+    c.set("osc.uni", 3.0)
+        .set("osc.detune", 10.0)
+        .set("a.level2", 0.45)
+        .set("a.wave2", 1.0)
+        .set("a.semi2", 12.0);
+    c.choose("f1.type", "formant")
+        .set("f1.vowel", 1.28)
+        .set("f1.res", 0.5)
+        .set("f1.cutoff", 4050.0);
+    pad_env(c, 2.2, 1.0, 0.94, 3.5);
+    c.set("layer.send_rev", 0.6);
+    c.modulate("modwheel", "f1.cutoff", 0.3);
+    let b = p.add_layer("Fifth Braam");
+    b.set("osc.uni", 6.0)
+        .set("osc.detune", 28.0)
+        .set("a.level2", 0.8)
+        .set("a.wave2", 1.0)
+        .set("a.semi2", -12.0)
+        .set("a.sub", 0.6)
+        .choose("layer.dyn_src", "cc1")
+        .set("layer.dyn_lo", 0.42)
+        .set("layer.dyn_hi", 1.0)
+        .set("layer.dyn_fade", 0.25)
+        .set("layer.level", 0.85);
+    b.choose("f1.type", "ladder_lp24")
+        .set("f1.cutoff", 395.0)
+        .set("f1.res", 0.43)
+        .set("f1.drive", 0.5)
+        .set("f1.env", 3.8)
+        .set("f1.vel", 1.0);
+    pad_env(b, 0.06, 1.8, 0.75, 2.2);
+    b.set("layer.send_rev", 0.4);
+    let i = p.add_layer("Fifth Impact");
+    i.choose("osc.mode", "cinematic")
+        .choose("cine.kind", "impact")
+        .set("cine.len", 3.0)
+        .set("cine.tone", 0.6)
+        .set("cine.noise", 0.7)
+        .set("layer.level", 0.65)
+        .choose("layer.dyn_src", "cc1")
+        .set("layer.dyn_lo", 0.68)
+        .set("layer.dyn_hi", 1.0)
+        .set("layer.dyn_fade", 0.15);
+    pad_env(i, 0.01, 1.0, 1.0, 2.0);
+    i.set("layer.send_rev", 0.4);
     macros(&mut p);
     p
 }
