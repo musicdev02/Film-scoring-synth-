@@ -588,6 +588,53 @@ fn transient_shaper_bypass_click() {
     assert!(jump < 0.1, "transient shaper bypass jump {jump}");
 }
 
+/// Limiter steady-state behaviour on sustained over-ceiling material: if the
+/// moving-average-of-window-minimum gain sits above ceil/peak, the final hard
+/// clamp flat-tops every cycle (steady distortion). Measure clipped-sample
+/// fraction + 2nd/3rd harmonic levels in the settled last 0.5 s, and clamp
+/// engagement in the first 10 ms of onset. Ceiling -1 dB, sine amp 3.0.
+#[test]
+fn limiter_steady_state_clamp() {
+    use filmsynth_engine::fx::dynamics::Limiter;
+    let sr = 48000.0f32;
+    let ceil = 10f32.powf(-1.0 / 20.0);
+    let mut lim = Limiter::new(sr);
+    let n = 96000usize;
+    let mut x: Vec<f32> = (0..n)
+        .map(|i| 3.0 * (2.0 * std::f32::consts::PI * 440.0 * i as f32 / sr).sin())
+        .collect();
+    let mut r = x.clone();
+    for c in x.chunks_mut(64).zip(r.chunks_mut(64)) {
+        lim.process(-1.0, c.0, c.1);
+    }
+    let steady = &x[n - 24000..];
+    let clipped = steady.iter().filter(|v| v.abs() >= ceil * 0.999).count();
+    let seg = &x[n - 16384..];
+    let sp = filmsynth_engine::util::magnitude_spectrum(seg);
+    let mag_at = |f: f32| -> f64 {
+        let k = (f * seg.len() as f32 / sr).round() as usize;
+        sp[k.saturating_sub(1)..=k.saturating_add(1).min(sp.len() - 1)]
+            .iter()
+            .cloned()
+            .fold(0.0f64, f64::max)
+    };
+    let (f1, f2, f3) = (mag_at(440.0), mag_at(880.0), mag_at(1320.0));
+    let thd = 20.0 * ((f2 * f2 + f3 * f3).sqrt() / f1.max(1e-18)).log10();
+    let onset_clipped = x[..480].iter().filter(|v| v.abs() >= ceil * 0.999).count();
+    println!(
+        "W-limiter steady clipped {:.2}%  THD {thd:.1} dB  onset(10ms) clipped {onset_clipped} samples  peak {:.3}",
+        clipped as f32 / steady.len() as f32 * 100.0,
+        x.iter().fold(0.0f32, |m, v| m.max(v.abs()))
+    );
+    // Measured: THD -110.8 dB (gain settles to exactly ceil/peak; the 2.83%
+    // "clipped" samples are just sine peak samples sitting at the ceiling).
+    assert!(thd < -60.0, "limiter steady THD {thd} dB");
+    assert!(
+        onset_clipped <= 16,
+        "limiter onset clamp samples {onset_clipped}"
+    );
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

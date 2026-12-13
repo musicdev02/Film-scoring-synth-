@@ -167,5 +167,7 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 35 | 16 | No machine/harp arps, desert/cloud pads, meteor/stinger risers, shaker/church-bell/screech timbres in the library | 116 factory presets | 12 presets: Machine Arp, Harp Arp (KS arp), Desert Pad, Tibetan Drone, Square Bass, War Horn Braam, Meteor Impact (downer→impact→boom), Stinger Riser (beats-synced cine), Cello Harmonics, Shaker Percussion (pulsed noise), Church Bells, Strings Screech (bridge bowed cluster) | All render `--check` clean; 3 gains tuned (Shaker −39.5→−29.8 RMS, Stinger −31.5→−24.5, Machine Arp −28.0→−23.8 dBFS); `validate --all` (128) clean; library **116 → 128** | **Accepted** — Phase 16 batch 7 |
 
+| 36 | 11 | Limiter suspected of steady-state flat-topping: its gain is a moving average of the window minimum, which might sit above ceil/peak on sustained material and leave every cycle peak to the hard clamp | Sine amp 3.0 (ceiling −1 dB) for 2 s through `Limiter`: settled-state clipped fraction, THD (2nd+3rd), onset clamp count | Steady clipped fraction 2.83% = exactly the sine-peak samples at ceiling (gain settles to ceil/peak); **THD −110.8 dB** (pure gain-riding, no flat-top); onset clamp only 4 samples in first 10 ms (lookahead works). Hypothesis rejected on measurement | **No code change** — guard test `limiter_steady_state_clamp` |
+
 Next queue: batch 8 and continuing DSP iterations toward the
 iteration-50 full regression checkpoint.
