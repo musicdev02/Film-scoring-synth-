@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **target crossed — 453/300** (34 batches, latest = Iter 118; +1 orphan registered Iter 76) |
+| 16 | Create 300+ distinctive professional presets | **target crossed — 465/300** (35 batches, latest = Iter 125; +1 orphan registered Iter 76) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -345,4 +345,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 124 | 11 | Flanger modulation law unverified (static comb was calibrated in Iter 99; rate/depth excursion could mistrack) | Impulse-train echoes at 8 phases: measured echo delay vs 2+1.8·sin(2π·2t) ms theory | Measured (no code change proposed) | Echoes track within **≤3 samples** across the full 0.2–3.8 ms excursion (160/155/34/35 repeating per LFO period) | **No code change** — guard test `flanger_modulation_law` |
 
-Next queue: Phase-16 batch 35; iterations 125–149 toward checkpoint 150.
+| 125 | 16 | Continued breadth past 300: no dune-sea-ten/kiln-twelve/sub-fuzz-twelve/titan-thirteen/fissure-thirteen/altitude-fifteen/viola-solo-fourteen/tom-fifteen/temple-bell-fifteen/perimeter-sixteen/deep-current-fifteen/blockbuster-twenty timbres | 453 factory presets | 12 presets: Dune Sea Ten Pad, Kiln Twelve Drone, Sub Fuzz Twelve Bass, Titan Thirteen Braam, Fissure Thirteen Impact, Altitude Fifteen Riser, Viola Solo Fourteen, Tom Fifteen Percussion, Temple Bell Fifteen, Perimeter Sixteen Tension, Deep Current Fifteen, Blockbuster Twenty | All render `--check` clean; categories verified from exported JSON; `validate --all` (465) clean; library **453 → 465** | **Accepted** — Phase 16 batch 35 |
+
+Next queue: iterations 126–149 toward the checkpoint-150 gate (465/300 presets).
