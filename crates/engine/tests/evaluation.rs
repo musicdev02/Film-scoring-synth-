@@ -1064,6 +1064,67 @@ fn builder_808_pitch_drop() {
     assert!(late_c.abs() < 50.0, "808 settled pitch {late_c}c");
 }
 
+/// Long-pad stability: 60 s held chord (Vast Strings) — per-5 s RMS spread and
+/// spectral-centroid drift after the 10 s bloom. Pads must sit still in a mix
+/// for minutes; slow amplitude wandering or DC creep would break templates.
+#[test]
+fn long_pad_stability() {
+    use filmsynth_engine::preset::factory;
+    use filmsynth_engine::{Event, Synth, SynthConfig};
+    let p = factory::get("Vast Strings").expect("Vast Strings");
+    let mut s = Synth::new(SynthConfig {
+        sample_rate: 48000.0,
+        ..Default::default()
+    });
+    s.load_preset(&p);
+    for n in [48u8, 55, 60, 63] {
+        s.schedule_at(
+            0,
+            Event::NoteOn {
+                ch: 0,
+                note: n,
+                vel: 100,
+            },
+        );
+    }
+    let mut l = vec![0.0f32; 48000 * 60];
+    let mut r = vec![0.0f32; 48000 * 60];
+    for (a, b) in l.chunks_mut(512).zip(r.chunks_mut(512)) {
+        s.process(a, b);
+    }
+    let mut rms_db = Vec::new();
+    let mut centroids = Vec::new();
+    for w in 0..12 {
+        let seg = &l[w * 240000..(w + 1) * 240000];
+        let rms = (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt();
+        rms_db.push(20.0 * rms.log10());
+        let mid = &seg[120000..120000 + 8192];
+        let sp = filmsynth_engine::util::magnitude_spectrum(mid);
+        let (mut num, mut den) = (0.0f64, 0.0f64);
+        for (k, m) in sp.iter().enumerate() {
+            num += k as f64 * 48000.0 / 8192.0 * m;
+            den += m;
+        }
+        centroids.push((num / den.max(1e-18)) as f32);
+    }
+    let dc: f32 = l.iter().sum::<f32>() / l.len() as f32;
+    let (rmin, rmax) = (
+        rms_db[2..].iter().cloned().fold(f32::MAX, f32::min),
+        rms_db[2..].iter().cloned().fold(f32::MIN, f32::max),
+    );
+    let (cmin, cmax) = (
+        centroids[2..].iter().cloned().fold(f32::MAX, f32::min),
+        centroids[2..].iter().cloned().fold(f32::MIN, f32::max),
+    );
+    println!(
+        "W-pad60 settled RMS {rmin:.1}..{rmax:.1} dBFS, centroid {cmin:.0}..{cmax:.0} Hz, DC {dc:+.5}"
+    );
+    println!("W-pad60 windows rms {:?}", rms_db);
+    assert!(rmax - rmin < 6.0, "pad RMS wander {} dB", rmax - rmin);
+    assert!(cmax / cmin < 1.35, "pad centroid drift {cmin}..{cmax}");
+    assert!(dc.abs() < 0.002, "pad DC {dc}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

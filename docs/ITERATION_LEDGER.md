@@ -45,7 +45,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 11 | Professional effects and dynamics processing | **advanced** — linear comp detector, shaper bypass ramp, limiter −110 dB THD (Iter 34, 36, 44) |
 | 12 | Massive controlled bass and braams | **advanced** — braam dive law + 808 pitch-drop verified (Iter 29, 52) |
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
-| 14 | Emotional pads, drones and atmospheres | seeded — pad/drone preset batches |
+| 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
 | 16 | Create 300+ distinctive professional presets | **in progress — 188/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46, 53) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
@@ -203,4 +203,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 53 | 16 | No autumn/reactor/wobble-sub/war-braam/glass-cannon/staircase/section-violins/bass-drum/temple-gong/deadline/deep-current/final-boss timbres | 176 factory presets | 12 presets: Autumn Pad, Reactor Drone, Wobble Sub, War Braam (taiko underlayer), Glass Cannon (subdrop+glass wall), Staircase Riser (beats-synced + stepped additive), Section Violins, Bass Drum Percussion, Temple Gong, Deadline Tension (fast ticking modals + bowed cluster), Deep Current, Final Boss Trailer (CC1 choir→braam→impact stack). One `p.set`/`p.choose` compile error caught and fixed pre-commit | All render `--check` clean; 2 gains tuned (Staircase −38.9→−29.7 RMS, Deep Current −13.6→−16.1 dBFS); `validate --all` (188) clean; library **176 → 188** | **Accepted** — Phase 16 batch 12 |
 
-Next queue: Phase-14 long-pad stability; iterations 54–59; checkpoint 100.
+| 54 | 14 | Long-pad stability unverified (template pads must sit still for minutes: RMS wander, centroid drift, DC creep) | 60 s held chord (Vast Strings) through full Synth: per-5 s RMS + centroid (post-10 s settle), overall DC | Measured (no code change proposed) | Settled RMS spread **0.4 dB** over 50 s (−16.6…−16.2 dBFS); centroid 1232–1476 Hz (slow preset filter LFO by design); **DC +0.00000** | **No code change** — guard test `long_pad_stability` |
+
+Next queue: iterations 55–59 (DSP + batch 13), checkpoint 100 approach.
