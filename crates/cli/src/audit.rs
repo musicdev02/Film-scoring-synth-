@@ -60,7 +60,7 @@ pub fn main(args: &Args) -> Result<(), String> {
         max_tail: 10.0,
     };
     let mut csv = String::from(
-        "name,category,seconds,peak_db,rms_db,crest_db,centroid_hz,dc,corr,silent_pct,band_sub,band_low,band_mid,band_high,clipped,problems\n",
+        "name,category,seconds,peak_db,rms_db,crest_db,centroid_hz,dc,corr,mono_loss_db,silent_pct,band_sub,band_low,band_mid,band_high,clipped,problems\n",
     );
     let mut rows: Vec<(String, f32, f32, usize)> = Vec::new(); // name, rms_db, crest_db, problems
     for p in &presets {
@@ -75,7 +75,7 @@ pub fn main(args: &Args) -> Result<(), String> {
         let s = analyze(&l, &r, sr);
         let problems = s.problems();
         csv.push_str(&format!(
-            "{},{},{:.2},{:.2},{:.2},{:.2},{:.0},{:+.5},{:+.3},{:.1},{:.3},{:.3},{:.3},{:.3},{},{}\n",
+            "{},{},{:.2},{:.2},{:.2},{:.2},{:.0},{:+.5},{:+.3},{:+.2},{:.1},{:.3},{:.3},{:.3},{:.3},{},{}\n",
             csv_field(&p.name),
             csv_field(&p.category),
             s.seconds,
@@ -85,6 +85,7 @@ pub fn main(args: &Args) -> Result<(), String> {
             s.centroid_hz,
             s.dc,
             s.stereo_correlation,
+            s.mono_loss_db,
             s.silent_fraction * 100.0,
             s.band_sub,
             s.band_low,

@@ -22,6 +22,10 @@ pub struct Stats {
     pub band_low: f32,
     pub band_mid: f32,
     pub band_high: f32,
+    /// Mono fold-down loss: 20log10(RMS((L+R)/2) / RMS(stereo)).
+    /// 0 dB = perfectly mono-compatible; -3 dB = uncorrelated stereo (physics
+    /// floor for equal-power decorrelated content); below ~-4.5 dB = cancellation.
+    pub mono_loss_db: f32,
 }
 
 pub fn db(x: f32) -> f32 {
@@ -30,8 +34,8 @@ pub fn db(x: f32) -> f32 {
 
 pub fn analyze(l: &[f32], r: &[f32], sr: f32) -> Stats {
     let n = l.len().min(r.len());
-    let (mut peak, mut sum, mut e, mut el, mut er, mut elr) =
-        (0.0f32, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
+    let (mut peak, mut sum, mut e, mut el, mut er, mut elr, mut emono) =
+        (0.0f32, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
     let (mut clipped, mut bad) = (0usize, 0usize);
     for i in 0..n {
         for (k, v) in [l[i], r[i]].into_iter().enumerate() {
@@ -53,6 +57,8 @@ pub fn analyze(l: &[f32], r: &[f32], sr: f32) -> Stats {
         }
         if l[i].is_finite() && r[i].is_finite() {
             elr += l[i] as f64 * r[i] as f64;
+            let m = 0.5 * (l[i] as f64 + r[i] as f64);
+            emono += m * m;
         }
     }
     let denom = (n.max(1) * 2) as f64;
@@ -129,6 +135,14 @@ pub fn analyze(l: &[f32], r: &[f32], sr: f32) -> Stats {
             20.0 * (peak / rms).log10()
         } else {
             0.0
+        },
+        mono_loss_db: {
+            let mono_rms = (emono / n.max(1) as f64).sqrt();
+            if rms > 1.0e-9 && mono_rms > 0.0 {
+                (20.0 * (mono_rms / rms as f64).log10()) as f32
+            } else {
+                0.0
+            }
         },
         band_sub: if btot > 0.0 {
             (bsub / btot) as f32
@@ -214,6 +228,11 @@ mod tests {
         assert!(s.band_mid > 0.9, "1 kHz sine bands: {}", s.band_mid);
         assert!((s.band_sub + s.band_low + s.band_mid + s.band_high - 1.0).abs() < 0.01);
         assert!((s.crest_db - 3.01).abs() < 0.1, "sine crest {}", s.crest_db);
+        assert!(
+            s.mono_loss_db.abs() < 0.1,
+            "identical L/R mono loss {}",
+            s.mono_loss_db
+        );
         assert!(s.problems().is_empty());
         let z = vec![0.0; 48000];
         assert!(!analyze(&z, &z, sr).problems().is_empty());

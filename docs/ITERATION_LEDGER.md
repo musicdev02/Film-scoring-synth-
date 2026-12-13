@@ -143,4 +143,7 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 23 | 13 | Cinematic impact & downer generators started at full amplitude (amp=1.0 at t=0, randomised phases) — a DC step/click, unlike boom/braam/subdrop/whoosh which all ramp | Raw Cine render, 16 seeds: worst first sample **0.542**, worst adjacent-sample step in first 5 ms **1.074** | 2 ms smoothstep attack on impact + downer envelopes (seg_shape, zero slope at both ends; punch preserved, duration ≪ perception threshold for 'instant') | First sample **0.000**; tone-only step <0.15 (residual is saw-edge/noise content, not an onset step); gen unit tests pass | **Accepted** — guard test `cine_impact_attack_step` |
 
-Next queue: Phase-17 mono compatibility audit; Phase-05 FM measurement. Full regression at 50.
+| 24 | 17 | Mono compatibility of the full library never measured (film/TV mixes fold to mono in trailers, broadcast, phones); analyzer had no fold-down metric | Added `mono_loss_db` to `analyze::Stats` + `audit` CSV (0 dB = mono-perfect, −3.01 dB = uncorrelated physics floor), re-audited all 80 presets (`docs/baselines/phase01-audit-mono.csv`) | Worst: Whoosh Pass **−2.99 dB** (decorrelated noise at the theoretical floor — no cancellation), Cavern Whispers −2.47, risers ≈−1.9; **median −0.49 dB; zero presets below −3 dB** | **No preset/DSP change** — library is mono-compatible by measurement; new metric guards future batches (guard: analyze unit test) |
+
+Next queue: Phase-05 FM measurement; Phase-15 timing humanisation study.
+Full regression at 50.
