@@ -1647,6 +1647,64 @@ fn additive_stretch_law() {
     assert!(worst < 5.0, "additive stretch worst {worst}c");
 }
 
+/// Reverb decay law: measured RT60 (log-linear fit of window RMS, damp=0)
+/// vs the decay parameter (theory: gain per pass = 10^(-3·loop_s/decay)).
+#[test]
+fn reverb_decay_law() {
+    use filmsynth_engine::fx::reverb::{Reverb, ReverbParams};
+    let sr = 48000.0f32;
+    let rt60 = |decay: f32| -> f32 {
+        let p = ReverbParams {
+            pre_ms: 10.0,
+            size: 0.7,
+            decay,
+            damp: 0.0,
+            lowcut: 60.0,
+            diffusion: 0.7,
+            mod_depth: 0.0,
+            mod_rate: 0.4,
+            shimmer: 0.0,
+            freeze: false,
+            width: 1.0,
+        };
+        let mut rv = Reverb::new(sr);
+        let n = 48000 * 8usize;
+        let mut inp = vec![0.0f32; n];
+        inp[0] = 1.0;
+        let (mut l, mut r) = (vec![0.0f32; n], vec![0.0f32; n]);
+        for c in (0..n).step_by(64) {
+            let e = (c + 64).min(n);
+            rv.process(&p, &inp[c..e], &inp[c..e], &mut l[c..e], &mut r[c..e]);
+        }
+        // linear fit of dB RMS vs time over windows 0.5s..5.5s (250 ms each)
+        let (mut sx, mut sy, mut sxx, mut sxy, mut cnt) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
+        for w in 0..20 {
+            let a = 24000 + w * 12000;
+            let seg = &l[a..a + 12000];
+            let rms = (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt();
+            if rms < 1e-6 {
+                continue;
+            }
+            let (t, db) = ((a + 6000) as f64 / sr as f64, 20.0 * rms.log10() as f64);
+            sx += t;
+            sy += db;
+            sxx += t * t;
+            sxy += t * db;
+            cnt += 1.0;
+        }
+        let slope = (cnt * sxy - sx * sy) / (cnt * sxx - sx * sx);
+        (-60.0 / slope) as f32
+    };
+    for &decay in &[2.0f32, 6.0] {
+        let meas = rt60(decay);
+        println!("W-reverb decay param {decay}s measured RT60 {meas:.2}s");
+        assert!(
+            (meas / decay - 1.0).abs() < 0.3,
+            "RT60 {meas} vs param {decay}"
+        );
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

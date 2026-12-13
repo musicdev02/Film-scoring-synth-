@@ -241,4 +241,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 72 | 16 | Continued breadth toward 300: no sunset/harbor-fog/acid-two/colossus/cave-in/vibrato/viola-pizz-choir/click/porcelain-tower/perimeter-two/ashfall-two/blockbuster-five timbres | 272 factory presets | 12 presets: Sunset Boulevard Pad, Harbor Fog Drone, Acid Two Bass, Colossus Braam, Cave-In Impact, Vibrato Riser, Viola Pizz Choir, Click Percussion, Porcelain Tower Bell, Perimeter Two Tension, Ashfall Two Dark, Blockbuster Five. (Registration initially duplicated batch-19's viola_pizz_section() instead of the new viola_pizz_choir() — caught by the uniqueness test, corrected by adding the distinct function) | All render `--check` clean; 2 gains tuned (Trill/Click verified in-family after batch-20 tuning); `validate --all` (284) clean; library **272 → 284** | **Accepted** — Phase 16 batch 20 |
 
-Next queue: iterations 73–99 toward the checkpoint-100 regression gate (284/300 presets).
+| 73 | 10 | Reverb decay-law accuracy unverified beyond the in-engine 2 s spot check (RT60 vs parameter across range) | Impulse RT60 by log-linear window-RMS fit at decay=2/6 s (damp=0) | Measured (no code change proposed) | RT60 **1.92 s** (param 2, −4%) and **5.59 s** (param 6, −7%) — gain law `10^(−3·loop/decay)` tracks within tolerance | **No code change** — guard test `reverb_decay_law` |
+
+Next queue: Phase-16 batch 21; iterations 74–99 toward checkpoint 100.
