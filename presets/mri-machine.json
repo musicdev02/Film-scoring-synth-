@@ -1,0 +1,355 @@
+{
+  "format": "filmsynth-preset",
+  "version": 1,
+  "name": "MRI Machine",
+  "category": "Tension",
+  "author": "FilmSynth",
+  "description": "Pulsed metallic modal strikes over blown-tube drone; clinical dread, scheduled panic.",
+  "global": {
+    "master.gain": 0.46,
+    "master.bpm": 132,
+    "rev.return": 0.45,
+    "rev.decay": 3.5,
+    "rev.damp": 0.55,
+    "arp.mode_on": "pulse",
+    "arp.rate": 5,
+    "arp.gate": 0.35,
+    "arp.steps": 6
+  },
+  "layers": [
+    {
+      "name": "Metal Strikes",
+      "params": {
+        "osc.mode": "modal",
+        "phy.decay": 1.5,
+        "md.set": "bar",
+        "md.modes": 6,
+        "md.stretch": 0.1,
+        "md.strike": 0.95,
+        "amp.a": 0.002,
+        "amp.d": 0.5,
+        "amp.s": 0.05,
+        "amp.r": 0.8
+      },
+      "mod": []
+    },
+    {
+      "name": "Tube Drone",
+      "params": {
+        "layer.level": 0.5,
+        "layer.send_rev": 0.4,
+        "osc.mode": "blown",
+        "phy.bright": 0.4,
+        "phy.pressure": 0.4,
+        "phy.noise": 0.35,
+        "phy.speed": 0.45,
+        "amp.a": 1,
+        "amp.d": 1,
+        "amp.s": 1,
+        "amp.r": 2,
+        "lfo1.rate": 0.2
+      },
+      "mod": [
+        {
+          "src": "lfo1",
+          "dst": "phy.speed",
+          "amount": 0.15
+        },
+        {
+          "src": "modwheel",
+          "dst": "phy.noise",
+          "amount": 0.35
+        }
+      ]
+    }
+  ],
+  "macro_map": [
+    {
+      "macro": "tension",
+      "layer": "all",
+      "param": "osc.detune",
+      "amount": 0.25
+    },
+    {
+      "macro": "tension",
+      "layer": "all",
+      "param": "f1.res",
+      "amount": 0.22
+    },
+    {
+      "macro": "tension",
+      "layer": "all",
+      "param": "f1.cutoff",
+      "amount": 0.06
+    },
+    {
+      "macro": "tension",
+      "layer": "all",
+      "param": "trem.depth",
+      "amount": 0.12
+    },
+    {
+      "macro": "intensity",
+      "layer": "all",
+      "param": "layer.level",
+      "amount": 0.12
+    },
+    {
+      "macro": "intensity",
+      "layer": "all",
+      "param": "f1.cutoff",
+      "amount": 0.16
+    },
+    {
+      "macro": "intensity",
+      "layer": "all",
+      "param": "f1.drive",
+      "amount": 0.25
+    },
+    {
+      "macro": "intensity",
+      "layer": "global",
+      "param": "sat.drive",
+      "amount": 0.12
+    },
+    {
+      "macro": "darkness",
+      "layer": "all",
+      "param": "f1.cutoff",
+      "amount": -0.38
+    },
+    {
+      "macro": "darkness",
+      "layer": "all",
+      "param": "f1.res",
+      "amount": -0.05
+    },
+    {
+      "macro": "space",
+      "layer": "global",
+      "param": "rev.return",
+      "amount": 0.25
+    },
+    {
+      "macro": "space",
+      "layer": "global",
+      "param": "rev.decay",
+      "amount": 0.25
+    },
+    {
+      "macro": "space",
+      "layer": "all",
+      "param": "layer.send_rev",
+      "amount": 0.3
+    },
+    {
+      "macro": "space",
+      "layer": "global",
+      "param": "dly.return",
+      "amount": 0.1
+    },
+    {
+      "macro": "motion",
+      "layer": "all",
+      "param": "lfo1.rate",
+      "amount": 0.1
+    },
+    {
+      "macro": "motion",
+      "layer": "all",
+      "param": "trem.depth",
+      "amount": 0.2
+    },
+    {
+      "macro": "motion",
+      "layer": "global",
+      "param": "chorus.return",
+      "amount": 0.15
+    },
+    {
+      "macro": "motion",
+      "layer": "global",
+      "param": "pan.depth",
+      "amount": 0.25
+    },
+    {
+      "macro": "weight",
+      "layer": "global",
+      "param": "eq1.gain",
+      "amount": 0.28
+    },
+    {
+      "macro": "weight",
+      "layer": "all",
+      "param": "a.sub",
+      "amount": 0.35
+    },
+    {
+      "macro": "grit",
+      "layer": "all",
+      "param": "f1.drive",
+      "amount": 0.4
+    },
+    {
+      "macro": "grit",
+      "layer": "global",
+      "param": "sat.drive",
+      "amount": 0.4
+    },
+    {
+      "macro": "grit",
+      "layer": "global",
+      "param": "bit.mix",
+      "amount": 0.25
+    },
+    {
+      "macro": "evolve",
+      "layer": "all",
+      "param": "wt.pos",
+      "amount": 0.5
+    },
+    {
+      "macro": "evolve",
+      "layer": "all",
+      "param": "gr.pos",
+      "amount": 0.5
+    },
+    {
+      "macro": "evolve",
+      "layer": "all",
+      "param": "lfo2.rate",
+      "amount": 0.08
+    }
+  ],
+  "arp_steps": [
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 0.5,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 0.85,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 0.5,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 0.6,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    }
+  ]
+}
+

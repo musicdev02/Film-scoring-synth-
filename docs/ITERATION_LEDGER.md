@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | pending |
 | 14 | Emotional pads, drones and atmospheres | pending |
 | 15 | Rhythmic scoring, ostinatos and humanization | pending |
-| 16 | Create 300+ distinctive professional presets | **in progress — 68/300** (batches = Iter 10, 17) |
+| 16 | Create 300+ distinctive professional presets | **in progress — 80/300** (batches = Iter 10, 17, 22) |
 | 17 | Orchestral integration and mix compatibility | pending |
 | 18 | Real-time optimization and plugin stability | pending |
 | 19 | Composer workflow and musical evaluation | pending |
@@ -139,5 +139,7 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 21 | 18 | `bench --all` outlier: Alarm Cluster (new in Iter 17) used **118% of a core** at 8 notes — the only preset over realtime budget; next worst 48% | Alarm Cluster bench --all 118.25% (0.8× realtime); bisection by JSON variants: seq-off 20.5%, cluster-layer-only 143%, SVF-for-ladder 57%, slow arp rate 43% → cost = pulse retrigger rate × release-tail voice overlap × expensive layer (uni4×2 + oversampled ladder) | (a) Engine: skip osc+filter rendering while amp envelope is exactly silent (sustain-0 tails; attack stage and cinematic one-shots excluded, envelopes/LFOs/gains/lifetime still run) and retire sustain-0 poly voices immediately instead of after the 0.3 s quiet timer (mono/legato excluded). (b) Preset: Alarm amp decay/release 0.3/0.4 → 0.12/0.15 so tails fit inside the 0.234 s step | Bench --all: Alarm Cluster **118% → 78%**, slowest preset now **1.3× realtime** (was 0.8×); all other presets ≤48%. Behaviour (20), presets, smoke and lib (82) suites pass. Note: shared-CPU bench variance is ±30% between runs; within-scan rankings and the bisection are the reliable evidence | **Accepted** |
 
-Next queue: Phase-16 batch 3; Phase 12/13 preset refinement against audit.
-Full regression at 50.
+| 22 | 16 | Category gaps after batch 2: Microtonal 1, Dark Ambient 2; no Shepard riser, taiko roll, tremolo strings, carillon, foghorn | 68 factory presets | 12 presets: 19-EDO Pad (generated Scala/KBM), Void Choir Drone, Sunken Bells, Hybrid Trailer Pulse (CC1 braam bloom over pulse sub), Northern Pad (FM glass), Tremolo Strings (bowed + tremolo), Taiko Roll (pulse crescendo), Shepard Riser (dual additive spectra), Foghorn Bass, Lyrical Horn Braam, Carillon (modal+FM), MRI Machine (pulsed modal bars + blown drone) | All render `--check` clean; 4 gains tuned (Northern −14.3→−16.7 RMS, Void −25.3→−21.1, Shepard −27.9→−22.5, Tremolo −23.9→−20.2 dBFS); builder caught+fixed one invalid mod target (`layer.level`); `validate --all` (80) clean; library **68 → 80** | **Accepted** — Phase 16 batch 3 |
+
+Next queue: Phase-13 impact attack measurement; Phase-17 mono compatibility
+audit; Phase-05 FM measurement. Full regression at 50.
