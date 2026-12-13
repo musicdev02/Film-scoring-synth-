@@ -2532,6 +2532,60 @@ fn flanger_comb_notches() {
     }
 }
 
+/// Limiter lookahead alignment (Phase 11): impulse amp 2.0 at sample 10000,
+/// ceiling -1 dB. The lookahead deque + box-smoothed gain must reach the
+/// exact required gain (ceil/2) precisely when the delayed peak plays back
+/// at 10000+latency — no hard-clamp overshoot, no early/late gain. Also
+/// chunk-size invariance (1 vs 32).
+#[test]
+fn limiter_lookahead_alignment() {
+    use filmsynth_engine::fx::dynamics::Limiter;
+    let sr = 48000.0f32;
+    let ceil = 10f32.powf(-1.0 / 20.0);
+    let run = |chunk: usize| -> (Vec<f32>, usize) {
+        let mut lim = Limiter::new(sr);
+        let lat = lim.latency();
+        let n = 20000usize;
+        let mut l = vec![0.0f32; n];
+        let mut r = vec![0.0f32; n];
+        l[10000] = 2.0;
+        r[10000] = 2.0;
+        for c in (0..n).step_by(chunk) {
+            let e = (c + chunk).min(n);
+            lim.process(-1.0, &mut l[c..e], &mut r[c..e]);
+        }
+        (l, lat)
+    };
+    let (a, lat) = run(32);
+    let (b, _) = run(1);
+    assert_eq!(a, b, "limiter must be chunk-size invariant");
+    let peak_pos = a
+        .iter()
+        .enumerate()
+        .max_by(|x, y| x.1.abs().partial_cmp(&y.1.abs()).unwrap())
+        .map(|(i, _)| i)
+        .unwrap();
+    let peak_val = a[peak_pos].abs();
+    // gain one sample before the peak (delayed silence) tells the ramp state:
+    // output there is 0 (delayed zeros), so instead check the peak value and
+    // that the following impulse-free samples carry no ringing overshoot.
+    println!(
+        "W-limiter latency {lat}, peak at {peak_pos} (expect {}), peak val {peak_val:.4} (ceil {ceil:.4}, exact-gain {} )",
+        10000 + lat,
+        ceil
+    );
+    assert_eq!(peak_pos, 10000 + lat, "lookahead latency {lat}");
+    assert!(
+        (peak_val - ceil).abs() < 0.002,
+        "peak {peak_val} vs exact-gain ceiling {ceil}"
+    );
+    let tail_max = a[peak_pos + 1..peak_pos + 500]
+        .iter()
+        .fold(0.0f32, |m, v| m.max(v.abs()));
+    println!("W-limiter post-peak tail max {tail_max:.5}");
+    assert!(tail_max < 0.01, "post-peak ringing {tail_max}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
