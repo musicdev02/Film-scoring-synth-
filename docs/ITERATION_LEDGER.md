@@ -303,4 +303,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 103 | 10 | Reverb pre-delay accuracy unverified (predelay is a primary composer control for separating dry/wet; DelayLine read semantics + ER tap offsets could shift it) | Impulse wet onset at pre=10/100/250 ms (size 0, first ER tap): differential onset shifts vs exact sample deltas | Measured (no code change proposed) | Onsets 654/4974/12174 → diffs **4320/7200 samples exact** (absolute 654 = 480 pre + 174 first-tap, as designed) | **No code change** — guard test `reverb_predelay_law` |
 
-Next queue: iterations 104–149 toward the checkpoint-150 gate (405/300 presets).
+| 104 | 13 | Riser landing-pitch law unverified (`tone_f = f0·2^(−span_oct·(1−u))` — if the sweep missed f0 at u=1, every riser would land off-key against the following hit) | Tone-only riser f0=440 span=36 len=7 s: autocorr F0 at u=0.5/0.75/0.95 vs 155.6/261.6/396.2 Hz | Measured (no code change proposed) | **155.1/261.5/396.7 Hz** (≤0.27%) — sweep lands on f0 exactly as designed | **No code change** — guard test `riser_tone_sweep_law` |
+
+Next queue: Phase-16 batch 31; iterations 105–149 toward checkpoint 150.

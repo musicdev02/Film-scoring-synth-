@@ -2723,6 +2723,51 @@ fn reverb_predelay_law() {
     );
 }
 
+/// Riser tone sweep law (Phase 13): tone_f(u) = f0 * 2^(-span_oct*(1-u)) —
+/// the sweep lands exactly on f0 at u=1 (musical landing pitch). f0=440,
+/// span=36st (3 octaves), len 7 s, tone only: autocorr F0 at u=0.5/0.75/0.95
+/// must match 155.6/261.6/396.2 Hz within 4% (band pinned per point).
+#[test]
+fn riser_tone_sweep_law() {
+    use filmsynth_engine::gen::{Cine, CineParams, KIND_RISER};
+    let sr = 48000.0f32;
+    let total = 7.0f32 * sr;
+    let mut c = Cine::new(1);
+    let p = CineParams {
+        kind: KIND_RISER,
+        len: 7.0,
+        tone: 1.0,
+        noise: 0.0,
+        span: 36.0,
+        curve: 0.5,
+        slice_beats: 0.25,
+        bpm: 120.0,
+        drive: 0.2,
+        width: 0.0,
+        f0: 440.0,
+        velocity: 1.0,
+        sr,
+    };
+    c.start(p, 5);
+    let mut x = vec![0.0f32; total as usize];
+    let (mut l, mut r) = (vec![0.0f32; 64], vec![0.0f32; 64]);
+    let mut pos = 0;
+    while pos < x.len() {
+        c.render(&mut l, &mut r);
+        x[pos..pos + 64].copy_from_slice(&l);
+        pos += 64;
+    }
+    for u in [0.5f64, 0.75, 0.95] {
+        let expect = 440.0f64 * (-3.0 * (1.0 - u)).exp2();
+        let center = (u * total as f64) as usize;
+        let seg = &x[center - 720..center + 720];
+        let f0 = autocorr_f0(seg, sr, (expect * 0.65) as f32, (expect * 1.45) as f32);
+        let err = (f0 as f64 / expect - 1.0).abs() * 100.0;
+        println!("W-riser u={u}: f0 {f0:.1} Hz (expect {expect:.1}, err {err:.2}%)");
+        assert!(err < 4.0, "riser u {u}: {f0} vs {expect}");
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
