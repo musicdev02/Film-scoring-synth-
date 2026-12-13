@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **target crossed — 309/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46, 53, 55, 59, 61, 63, 65, 68, 70, 72, 74, 75, +1 orphan registered Iter 76) |
+| 16 | Create 300+ distinctive professional presets | **target crossed — 321/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46, 53, 55, 59, 61, 63, 65, 68, 70, 72, 74, 75, 77, +1 orphan registered Iter 76) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -249,4 +249,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 76 | 18 | Plugin bundle build unverified since Iteration 4-era; a dead-code warning in the bundle build exposed an unregistered preset function (`cello_pizz_section`, defined in batch 20 but never added to `all()`) | `cargo xtask bundle filmsynth-plugin --release` (Linux): VST3+CLAP creation + warning audit | Registered `cello_pizz_section()` in `all()` (batch-20 block); bundles rebuilt | **VST3 + CLAP bundles build clean** (7.0 MB CLAP, VST3 bundle dir), dead-code warning gone, clippy `-D warnings` clean; library **308 → 309** (the orphaned preset now ships); `validate --all` (309) clean | **Accepted** |
 
-Next queue: iterations 77–99 toward the checkpoint-100 regression gate (309/300 presets).
+| 77 | 16 | Continued breadth past 300: no harvest/kiln/sub-saw/citadel-three/glacier-two/altitude-three/viola-solo-two/tom-three/temple-bell-three/perimeter-four/deep-current-three/blockbuster-eight timbres | 309 factory presets | 12 presets: Harvest Pad, Kiln Drone, Sub Saw Bass, Citadel Three Braam, Glacier Two Impact, Altitude Three Riser, Viola Solo Two, Tom Three Percussion, Temple Bell Three, Perimeter Four Tension, Deep Current Three, Blockbuster Eight | All render `--check` clean; 2 gains tuned (Deep Current Three −13.6→−16.1 RMS, Altitude Three −28.3→−24.4 dBFS); `validate --all` (321) clean; library **309 → 321** | **Accepted** — Phase 16 batch 23 |
+
+Next queue: iterations 78–99 toward the checkpoint-100 regression gate (321/300 presets).
