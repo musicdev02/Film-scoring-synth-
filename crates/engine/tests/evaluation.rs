@@ -2295,7 +2295,6 @@ fn formant_vowel_peaks() {
         let mut fm = Formant::default();
         fm.set(vowel, 0.0, 0.5, sr);
         let mut acc = vec![0.0f64; 8192];
-        let mut nseg = 0;
         let mut seg = vec![0.0f32; 16384];
         for s in seg.iter_mut() {
             *s = fm.tick(next());
@@ -2309,7 +2308,6 @@ fn formant_vowel_peaks() {
             for (a, b) in acc.iter_mut().zip(&sp) {
                 *a += b;
             }
-            nseg += 1;
         }
         let bin = sr as f64 / 16384.0;
         let (lo, hi) = (
