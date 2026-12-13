@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | pending |
 | 14 | Emotional pads, drones and atmospheres | pending |
 | 15 | Rhythmic scoring, ostinatos and humanization | pending |
-| 16 | Create 300+ distinctive professional presets | **in progress — 56/300** (batch 1 = Iter 10) |
+| 16 | Create 300+ distinctive professional presets | **in progress — 68/300** (batches = Iter 10, 17) |
 | 17 | Orchestral integration and mix compatibility | pending |
 | 18 | Real-time optimization and plugin stability | pending |
 | 19 | Composer workflow and musical evaluation | pending |
@@ -129,4 +129,7 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 16 | 06 | Karplus-Strong tuning only verified <5c at damp=0.3, 110–880 Hz in-engine; allpass fractional-delay phase compensation suspected at extremes | Grid sweep 41.2 Hz–1.76 kHz × damp 0.05/0.4/0.85, autocorr + Hann-FFT estimators cross-checked against an analytic loop-phase ring-frequency calculation | FFT estimator: ≤1.3c everywhere except 1760 Hz/damp=0.85 corner (5.6c, estimator decay bias); analytic ring error **≤0.3c on the entire grid**. (Two estimator failures during the investigation — autocorr peak flattening on sine-like tails, zero-crossing miscounts on harmonic tails — documented in the test) | **No DSP change** — tuning design is correct; guard test `karplus_pitch_grid` (7c) now covers the full grid |
 
-Next queue: Phase-16 batch 2 (12 presets). Full regression at 50.
+| 17 | 16 | Phase-12/13/14/15 coverage gaps (single hybrid hit, no clockwork 16-step, no war drums, no reverse-bell texture, thin riser/impact variants) | 56 factory presets | 12 new presets: Minor Braam Stack, Growl Bass (PWM LFO), Iron Impact (gong+impact+metal burst), Darker Riser (cine+additive swell), Subharmonic Drone, Clockwork Ostinato (16-step pulse), War Drums (modal tube+KS+cine), Reverse Bells (granular, 85% reverse), Alarm Cluster (pulsed cluster), Orchestral Hit (tutti stack), Col Legno (KS pos 0.42 + tick layer), Wind Chimes (dense pitched grains) | All 12 render `--check` clean; 5 gains tuned from audition renders (Wind Chimes −41.0→−29.2 dBFS RMS, Darker Riser −32.3→−24.9, Subharmonic −12.0→−15.3 peak −1.9, Alarm −15.2→−17.6, Minor Braam −23.4→−20.4); factory round-trip + `validate --all` (68) clean; library **56 → 68** | **Accepted** — Phase 16 batch 2 (`presets/*.json` re-exported, README updated) |
+
+Next queue: Phase 04 wavetable morph smoothness; Phase 10 reverb early-field;
+Phase-16 batch 3. Full regression at 50.
