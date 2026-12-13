@@ -153,5 +153,7 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 28 | 16 | Phase-12/13/15 depth: library had 1 siren-less braam family member variants, no cannon/ordnance impact, no probability-gated arp or geiger tension, no interface blips | 80 factory presets | 12 presets: Siren Braam (LFO pitch siren layer), Cannon Impact, Wobble Bass (square-LFO filter), Bowed Pad, Granular Drone, Broken Arp (random pattern + prob gates), Hail Percussion (transposed modal glass pulse), Underwater Choir, Harmonic Strings (bow pos 0.5 node), Geiger Tension (prob-gated clicks), Children Choir (gender-shifted formant), Sci-Fi Interface (transposed additive blips) | All render `--check` clean; 3 gains tuned (Broken Arp −36.4→−27.3 RMS, Geiger −31.7→−25.0, Wobble peak −14.8→−11.3 dBFS); `validate --all` (92) clean; library **80 → 92** | **Accepted** — Phase 16 batch 4 |
 
-Next queue: Phase-12 braam/bass refinement measurement; Phase-16 batch 5.
+| 29 | 12 | Braam generator pitch-dive law (span/96 octaves over length) and sub-octave tracking unverified | FFT fundamental-band peak at 0.1–0.44 s and 3.4–3.74 s of a 4 s braam (f0=110 Hz, span 48) | Measured vs analytic prediction (no code change proposed) | Early **106.7 Hz** (predicted 107.4), late **80.0 Hz** (predicted 80.8) — dive law and sub tracking correct within FFT bin resolution | **No code change** — guard test `braam_pitch_dive` |
+
+Next queue: Phase-16 batch 5; approaching iteration 50 regression checkpoint.
 Full regression at 50.

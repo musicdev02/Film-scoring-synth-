@@ -442,6 +442,59 @@ fn arp_timing_humanize() {
     }
 }
 
+/// Braam generator pitch dive: tone should fall by span/96 octaves over its
+/// length (span 48st => -0.5 octave), sub tracking at half. FFT peak per window.
+#[test]
+fn braam_pitch_dive() {
+    use filmsynth_engine::gen::{Cine, CineParams, KIND_BRAAM};
+    let sr = 48000.0f32;
+    let mut c = Cine::new(1);
+    let p = CineParams {
+        kind: KIND_BRAAM,
+        len: 4.0,
+        tone: 0.6,
+        noise: 0.3,
+        span: 48.0,
+        curve: 0.5,
+        slice_beats: 0.25,
+        bpm: 120.0,
+        drive: 0.4,
+        width: 0.8,
+        f0: 110.0,
+        velocity: 1.0,
+        sr,
+    };
+    c.start(p, 7);
+    let mut x = vec![0.0f32; 192000];
+    let (mut l, mut r) = (vec![0.0f32; 64], vec![0.0f32; 64]);
+    let mut pos = 0;
+    while pos < x.len() {
+        c.render(&mut l, &mut r);
+        x[pos..pos + 64].copy_from_slice(&l);
+        pos += 64;
+    }
+    let peak_f = |seg: &[f32], lo_hz: f32, hi_hz: f32| -> f32 {
+        let sp = filmsynth_engine::util::magnitude_spectrum(seg);
+        let mut best = (0usize, 0.0f64);
+        for (k, m) in sp.iter().enumerate().skip(1) {
+            let f = k as f32 * sr / seg.len() as f32;
+            if f > hi_hz {
+                break;
+            }
+            if f >= lo_hz && *m > best.1 {
+                best = (k, *m);
+            }
+        }
+        best.0 as f32 * sr / seg.len() as f32
+    };
+    // fundamental band only (the sub-octave square is stronger below it)
+    let f_early = peak_f(&x[4800..20992], 80.0, 160.0); // ~0.1-0.44 s
+    let f_late = peak_f(&x[163200..179392], 55.0, 110.0); // ~3.4-3.74 s
+    println!("W-braam dive: early {f_early:.1} Hz late {f_late:.1} Hz (expect ~110 -> ~79)");
+    assert!((f_early - 110.0).abs() < 6.0, "early f0 {f_early}");
+    assert!((f_late - 79.0).abs() < 8.0, "late f0 {f_late} (dive law)");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
