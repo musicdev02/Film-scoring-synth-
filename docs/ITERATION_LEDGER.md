@@ -161,5 +161,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 32 | 16 | Deepening thin categories: Microtonal 2, Dark Ambient 4, Choir 4; no just-intonation drone, klaxon, opera-trailer crescendo, frame drum | 104 factory presets | 12 presets: 31-EDO Bells, Cave Drone, Night Forest, Monks Chant, Cloud Strings Pad, String Drone, Fuzz Bass, Sub Riser, Frame Drum, Klaxon Tension, Opera Trailer (CC1 choir→braam), Just Drone (5-limit just intonation via Scala/KBM — builder validation caught+fixed a KBM map-format error on first pass) | All render `--check` clean; 2 gains tuned (Just Drone −13.6→−15.9 RMS, Cave Drone −30.0→−24.6 dBFS); `validate --all` (116) clean; library **104 → 116** | **Accepted** — Phase 16 batch 6 |
 
-Next queue: Phase-06 bowed-register measurement; Phase-16 batch 7.
-Full regression at 50.
+| 33 | 06 | Bowed-string tuning only verified 110–880 Hz in-engine; README warns of degradation >~880 Hz; narrow-band FFT search suggested −100…−220¢ errors above 220 Hz | Register sweep 55 Hz–2093 Hz, pressure 0.6/pos 0.13 (in-engine test params), pitch by strongest-partial÷harmonic (early+late windows), sustain ratio, peak level | Strongest-partial pitch: ≤2.7¢ everywhere except 2093 Hz early (−10.5¢); sustain ratio 0.91–1.15 (stable, no squeal/decay); peak declines 0.37→0.11 across registers (fixed body-LP ~2.7 kHz — timbre trait, not instability). The alarming narrow-band numbers were an estimator artifact: at bow pos 0.13 the fundamental partial is weak and spurious sub-band energy wins a narrow search — documented in the test | **No DSP change** — guard test `bowed_register_sweep` (15¢, sustain 0.8–1.25) |
+
+Next queue: Phase-11 limiter measurement; Phase-16 batch 7. Full regression at 50.

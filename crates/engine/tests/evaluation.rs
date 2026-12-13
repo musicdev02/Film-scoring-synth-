@@ -495,6 +495,71 @@ fn braam_pitch_dive() {
     assert!((f_late - 79.0).abs() < 8.0, "late f0 {f_late} (dive law)");
 }
 
+/// Bowed-string register sweep: FFT-peak pitch error and sustain stability
+/// (late/early RMS) from 55 Hz to 2093 Hz. The README notes degradation above
+/// ~880 Hz; fractional-delay reads are linear-interpolated (cf. Iter 8).
+#[test]
+fn bowed_register_sweep() {
+    use filmsynth_engine::osc::physical::{BowParams, Bowed};
+    let sr = 48000.0f32;
+    let mut worst_c = 0.0f32;
+    for &f0 in &[55.0f32, 110.0, 220.0, 440.0, 880.0, 1174.0, 1568.0, 2093.0] {
+        let mut b = Bowed::new(1);
+        let p = BowParams {
+            f0,
+            pressure: 0.6,
+            speed: 0.6,
+            pos: 0.13,
+            bright: 0.5,
+            noise: 0.05,
+            gate: true,
+            sr,
+        };
+        let mut x = vec![0.0f32; 48000];
+        for chunk in x.chunks_mut(64) {
+            b.render(&p, chunk);
+        }
+        // Strongest-partial method (the bowed timbre's fundamental partial is
+        // weak at pos 0.13, so narrow-band peak search near f0 is misleading —
+        // it finds spurious sub-band energy; see Iter 33 notes).
+        for (label, a, b) in [
+            ("early", 16384usize, 32768usize),
+            ("late", 24000usize, 40384usize),
+        ] {
+            let s2 = filmsynth_engine::util::magnitude_spectrum(&x[a..b]);
+            let k = (1..s2.len() - 1)
+                .max_by(|&i, &j| {
+                    s2[i]
+                        .partial_cmp(&s2[j])
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                })
+                .unwrap_or(1);
+            let d = s2[k - 1] - 2.0 * s2[k] + s2[k + 1];
+            let off = if d.abs() > 1e-12 {
+                0.5 * (s2[k - 1] - s2[k + 1]) / d
+            } else {
+                0.0
+            };
+            let f = (k as f64 + off) * sr as f64 / (b - a) as f64;
+            let h = (f / f0 as f64).round().max(1.0);
+            let c = 1200.0 * ((f / h) / f0 as f64).log2();
+            println!("W-bow f0 {f0:.0} {label}: partial {f:.1}Hz h={h:.0} cents {c:+.1}");
+            worst_c = worst_c.max(c.abs() as f32);
+        }
+        let rms = |s: &[f32]| (s.iter().map(|v| v * v).sum::<f32>() / s.len() as f32).sqrt();
+        let sustain = rms(&x[40800..48000]) / rms(&x[14400..21600]).max(1e-9);
+        let peak = x.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+        println!("W-bow f0 {f0:.0} sustain {sustain:.2} peak {peak:.2}");
+        assert!(
+            (0.8..=1.25).contains(&sustain),
+            "bowed sustain ratio {sustain} at {f0}"
+        );
+        assert!(peak > 0.05, "bowed output too quiet at {f0}: {peak}");
+    }
+    println!("W-bow worst |cents| {worst_c:.1}");
+    assert!(worst_c < 15.0, "bowed pitch worst {worst_c}c");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
