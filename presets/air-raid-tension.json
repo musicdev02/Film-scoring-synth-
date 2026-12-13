@@ -34,8 +34,9 @@
         "f1.res": 0.65,
         "f1.vowel": 0.6,
         "amp.a": 0.01,
-        "amp.d": 0.2,
+        "amp.d": 0.08,
         "amp.s": 0,
+        "amp.r": 0.12,
         "lfo1.shape": "tri",
         "lfo1.rate": 0.5
       },

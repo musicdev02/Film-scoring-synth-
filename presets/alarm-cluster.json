@@ -21,7 +21,7 @@
     {
       "name": "Cluster",
       "params": {
-        "osc.uni": 4,
+        "osc.uni": 3,
         "osc.detune": 18,
         "a.wave2": "square",
         "a.semi2": 1,

@@ -2442,7 +2442,7 @@ fn alarm_cluster() -> Preset {
         p.arp_steps[i].vel = *v;
     }
     let l = p.add_layer("Cluster");
-    l.set("osc.uni", 4.0)
+    l.set("osc.uni", 3.0)
         .set("osc.detune", 18.0)
         .set("a.wave1", 0.0)
         .set("a.level2", 0.9)
@@ -5490,7 +5490,7 @@ fn air_raid_tension() -> Preset {
         .set("f1.vowel", 0.6)
         .set("f1.res", 0.65)
         .set("f1.cutoff", 3600.0);
-    pad_env(l, 0.01, 0.2, 0.0, 0.3);
+    pad_env(l, 0.01, 0.08, 0.0, 0.12); // fits inside the triplet-8th step (Iter 47 CPU fix)
     l.set("layer.send_rev", 0.35)
         .set("lfo1.rate", 0.5)
         .set("lfo1.shape", 1.0);
