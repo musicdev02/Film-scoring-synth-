@@ -2937,6 +2937,89 @@ fn modal_decay_law() {
     }
 }
 
+/// Amp-envelope timing end-to-end (Phase 08): through the full Synth the
+/// per-chunk env advance + per-sample gain interpolation must preserve the
+/// seg_shape(p=2) attack landmarks (t10/t50/t90 = 2.5/5.0/7.5 ms at
+/// a=10ms) and the release midpoint (250 ms at r=0.5s). Dry sine patch.
+#[test]
+fn amp_env_timing_e2e() {
+    use filmsynth_engine::{Event, Preset, Synth, SynthConfig};
+    let mut p = Preset::new("t", "Test");
+    p.set("master.gain", 1.0)
+        .set("rev.return", 0.0)
+        .set("master.ceiling", 6.0);
+    let l = p.add_layer("L");
+    l.set("a.wave1", 3.0)
+        .choose("f1.type", "off")
+        .set("layer.send_rev", 0.0)
+        .set("layer.level", 1.0);
+    l.set("amp.a", 0.01)
+        .set("amp.d", 0.2)
+        .set("amp.s", 1.0)
+        .set("amp.r", 0.5);
+    let mut s = Synth::new(SynthConfig {
+        sample_rate: 48000.0,
+        ..Default::default()
+    });
+    s.load_preset(&p);
+    s.schedule_at(
+        0,
+        Event::NoteOn {
+            ch: 0,
+            note: 69,
+            vel: 110,
+        },
+    );
+    s.schedule_at(48000, Event::NoteOff { ch: 0, note: 69 });
+    let (mut l, mut r) = (vec![0.0f32; 96000], vec![0.0f32; 96000]);
+    for (a, b) in l.chunks_mut(256).zip(r.chunks_mut(256)) {
+        s.process(a, b);
+    }
+    // envelope from true sine peaks (local maxima of |l|): a fixed 48-sample
+    // probe window misses 440 Hz peaks (period 109) and biases crossings
+    // late by ~1.4 ms — peak-picked points are unbiased.
+    let steady = (24000..43200).map(|i| l[i].abs()).fold(0.0f32, f32::max);
+    let mut peaks: Vec<(f64, f64)> = Vec::new();
+    for i in 1..l.len() - 1 {
+        let a = l[i].abs();
+        if a > 1e-4 && a >= l[i - 1].abs() && a >= l[i + 1].abs() {
+            peaks.push((i as f64 / 48000.0, a as f64 / steady as f64));
+        }
+    }
+    let cross = |target: f64, t0: f64, t1: f64, rising: bool| -> f64 {
+        for w in peaks.windows(2) {
+            let (ta, va) = w[0];
+            let (tb, vb) = w[1];
+            if ta < t0 || tb > t1 {
+                continue;
+            }
+            let hit = if rising {
+                va < target && vb >= target
+            } else {
+                va > target && vb <= target
+            };
+            if hit && vb != va {
+                return ta + (tb - ta) * (target - va) / (vb - va);
+            }
+        }
+        f64::NAN
+    };
+    // the limiter's 71-sample lookahead delays the whole output by
+    // 1.479 ms (reported to hosts via latency_samples) — landmarks are
+    // assessed net of that fixed offset, and by their spacings.
+    let lat_ms = s.latency_samples() as f64 / 48.0;
+    let t10 = cross(0.1, 0.0, 0.05, true) * 1000.0 - lat_ms;
+    let t50 = cross(0.5, 0.0, 0.05, true) * 1000.0 - lat_ms;
+    let t90 = cross(0.9, 0.0, 0.05, true) * 1000.0 - lat_ms;
+    // release: note-off at 1.0s, from sustain 1.0; midpoint at 1.25s
+    let r50 = (cross(0.5, 1.0, 1.6, false) - 1.0) * 1000.0 - lat_ms;
+    println!("W-ampenv (latency-corrected {lat_ms:.2}ms) attack t10 {t10:.2}ms t50 {t50:.2}ms t90 {t90:.2}ms (expect 2.5/5.0/7.5), release t50 {r50:.1}ms (expect 250)");
+    assert!((t10 - 2.5).abs() < 0.8, "attack t10 {t10}");
+    assert!((t50 - 5.0).abs() < 0.8, "attack t50 {t50}");
+    assert!((t90 - 7.5).abs() < 0.8, "attack t90 {t90}");
+    assert!((r50 - 250.0).abs() < 12.0, "release t50 {r50}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
