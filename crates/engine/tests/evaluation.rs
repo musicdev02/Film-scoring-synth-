@@ -1417,6 +1417,47 @@ fn saturator_makeup_law() {
     }
 }
 
+/// Amp-curve semantics: attack shaping y=x^p/(x^p+(1-x)^p), p=2·pw(−curve).
+/// 10–90% widths should shrink as curve goes +1 → 0 → −1 (p: 0.707 → 2 → 5.66),
+/// with curve=0 (default) width ≈ 0.50 of the attack time.
+#[test]
+fn amp_curve_widths() {
+    use filmsynth_engine::modulation::env::{Adsr, AdsrParams};
+    let width = |curve: f32| -> f32 {
+        let p = AdsrParams {
+            a: 1.0,
+            d: 0.1,
+            s: 1.0,
+            r: 0.1,
+            curve,
+        };
+        let mut e = Adsr::default();
+        e.note_on();
+        let (mut t10, mut t90) = (0.0f32, 0.0f32);
+        let mut t = 0.0f32;
+        let dt = 1.0 / 48000.0;
+        while t < 1.0 {
+            let v = e.advance(&p, dt);
+            t += dt;
+            if t10 == 0.0 && v >= 0.1 {
+                t10 = t;
+            }
+            if t90 == 0.0 && v >= 0.9 {
+                t90 = t;
+            }
+            if t90 > 0.0 {
+                break;
+            }
+        }
+        t90 - t10
+    };
+    let (wm, w0, wp) = (width(-1.0), width(0.0), width(1.0));
+    println!("W-curve widths: curve-1 {wm:.3} curve0 {w0:.3} curve+1 {wp:.3} (seconds, a=1s)");
+    assert!((w0 - 0.5).abs() < 0.03, "default curve width {w0}");
+    assert!(wm < w0 && w0 < wp, "width monotonicity {wm} {w0} {wp}");
+    assert!(wm > 0.1 && wp < 0.98, "width bounds {wm} {wp}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

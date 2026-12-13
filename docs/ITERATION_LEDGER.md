@@ -227,4 +227,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 65 | 16 | Continued breadth toward 300: no strata/abyss-choir/grind/titan/fissure/altitude/bass-section/shaman/windchime/perimeter/ashfall/blockbuster-two timbres | 236 factory presets | 12 presets: Strata Pad, Abyss Choir Drone, Grind Bass (FM growl), Titan Braam (8-voice stack + braam gen), Fissure Impact (crack noise + subdrop), Altitude Riser, Bass Section (bowed −24), Shaman Drum, Windchime Bell, Perimeter Tension, Ashfall Dark, Blockbuster Two (CC1 braam+impact stack) | All render `--check` clean; 4 gains tuned (Perimeter −11.8→−15.4 RMS, Altitude −34.3→−26.4, Abyss −30.7→−25.1, Strata −14.5→−15.9 dBFS); `validate --all` (248) clean; library **236 → 248** | **Accepted** — Phase 16 batch 17 |
 
-Next queue: iterations 66–99 toward the checkpoint-100 regression gate (248/300 presets).
+| 66 | 08 | Amp-curve semantics after the Iter-11 attack reshaping unverified (curve extremes could invert or collapse) | Attack 10–90% width at curve −1/0/+1 (a=1 s) vs logistic-family theory | Measured (no code change proposed) | Widths **0.192 / 0.500 / 0.914 s** (theory 0.192/0.500/0.914) — monotonic, default curve=0 keeps midpoint timing exactly | **No code change** — guard test `amp_curve_widths` |
+
+Next queue: iterations 67–99 toward the checkpoint-100 regression gate.
