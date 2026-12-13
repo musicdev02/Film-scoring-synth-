@@ -1519,6 +1519,77 @@ fn unison_detune_law() {
     assert!((chi - 100.0).abs() < 15.0, "upper voice {chi}c");
 }
 
+/// Blown-tube register sweep (Phase 06): pitch by strongest-partial÷harmonic,
+/// sustain ratio and peak, 55 Hz–1568 Hz (the bowed test's counterpart).
+#[test]
+fn blown_register_sweep() {
+    use filmsynth_engine::osc::physical::{Blown, BlownParams};
+    let sr = 48000.0f32;
+    let mut worst_c = 0.0f32;
+    for &f0 in &[55.0f32, 110.0, 220.0, 440.0, 880.0, 1174.0, 1568.0] {
+        let mut b = Blown::new(1);
+        let p = BlownParams {
+            f0,
+            pressure: 0.6,
+            noise: 0.05,
+            bright: 0.5,
+            gate: true,
+            sr,
+        };
+        let mut x = vec![0.0f32; 48000];
+        for chunk in x.chunks_mut(64) {
+            b.render(&p, chunk);
+        }
+        for (label, a, bb) in [
+            ("early", 16384usize, 32768usize),
+            ("late", 24000usize, 40384usize),
+        ] {
+            let s2 = filmsynth_engine::util::magnitude_spectrum(&x[a..bb]);
+            let k = (1..s2.len() - 1)
+                .max_by(|&i, &j| {
+                    s2[i]
+                        .partial_cmp(&s2[j])
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                })
+                .unwrap_or(1);
+            let d = s2[k - 1] - 2.0 * s2[k] + s2[k + 1];
+            let off = if d.abs() > 1e-12 {
+                0.5 * (s2[k - 1] - s2[k + 1]) / d
+            } else {
+                0.0
+            };
+            let f = (k as f64 + off) * sr as f64 / (bb - a) as f64;
+            let h = (f / f0 as f64).round().max(1.0);
+            let c = 1200.0 * ((f / h) / f0 as f64).log2();
+            println!("W-blow f0 {f0:.0} {label}: partial {f:.1}Hz h={h:.0} cents {c:+.1}");
+            worst_c = worst_c.max(c.abs() as f32);
+        }
+        let rms = |s: &[f32]| (s.iter().map(|v| v * v).sum::<f32>() / s.len() as f32).sqrt();
+        let sustain = rms(&x[40800..48000]) / rms(&x[14400..21600]).max(1e-9);
+        let peak = x.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+        let quarters: Vec<f32> = (0..4)
+            .map(|q| rms(&x[q * 12000..(q + 1) * 12000]))
+            .collect();
+        println!(
+            "W-blow f0 {f0:.0} sustain {sustain:.2} peak {peak:.2} quarters {:?}",
+            quarters
+        );
+        assert!(peak > 0.03, "blown too quiet at {f0}: {peak}");
+        if f0 >= 110.0 {
+            let settled = quarters[3] / quarters[1].max(1e-9);
+            assert!(
+                (0.7..=1.3).contains(&settled),
+                "blown settled sustain {settled} at {f0} (quarters {:?})",
+                quarters
+            );
+        }
+    }
+    println!("W-blow worst |cents| {worst_c:.1}");
+    // Baseline: tube died above ~1.1 kHz (1174/1568 Hz silent after 0.25 s).
+    // After reflection 0.95->0.99 (+ cubic reads): worst 4.5c, all sustain.
+    assert!(worst_c < 15.0, "blown pitch worst {worst_c}c");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

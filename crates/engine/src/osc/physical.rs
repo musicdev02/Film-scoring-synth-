@@ -289,9 +289,17 @@ impl Blown {
             let bp = self.breath * (1.0 + p.noise * 0.5 * self.rng.bipolar());
             let a = self.buf[(self.w.wrapping_sub(di + 1)) & BLOW_MASK];
             let b = self.buf[(self.w.wrapping_sub(di + 2)) & BLOW_MASK];
-            let last = a + (b - a) * fr;
+            // Cubic Hermite read (Iteration 69): linear interpolation loss per
+            // recirculation starved the loop at short (high-pitch) delays —
+            // the tube died above ~1.1 kHz. Cubic keeps loop gain at HF.
+            let ym = self.buf[(self.w.wrapping_sub(di)) & BLOW_MASK];
+            let y2 = self.buf[(self.w.wrapping_sub(di + 3)) & BLOW_MASK];
+            let c1 = 0.5 * (b - ym);
+            let c2 = ym - 2.5 * a + 2.0 * b - 0.5 * y2;
+            let c3 = 0.5 * (y2 - ym) + 1.5 * (a - b);
+            let last = ((c3 * fr + c2) * fr + c1) * fr + a;
             self.lp = flush((1.0 - pole) * last + pole * self.lp);
-            let diff = -0.95 * self.lp - bp;
+            let diff = -0.99 * self.lp - bp;
             let reed = (0.7 + slope * diff).clamp(-1.0, 1.0);
             let x = bp + diff * reed;
             self.buf[self.w & BLOW_MASK] = fast_tanh(x);
