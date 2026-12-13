@@ -2,6 +2,7 @@
 
 mod analyze;
 mod args;
+mod audit;
 mod bench;
 mod demo;
 mod midi;
@@ -50,6 +51,9 @@ COMMANDS:
                    (--global or --layer to restrict)
   demos          List built-in demo cues
   analyze FILE   Peak/RMS/centroid/clipping/silence report for a WAV (--check)
+  audit          Render every factory preset through one standardised phrase and
+                   print comparable metrics as CSV (--out FILE.csv --sr HZ
+                   --preset NAME --check); progress goes to stderr
   bench          CPU benchmark (--voices 64 --seconds 8 --preset NAME, or --all)
   play           Realtime audio + MIDI (needs: cargo build --release --features realtime)
 ";
@@ -508,6 +512,7 @@ fn run() -> Result<(), String> {
             Ok(())
         }
         "analyze" => cmd_analyze(&args),
+        "audit" => audit::main(&args),
         "bench" => bench::main(&args),
         #[cfg(feature = "realtime")]
         "play" => realtime::main(&args),

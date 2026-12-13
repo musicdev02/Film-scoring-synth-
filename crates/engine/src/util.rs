@@ -56,11 +56,20 @@ pub fn smoothstep(x: f32) -> f32 {
 /// `x(27+x²)/(27+9x²)` clamped at ±3 had a max error of 0.024 vs true tanh
 /// (not the claimed ~2e-3) and a hard flat knee beyond ±3, so hot signals
 /// were clipped into a fixed shape instead of a progressively softer asymptote.
-/// The correctly-rounded libm tanh costs measurably little at these rates
-/// (verified with `filmsynth bench`); accuracy wins in every drive path.
+/// Iterating with libm `tanh` was accurate but too slow in per-voice drive
+/// paths (`bench`: ~+25-35% on the heavy patch), so this is a Padé [7/6]
+/// approximant (coefficients derived exactly from the tanh series):
+/// max error 4e-6 on [0, 3.5], ~1e-4 at the ±5 clamp where the true
+/// derivative is already <2e-4, for a handful of multiplies and one divide.
 #[inline(always)]
 pub fn fast_tanh(x: f32) -> f32 {
-    x.clamp(-12.0, 12.0).tanh()
+    let x = x.clamp(-5.0, 5.0);
+    let x2 = x * x;
+    let x4 = x2 * x2;
+    let x6 = x4 * x2;
+    let num = x * (1.0 + (5.0 / 39.0) * x2 + (2.0 / 715.0) * x4 + (1.0 / 135135.0) * x6);
+    let den = 1.0 + (6.0 / 13.0) * x2 + (10.0 / 429.0) * x4 + (4.0 / 19305.0) * x6;
+    num / den
 }
 
 /// sin(2*pi*p) with a 9th order odd polynomial (error < 4e-6).

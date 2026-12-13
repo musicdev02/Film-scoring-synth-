@@ -14,6 +14,14 @@ pub struct Stats {
     /// fraction of 100 ms windows quieter than -70 dBFS
     pub silent_fraction: f32,
     pub stereo_correlation: f32,
+    /// peak-to-RMS ratio in dB
+    pub crest_db: f32,
+    /// spectral energy fractions (magnitude-weighted, loud windows):
+    /// sub <120 Hz, low 120-500 Hz, mid 500 Hz-4 kHz, high >4 kHz. Sums to ~1.
+    pub band_sub: f32,
+    pub band_low: f32,
+    pub band_mid: f32,
+    pub band_high: f32,
 }
 
 pub fn db(x: f32) -> f32 {
@@ -53,6 +61,7 @@ pub fn analyze(l: &[f32], r: &[f32], sr: f32) -> Stats {
     let mono: Vec<f32> = (0..n).map(|i| 0.5 * (l[i] + r[i])).collect();
     let win = 8192;
     let (mut csum, mut cw) = (0.0f64, 0.0f64);
+    let (mut bsub, mut blow, mut bmid, mut bhigh) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
     let mut pos = 0;
     while pos + win <= n {
         let seg = &mono[pos..pos + win];
@@ -61,8 +70,18 @@ pub fn analyze(l: &[f32], r: &[f32], sr: f32) -> Stats {
             let sp = magnitude_spectrum(seg);
             let (mut num, mut den) = (0.0f64, 0.0f64);
             for (k, m) in sp.iter().enumerate() {
-                num += k as f64 * sr as f64 / win as f64 * m;
+                let f = k as f64 * sr as f64 / win as f64;
+                num += f * m;
                 den += m;
+                if f < 120.0 {
+                    bsub += m * wrms;
+                } else if f < 500.0 {
+                    blow += m * wrms;
+                } else if f < 4000.0 {
+                    bmid += m * wrms;
+                } else {
+                    bhigh += m * wrms;
+                }
             }
             if den > 0.0 {
                 csum += num / den * wrms;
@@ -71,6 +90,7 @@ pub fn analyze(l: &[f32], r: &[f32], sr: f32) -> Stats {
         }
         pos += win;
     }
+    let btot = bsub + blow + bmid + bhigh;
     let w100 = (sr * 0.1) as usize;
     let (mut quiet, mut windows) = (0usize, 0usize);
     let mut p = 0;
@@ -105,22 +125,39 @@ pub fn analyze(l: &[f32], r: &[f32], sr: f32) -> Stats {
         } else {
             0.0
         },
+        crest_db: if rms > 1.0e-9 {
+            20.0 * (peak / rms).log10()
+        } else {
+            0.0
+        },
+        band_sub: if btot > 0.0 { (bsub / btot) as f32 } else { 0.0 },
+        band_low: if btot > 0.0 { (blow / btot) as f32 } else { 0.0 },
+        band_mid: if btot > 0.0 { (bmid / btot) as f32 } else { 0.0 },
+        band_high: if btot > 0.0 { (bhigh / btot) as f32 } else { 0.0 },
     }
 }
 
 impl Stats {
     pub fn print(&self, label: &str) {
         println!(
-            "{label}: {:.2}s  peak {:.1} dBFS  rms {:.1} dBFS  centroid {:.0} Hz  dc {:+.5}  corr {:+.2}  silent {:.0}%  clipped {}  non-finite {}",
+            "{label}: {:.2}s  peak {:.1} dBFS  rms {:.1} dBFS  crest {:.1} dB  centroid {:.0} Hz  dc {:+.5}  corr {:+.2}  silent {:.0}%  clipped {}  non-finite {}",
             self.seconds,
             db(self.peak),
             db(self.rms),
+            self.crest_db,
             self.centroid_hz,
             self.dc,
             self.stereo_correlation,
             self.silent_fraction * 100.0,
             self.clipped,
             self.non_finite
+        );
+        println!(
+            "  bands: sub {:.0}%  low {:.0}%  mid {:.0}%  high {:.0}%",
+            self.band_sub * 100.0,
+            self.band_low * 100.0,
+            self.band_mid * 100.0,
+            self.band_high * 100.0
         );
     }
 
@@ -158,6 +195,9 @@ mod tests {
         assert!((s.rms - 0.3536).abs() < 0.002);
         assert!((s.centroid_hz - 1000.0).abs() < 60.0, "{}", s.centroid_hz);
         assert!((s.stereo_correlation - 1.0).abs() < 1e-3);
+        assert!(s.band_mid > 0.9, "1 kHz sine bands: {}", s.band_mid);
+        assert!((s.band_sub + s.band_low + s.band_mid + s.band_high - 1.0).abs() < 0.01);
+        assert!((s.crest_db - 3.01).abs() < 0.1, "sine crest {}", s.crest_db);
         assert!(s.problems().is_empty());
         let z = vec![0.0; 48000];
         assert!(!analyze(&z, &z, sr).problems().is_empty());
