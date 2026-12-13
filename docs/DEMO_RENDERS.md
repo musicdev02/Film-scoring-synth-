@@ -4,8 +4,9 @@ Rendered with `demos/render_demos.sh` (deterministic, `--check` on every file:
 no clipping, NaN, DC or silence problems). WAVs are git-ignored (`demos/out/`);
 this table is the committed record of the render at master `b6ac727`+ (Iteration 49
 re-render; vs Iteration 27 numbers all RMS within 0.3 dB, peaks within 2.2 dB).
-Re-verified at Iteration 100: all four cues re-rendered `--check` clean and
-match the table below to rounding.
+Re-verified at Iteration 100 and again at Iteration 150: all four cues
+re-rendered `--check` clean; Iteration 150 numbers match this table within
+0.2 dB peak / 20 Hz centroid (saturator 4x oversampling + half-band changes).
 All numbers below are `filmsynth analyze` output on the rendered WAVs —
 headless measurements, not listening impressions.
 

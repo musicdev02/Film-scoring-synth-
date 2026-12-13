@@ -4576,10 +4576,10 @@ fn allpass_chain_magnitude() {
         let mut ap = AllpassChain::default();
         ap.set(1000.0, 0.0, sr);
         let n = 24000usize;
-        let mut x: Vec<f32> = (0..n)
+        let x: Vec<f32> = (0..n)
             .map(|i| (2.0 * std::f32::consts::PI * f * i as f32 / sr).sin() * 0.25)
             .collect();
-        let mut y: Vec<f32> = x.iter().map(|v| ap.tick(*v)).collect();
+        let y: Vec<f32> = x.iter().map(|v| ap.tick(*v)).collect();
         let seg = &y[12000..];
         let rms = (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt();
         20.0 * (rms as f64 / (0.25 / std::f64::consts::SQRT_2)).log10()
