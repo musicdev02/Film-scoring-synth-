@@ -125,5 +125,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 14 | 08 | ADSR release `(1-x)^2` starts at slope −2/r: kink at note-off from flat sustain (click on short releases, e.g. percussive patches) | Max |Δ²level| across the sustain→release boundary (r=0.2 s, s=0.8) = **1.67e-4/sample** | Release shaped as `from·(1−seg_shape_p(x, 2·pw(−curve)))`: zero slope at note-off and at tail end; curve direction preserved (curve>0 faster, curve<0 lingers); ends exactly at r | Kink **<1e-6/sample** (>100× lower); `attack_and_release_timing` behaviour test and modulation unit tests pass | **Accepted** — guard test `adsr_release_kink` |
 
-Next queue: Phase-02 noise spectrum check; Phase-06 Karplus pitch check;
-Phase-16 batch 2. Full regression at 50.
+| 15 | 02 | Check pink/brown noise slopes after Iter-1 channel split (shared-state interleave would have shifted effective pole frequencies) | Log-log spectral regression 500 Hz–8 kHz, averaged Hann spectra | Measured measured slopes (no code change proposed) | Pink **−2.85 dB/oct** (target −3.01), brown **−5.89** (target −6.0): both generators correct per channel; residual pink deviation is 0.16 dB/oct (inaudible tilt, coefficient retuning would be overfitting to the measurement window) | **No code change** — guard test `noise_spectral_slopes` |
+
+Next queue: Phase-06 Karplus pitch check; Phase-16 batch 2. Full regression at 50.

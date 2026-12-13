@@ -69,6 +69,49 @@ fn noise_render(kind: u8) -> (Vec<f32>, Vec<f32>) {
     (l, r)
 }
 
+/// Spectral slope of the pink/brown generators (log-log regression, 500 Hz-8 kHz,
+/// averaged Hann spectra). Targets: pink -3.01 dB/oct, brown -6 dB/oct above its
+/// ~150 Hz corner. Wrong filtering (e.g. the pre-Iter-1 shared-state interleave)
+/// shifts these measurably.
+#[test]
+fn noise_spectral_slopes() {
+    use filmsynth_engine::osc::noise::Noise;
+    let sr = 48000.0f64;
+    let slope = |kind: u8| -> f64 {
+        let mut n = Noise::new(7);
+        let x: Vec<f32> = (0..262144).map(|_| n.tick(kind)).collect();
+        // average magnitude spectra of 8 Hann windows of 32768
+        let win = 32768usize;
+        let mut acc = vec![0.0f64; win / 2 + 1];
+        for s in 0..8 {
+            let sp = filmsynth_engine::util::magnitude_spectrum(&x[s * win..(s + 1) * win]);
+            for (i, v) in sp.iter().enumerate() {
+                acc[i] += v;
+            }
+        }
+        // linear regression of dB(mag) vs log2(f)
+        let (mut sx, mut sy, mut sxx, mut sxy, mut cnt) = (0.0, 0.0, 0.0, 0.0, 0.0);
+        for (k, m) in acc.iter().enumerate().skip(1) {
+            let f = k as f64 * sr / win as f64;
+            if f < 500.0 || f > 8000.0 {
+                continue;
+            }
+            let (lx, ly) = (f.log2(), (20.0 * m.log10()).max(-200.0));
+            sx += lx;
+            sy += ly;
+            sxx += lx * lx;
+            sxy += lx * ly;
+            cnt += 1.0;
+        }
+        (cnt * sxy - sx * sy) / (cnt * sxx - sx * sx)
+    };
+    let pink = slope(1);
+    let brown = slope(2);
+    println!("W-noise slopes: pink {pink:.2} dB/oct (target -3.01), brown {brown:.2} (target -6)");
+    assert!((pink + 3.01).abs() < 0.75, "pink slope {pink}");
+    assert!((brown + 6.0).abs() < 0.75, "brown slope {brown}");
+}
+
 /// MultiEnv (6-stage) segments were linear: slope kinks at every stage boundary
 /// (it usually drives filter cutoff, so kinks become zipper ticks). Metric:
 /// max |second difference| of the level per sample over a fast zigzag program.
