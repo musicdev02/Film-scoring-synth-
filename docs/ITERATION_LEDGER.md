@@ -98,6 +98,14 @@ cinematic generators (riser/impact/boom/braam/whoosh/sub-drop/glitch/reverse).
 | Iteration | Phase | Weakness / hypothesis | Baseline | Experiment | Result | Verdict |
 |-----------|-------|------------------------|----------|------------|--------|---------|
 | 0 | 01 | Full-repo audit (above) | commit `8df983b` | Code audit of all signal paths; inventory of 44 presets / ~18.6k LOC | 8 candidate weaknesses W1–W8 recorded with planned measurements | Audit complete; fixes sequenced by measurement |
+| 1 | 01 | W1: stereo pink/brown noise shares one filter state between L/R (`osc/analog.rs`) | Pink L/R corr **+0.820** (independent generators should be ≈0) | One `Noise` per channel in `AnalogOsc`, independently seeded/reseeded | Pink corr **+0.035**, brown **+0.026**; spectral slope per channel now correct by construction | **Accepted** — guard test `stereo_pink_and_brown_noise_are_independent` |
+| 2 | 01/03 | W2: `fast_tanh` rational approx error and flat clamp at ±3 (`util.rs`) | Max error **0.0235** vs true tanh (claimed ~2e-3) | Correctly-rounded libm `tanh` (clamped ±12) in all drive paths | Max error **0.00000**; all 82 lib tests pass; CPU checked with `bench` in Iter 6 | **Accepted** — guard test `fast_tanh_matches_true_tanh` |
+| 3 | 01/03 | W3: driven SVF waveshapes at base rate, no oversampling (`filter/mod.rs`) | Worst alias **−24.6 dB** (sine sweep 970 Hz–5.9 kHz, coherent FFT) | 2× oversample driven SVF exactly like the ladder. Sub-experiment: cascaded 4× | 2× → **−52.1 dB** worst. 4× → −49.9 dB (worse: stopband-limited) | 2× **accepted**, 4× **rejected** (recorded) — guard `driven_svf_alias_floor` |
+| 4 | 03 | W3 continued: 21-tap Blackman half-band caps all oversampled stages ≈−52 dB | −52.1 dB worst (Iter 3) | 33-tap Kaiser β=9 half-band (unit DC gain, Bessel I0 window; latency 10→16, dry-delay compensated in saturator via `LATENCY` const) | Worst **−56.1 dB**; 2968 Hz improved −60.7→−64.5 dB; existing half-band passband test passes | **Accepted** (Phase-03 seed pulled forward on evidence) |
+| 5 | 03 | W4 hypothesis: diode saturator asymmetry creates DC / lopsided peaks (`fx/dist.rs`) | Sine ×3.0 amp through diode mode, drive 0.8 | Measured end-to-end (internal DC tracker + tone LP included) | DC **−0.00000**, peaks +0.329/−0.333 — hypothesis **rejected at operating levels**; asymmetry is intentional even-order character | **No code change** — guard test `diode_saturation_dc_and_asymptote` retained |
 
-Next: run baseline test suite + standardised preset renders (W6/W7 harness),
-then fix W1 (stereo noise) and W2/W3 (saturation/oversampling) with before/after metrics.
+Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth-cli` —
+82 unit + 20 behaviour + preset/smoke tests all passing (pre-change).
+
+Next: Iter 6 = W7 audit harness (`filmsynth audit`, band energies + crest in `analyze`),
+then Iter 7 = W6 preset loudness calibration against that harness.

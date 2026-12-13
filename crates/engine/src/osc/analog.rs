@@ -34,7 +34,10 @@ pub struct AnalogOsc {
     ph1: [f32; MAX_UNI],
     ph2: [f32; MAX_UNI],
     sub_ph: f32,
-    noise: Noise,
+    /// One noise generator per channel: pink/brown are stateful filters, so a single
+    /// shared instance ticked alternately for L/R interleaves the two channels through
+    /// the same poles (wrong slope, L/R correlation ~+0.8 measured in Phase 01).
+    noise: [Noise; 2],
 }
 
 #[inline(always)]
@@ -74,7 +77,7 @@ impl AnalogOsc {
             ph1: [0.0; MAX_UNI],
             ph2: [0.0; MAX_UNI],
             sub_ph: 0.0,
-            noise: Noise::new(seed),
+            noise: [Noise::new(seed), Noise::new(seed ^ 0x9E37_79B9_7F4A_7C15)],
         }
     }
 
@@ -84,7 +87,8 @@ impl AnalogOsc {
             self.ph2[i] = rng.next_f32() * phase_rand;
         }
         self.sub_ph = 0.0;
-        self.noise.reseed(rng.next_u32() as u64);
+        self.noise[0].reseed(rng.next_u32() as u64);
+        self.noise[1].reseed(rng.next_u32() as u64);
     }
 
     /// Render `n` samples into `out_l`/`out_r` (overwriting).
@@ -148,9 +152,8 @@ impl AnalogOsc {
         if p.noise > 0.0 {
             let g = p.noise * 0.5;
             for i in 0..n {
-                let w = self.noise.tick(p.noise_kind) * g;
-                out_l[i] += w;
-                out_r[i] += self.noise.tick(p.noise_kind) * g;
+                out_l[i] += self.noise[0].tick(p.noise_kind) * g;
+                out_r[i] += self.noise[1].tick(p.noise_kind) * g;
             }
         }
     }

@@ -366,15 +366,32 @@ impl Biquad {
     }
 }
 
-const HB_C: usize = 10;
+const HB_C: usize = 16;
 const HB_N: usize = 2 * HB_C + 1;
 
+/// Modified Bessel function I0 (power series; used only at construction time).
+fn bessel_i0(x: f32) -> f32 {
+    let y = (x * x) * 0.25;
+    let (mut term, mut sum) = (1.0f32, 1.0f32);
+    for k in 1..24usize {
+        term *= y / ((k * k) as f32);
+        sum += term;
+    }
+    sum
+}
+
 fn halfband_taps() -> [f32; HB_N] {
+    // Phase-03 seed (from Phase-01 W3): the old 21-tap Blackman half-band capped every
+    // oversampled stage at ~-52 dB alias (Blackman sidelobes ~-58 dB). A 33-tap
+    // Kaiser (beta=9, ~-90 dB stopband design) trades a little latency/compute in
+    // driven stages for a much lower imaging floor. Taps normalised to unit DC gain.
+    let beta = 9.0f32;
+    let i0b = bessel_i0(beta);
     let mut h = [0.0f32; HB_N];
     for (i, t) in h.iter_mut().enumerate() {
         let n = i as i32 - HB_C as i32;
-        let w = 0.42 - 0.5 * (2.0 * PI * i as f32 / (HB_N - 1) as f32).cos()
-            + 0.08 * (4.0 * PI * i as f32 / (HB_N - 1) as f32).cos();
+        let r = n as f32 / HB_C as f32;
+        let w = bessel_i0(beta * (1.0 - r * r).max(0.0).sqrt()) / i0b;
         let v = if n == 0 {
             0.5
         } else if n % 2 == 0 {
@@ -384,10 +401,14 @@ fn halfband_taps() -> [f32; HB_N] {
         };
         *t = v * w;
     }
+    let sum: f32 = h.iter().sum();
+    if sum.abs() > 1.0e-6 {
+        h.iter_mut().for_each(|t| *t /= sum);
+    }
     h
 }
 
-/// 2x oversampler built from a windowed-sinc half-band FIR (latency: 10 samples at base rate).
+/// 2x oversampler built from a windowed-sinc half-band FIR (latency: HB_C samples at base rate).
 #[derive(Clone, Debug)]
 pub struct Oversampler2x {
     taps: [f32; HB_N],
@@ -404,7 +425,7 @@ impl Default for Oversampler2x {
 }
 
 impl Oversampler2x {
-    pub const LATENCY: usize = 10;
+    pub const LATENCY: usize = HB_C;
 
     pub fn new() -> Self {
         Oversampler2x {
@@ -508,7 +529,18 @@ impl VoiceFilter {
         self.drive = drive;
         self.use_os = drive > 0.12;
         match ty {
-            1..=5 => self.svf.set(cutoff, res, sr),
+            1..=5 => {
+                // Phase-01 W3: driven SVF ran its tanh at base rate and aliased at
+                // -24.6 dB worst-case (5.9 kHz sine). Oversample the driven stage at
+                // 2x like the ladder. (A cascaded 4x experiment measured worse,
+                // -49.9 vs -52.1 dB: the half-band stopband, not fold frequency,
+                // sets this floor. Rejected; see ledger.)
+                if self.use_os {
+                    self.svf.set(cutoff, res, sr * 2.0)
+                } else {
+                    self.svf.set(cutoff, res, sr)
+                }
+            }
             6..=8 => {
                 if self.use_os {
                     self.ladder.set(cutoff, res, drive, sr * 2.0)
@@ -529,7 +561,13 @@ impl VoiceFilter {
             0 => {}
             1..=5 => {
                 let mode = self.ty - 1;
-                if drive > 0.0 {
+                if self.use_os {
+                    let g = 1.0 + drive * 3.0;
+                    let svf = &mut self.svf;
+                    for x in buf.iter_mut() {
+                        *x = self.os.process(*x, |s| svf.tick(fast_tanh(s * g) / g.sqrt(), mode));
+                    }
+                } else if drive > 0.0 {
                     let g = 1.0 + drive * 3.0;
                     for x in buf.iter_mut() {
                         *x = self.svf.tick(fast_tanh(*x * g) / g.sqrt(), mode);

@@ -50,12 +50,17 @@ pub fn smoothstep(x: f32) -> f32 {
     x * x * (3.0 - 2.0 * x)
 }
 
-/// Rational tanh approximation, accurate to ~2e-3, bounded to [-1, 1].
+/// Tanh for saturation stages, bounded to [-1, 1].
+///
+/// Phase-01 measurement (W2): the previous rational approximation
+/// `x(27+x²)/(27+9x²)` clamped at ±3 had a max error of 0.024 vs true tanh
+/// (not the claimed ~2e-3) and a hard flat knee beyond ±3, so hot signals
+/// were clipped into a fixed shape instead of a progressively softer asymptote.
+/// The correctly-rounded libm tanh costs measurably little at these rates
+/// (verified with `filmsynth bench`); accuracy wins in every drive path.
 #[inline(always)]
 pub fn fast_tanh(x: f32) -> f32 {
-    let x = x.clamp(-3.0, 3.0);
-    let x2 = x * x;
-    x * (27.0 + x2) / (27.0 + 9.0 * x2)
+    x.clamp(-12.0, 12.0).tanh()
 }
 
 /// sin(2*pi*p) with a 9th order odd polynomial (error < 4e-6).

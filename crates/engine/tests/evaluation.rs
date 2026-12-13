@@ -1,0 +1,141 @@
+//! Phase-01 evaluation measurements (see docs/ITERATION_LEDGER.md).
+//! Each test prints its metric with `--nocapture` and asserts the target property,
+//! so a failure records the baseline before a fix and guards it afterwards.
+
+use filmsynth_engine::filter::VoiceFilter;
+use filmsynth_engine::fx::dist::{SatParams, Saturator};
+use filmsynth_engine::osc::analog::{AnalogOsc, AnalogParams};
+use filmsynth_engine::util::{magnitude_spectrum_rect, fast_tanh, Rng};
+
+fn corr(l: &[f32], r: &[f32]) -> f64 {
+    let (mut sl, mut sr, mut slr, mut el, mut er) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
+    for (a, b) in l.iter().zip(r.iter()) {
+        sl += *a as f64;
+        sr += *b as f64;
+        slr += *a as f64 * *b as f64;
+        el += (*a as f64).powi(2);
+        er += (*b as f64).powi(2);
+    }
+    let n = l.len() as f64;
+    let cov = slr - sl * sr / n;
+    cov / (((el - sl * sl / n) * (er - sr * sr / n)).sqrt())
+}
+
+/// Fraction of spectral energy not at harmonic bins of f0 = k*sr/n (coherent, rect window).
+fn alias_ratio(x: &[f32], k: usize) -> f64 {
+    let spec = magnitude_spectrum_rect(x);
+    let (mut harm, mut other) = (0.0, 0.0);
+    for (b, m) in spec.iter().enumerate().skip(1) {
+        let e = m * m;
+        if b % k == 0 {
+            harm += e;
+        } else {
+            other += e;
+        }
+    }
+    other / (harm + other)
+}
+
+fn noise_render(kind: u8) -> (Vec<f32>, Vec<f32>) {
+    let mut o = AnalogOsc::new(1);
+    let mut rng = Rng::new(3);
+    o.reset(&mut rng, 0.0);
+    let p = AnalogParams {
+        f1: 110.0,
+        f2: 110.0,
+        wave1: 0,
+        wave2: 0,
+        pw: 0.5,
+        level1: 0.0,
+        level2: 0.0,
+        sub: 0.0,
+        sub_square: false,
+        sub_oct: 0,
+        noise: 1.0,
+        noise_kind: kind,
+        uni: 1,
+        detune_cents: 0.0,
+        spread: 0.0,
+        sr: 48000.0,
+    };
+    let (mut l, mut r) = (Vec::new(), Vec::new());
+    let (mut bl, mut br) = ([0.0f32; 64], [0.0f32; 64]);
+    while l.len() < 96000 {
+        o.render(&p, &mut bl, &mut br);
+        l.extend_from_slice(&bl);
+        r.extend_from_slice(&br);
+    }
+    (l, r)
+}
+
+#[test]
+fn stereo_pink_and_brown_noise_are_independent() {
+    for (kind, name) in [(1u8, "pink"), (2, "brown")] {
+        let (l, r) = noise_render(kind);
+        let c = corr(&l[4800..], &r[4800..]);
+        println!("W1 {name} noise L/R correlation = {c:+.3}");
+        assert!(c.abs() < 0.15, "{name} noise L/R corr {c:+.3} (shared state?)");
+    }
+}
+
+#[test]
+fn fast_tanh_matches_true_tanh() {
+    let mut worst = 0.0f32;
+    for i in -600..=600 {
+        let x = i as f32 * 0.01;
+        worst = worst.max((fast_tanh(x) - x.tanh()).abs());
+    }
+    println!("W2 fast_tanh max error vs true tanh = {worst:.5}");
+    assert!(worst < 1e-3, "fast_tanh error {worst}");
+}
+
+#[test]
+fn driven_svf_alias_floor() {
+    let sr = 48000.0;
+    let n = 16384usize;
+    // sine input: every non-harmonic bin in the output is created by the drive
+    // waveshaper aliasing at base rate (the sine itself has no alias products).
+    // Sweep: worst case over fundamentals is the guard.
+    let mut worst = f64::NEG_INFINITY;
+    for k in [331usize, 1013, 1301, 2011] {
+        let f0 = k as f32 * sr / n as f32;
+        let mut x: Vec<f32> = (0..n + 4096)
+            .map(|i| (2.0 * std::f32::consts::PI * f0 * i as f32 / sr).sin() * 0.9)
+            .collect();
+        let mut vf = VoiceFilter::default();
+        vf.set(1, 18000.0, 0.0, 0.8, 0.0, 0.0, sr); // svf_lp, wide open so products pass
+        for c in x.chunks_mut(64) {
+            vf.process(c);
+        }
+        let db = 10.0 * alias_ratio(&x[4096..], k).log10();
+        println!("W3 driven SVF alias sine {f0:.0} Hz = {db:.1} dB");
+        worst = worst.max(db);
+    }
+    // Baseline was -24.6 dB. 2x oversampling reached -52.1 dB with the old 21-tap
+    // Blackman half-band; a cascaded 4x measured worse (-49.9 dB, rejected). The
+    // 33-tap Kaiser half-band (Phase-03 seed) reaches -56.1 dB worst-case.
+    assert!(worst < -54.0, "worst driven SVF alias {worst} dB");
+}
+
+#[test]
+fn diode_saturation_dc_and_asymptote() {
+    let sr = 48000.0;
+    let n = 48000usize;
+    let x: Vec<f32> = (0..n)
+        .map(|i| (2.0 * std::f32::consts::PI * 440.0 * i as f32 / sr).sin() * 3.0)
+        .collect();
+    let (mut s, mut l, mut r) = (Saturator::new(sr), x.clone(), x.clone());
+    s.process(
+        &SatParams { drive: 0.8, mode: 4, tone: 1.0, mix: 1.0, out_db: 0.0 },
+        &mut l,
+        &mut r,
+    );
+    let tail = &l[n / 2..];
+    let dc: f32 = tail.iter().sum::<f32>() / tail.len() as f32;
+    let (pos, neg): (f32, f32) = tail
+        .iter()
+        .fold((0.0f32, 0.0f32), |(p, nn), v| (p.max(*v), nn.min(*v)));
+    println!("W4 diode mode: DC {dc:+.5}, peak +{pos:.3} / {neg:.3}");
+    assert!(dc.abs() < 0.01, "diode DC {dc}");
+    assert!((pos + neg).abs() < 0.15 * pos.max(-neg), "asymptotes +{pos}/{neg}");
+}
