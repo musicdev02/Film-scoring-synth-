@@ -3831,6 +3831,54 @@ fn classic_mip_continuity() {
     }
 }
 
+/// Delay modulation law (Phase 11): md = mod_depth*3ms*sin(2pi*0.7*t) added
+/// to the 250 ms echo time. Impulse echoes (from t=1.25 s, after the 150 ms
+/// slew settles) must track 12000 + 144*sin(2pi*0.7*t_echo) within 6 samples.
+#[test]
+fn delay_modulation_law() {
+    use filmsynth_engine::fx::delay::{DelayParams, StereoDelay};
+    let sr = 48000.0f32;
+    let mut d = StereoDelay::new(sr);
+    let p = DelayParams {
+        time_ms: 250.0,
+        feedback: 0.5,
+        mode: 0,
+        damp_hz: 18000.0,
+        hp_hz: 20.0,
+        modulation: 1.0,
+        sat: 0.0,
+    };
+    let n = 200000usize;
+    let (mut il, mut ir) = (vec![0.0f32; n], vec![0.0f32; n]);
+    let imp_times: Vec<usize> = (0..8).map(|k| 60000 + k * 12000).collect();
+    for &t in &imp_times {
+        il[t] = 1.0;
+        ir[t] = 1.0;
+    }
+    let (mut ol, mut or) = (vec![0.0f32; n], vec![0.0f32; n]);
+    for c in (0..n).step_by(64) {
+        let e = (c + 64).min(n);
+        d.process(&p, &il[c..e], &ir[c..e], &mut ol[c..e], &mut or[c..e]);
+    }
+    for &t in &imp_times {
+        let t_echo = (t + 12000) as f64 / sr as f64;
+        let expect = 12000.0 + 144.0 * (2.0 * std::f64::consts::PI * 0.7 * t_echo).sin();
+        let (mut bi, mut bv) = (0usize, 0.0f32);
+        for i in t + 11500..t + 12500 {
+            if ol[i].abs() > bv {
+                bv = ol[i].abs();
+                bi = i;
+            }
+        }
+        let meas = (bi - t) as f64;
+        println!(
+            "W-dlymod t={:.2}s echo {meas:.0} (expect {expect:.1})",
+            t as f64 / sr as f64
+        );
+        assert!((meas - expect).abs() <= 6.0, "echo {meas} vs {expect}");
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

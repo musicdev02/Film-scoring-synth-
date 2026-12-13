@@ -353,4 +353,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 128 | 16 | Continued breadth past 300: no dune-sea-eleven/kiln-thirteen/sub-fuzz-thirteen/titan-fourteen/fissure-fourteen/altitude-sixteen/viola-solo-fifteen/tom-sixteen/temple-bell-sixteen/perimeter-seventeen/deep-current-sixteen/blockbuster-twenty-one timbres | 465 factory presets | 12 presets: Dune Sea Eleven Pad, Kiln Thirteen Drone, Sub Fuzz Thirteen Bass, Titan Fourteen Braam, Fissure Fourteen Impact, Altitude Sixteen Riser, Viola Solo Fifteen, Tom Sixteen Percussion, Temple Bell Sixteen, Perimeter Seventeen Tension, Deep Current Sixteen, Blockbuster Twenty-One | All render `--check` clean; categories verified from exported JSON; `validate --all` (477) clean; library **465 → 477** | **Accepted** — Phase 16 batch 36 |
 
-Next queue: iterations 129–149 toward the checkpoint-150 gate (477/300 presets).
+| 129 | 11 | Delay modulation law unverified (modulated read delay = time + mod_depth·3 ms·sin(0.7 Hz·t); rate/depth errors would detune the chorus-like wobble rate) | Impulse echoes at 8 phases (after slew settle): measured echo offset vs 12000+144·sin(2π·0.7·t_echo) | Measured (no code change proposed) | Tracks within **≤5 samples** across the ±144-sample excursion (residual +4 bias from read-time vs impulse-time phase) | **No code change** — guard test `delay_modulation_law` |
+
+Next queue: iterations 130–149 toward the checkpoint-150 gate (477/300 presets).
