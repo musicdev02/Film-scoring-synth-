@@ -759,7 +759,6 @@ fn reverb_freeze_drift() {
         width: 1.0,
     };
     let mut rv = Reverb::new(sr);
-    let n = 48000 * 30usize;
     let mut seed = 12345u64;
     let mut next = move || {
         seed ^= seed << 13;
