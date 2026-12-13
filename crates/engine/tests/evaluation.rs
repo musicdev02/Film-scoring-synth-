@@ -1376,6 +1376,47 @@ fn additive_high_pitch_alias() {
     assert!(peak < 1.0, "additive peak {peak}");
 }
 
+/// Saturator makeup law: RMS of a constant sine vs drive (mode tape).
+/// Compensation is 1/sqrt(g), g=1+14·drive — loudness should stay within a
+/// few dB across the drive range so automation doesn't jump level.
+#[test]
+fn saturator_makeup_law() {
+    use filmsynth_engine::fx::dist::{SatParams, Saturator};
+    let sr = 48000.0f32;
+    let rms_at = |drive: f32, mode: usize| -> f32 {
+        let mut s = Saturator::new(sr);
+        let n = 48000usize;
+        let mut l: Vec<f32> = (0..n)
+            .map(|i| 0.5 * (2.0 * std::f32::consts::PI * 440.0 * i as f32 / sr).sin())
+            .collect();
+        let mut r = l.clone();
+        s.process(
+            &SatParams {
+                drive,
+                mode,
+                tone: 1.0,
+                mix: 1.0,
+                out_db: 0.0,
+            },
+            &mut l,
+            &mut r,
+        );
+        let seg = &l[24000..];
+        (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt()
+    };
+    let base = rms_at(0.0, 0).max(1e-9);
+    for mode in [0usize, 1, 4] {
+        for &drive in &[0.0f32, 0.25, 0.5, 0.75, 1.0] {
+            let db = 20.0 * (rms_at(drive, mode) / base).log10();
+            println!("W-sat mode {mode} drive {drive:.2}: RMS {db:+.1} dB re drive0");
+            assert!(
+                db.abs() < 9.0,
+                "saturator makeup mode {mode} drive {drive}: {db} dB"
+            );
+        }
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
