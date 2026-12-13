@@ -4513,6 +4513,57 @@ fn karplus_pick_notches() {
     assert!(s4 < 0.5 * s4c, "pos0.25 h4 notch weak: {s4} vs {s4c}");
 }
 
+/// Glitch slice probability law (Phase 13): each 0.25-beat slice at 120 bpm
+/// (6000 samples) is gated on with prob 0.8; off slices render exact silence.
+/// Over 16 s (128 slices) the silent-slice fraction must sit near 20%.
+#[test]
+fn glitch_slice_probability() {
+    use filmsynth_engine::gen::{Cine, CineParams, KIND_GLITCH};
+    let sr = 48000.0f32;
+    let mut c = Cine::new(7);
+    let p = CineParams {
+        kind: KIND_GLITCH,
+        len: 16.0,
+        tone: 0.5,
+        noise: 0.5,
+        span: 48.0,
+        curve: 0.5,
+        slice_beats: 0.25,
+        bpm: 120.0,
+        drive: 0.2,
+        width: 0.8,
+        f0: 220.0,
+        velocity: 1.0,
+        sr,
+    };
+    c.start(p, 11);
+    let n = 768000usize;
+    let mut x = vec![0.0f32; n];
+    let (mut l, mut r) = (vec![0.0f32; 64], vec![0.0f32; 64]);
+    let mut pos = 0;
+    while pos < x.len() {
+        c.render(&mut l, &mut r);
+        x[pos..pos + 64].copy_from_slice(&l);
+        pos += 64;
+    }
+    let slice = 6000usize;
+    let mut silent = 0usize;
+    let mut total = 0usize;
+    for s in x.chunks_exact(slice) {
+        total += 1;
+        let rms = (s.iter().map(|v| v * v).sum::<f32>() / s.len() as f32).sqrt();
+        if rms < 1e-6 {
+            silent += 1;
+        }
+    }
+    let frac = silent as f64 / total as f64;
+    println!(
+        "W-glitch silent slices {silent}/{total} = {:.1}% (expect ~20%)",
+        frac * 100.0
+    );
+    assert!((0.10..=0.32).contains(&frac), "silent fraction {frac}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
