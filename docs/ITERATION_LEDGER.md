@@ -207,4 +207,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 55 | 16 | Continued breadth toward 300: no golden-hour/harbor/tracker/castle/iceberg/jetstream/solo-cello/taiko-solo/singing-bowl/nightmare/black-sand/heist timbres | 188 factory presets | 12 presets: Golden Hour Pad, Harbor Drone, Tracker Bass (transposed pulse steps), Castle Braam, Iceberg Impact, Jetstream Riser, Solo Cello, Taiko Solo, Singing Bowl Bell, Nightmare Tension, Black Sand, Heist Score. One `p.set`/`p.choose` compile error caught and fixed pre-commit | All render `--check` clean; 2 gains tuned (Jetstream −34.4→−25.8 RMS, Tracker −30.3→−24.7 dBFS); `validate --all` (200) clean; library **188 → 200** | **Accepted** — Phase 16 batch 13 |
 
-Next queue: iterations 56–59, then checkpoint 100 approach.
+| 56 | 13 | Whoosh sweep law suspected dull: nz_cut caps at 2000 Hz for span 48st by formula | Spectral centroid at u≈0.15/0.5/0.85 of a 4 s whoosh (span 48) | Measured (no code change proposed) | Centroids **4055 → 5359 → 4092 Hz**: BP-noise centroid sits well above nominal centre (broad Q≈0.7 skirt), sweep +32% to midpoint — bright and musical as-is; raising the cap would push toward hiss | **No code change** — guard test `whoosh_sweep_extent` |
+
+Next queue: iterations 57–59, then checkpoint 100 approach.

@@ -1125,6 +1125,60 @@ fn long_pad_stability() {
     assert!(dc.abs() < 0.002, "pad DC {dc}");
 }
 
+/// Whoosh sweep: bandpass centre law nz_cut = 250·2^(span_oct·0.5·sin(πu))·2
+/// caps at 2000 Hz for span=48st — measure spectral centroid at u≈0.15/0.5/0.85
+/// of a 4 s whoosh (span 48) to see the actual sweep extent.
+#[test]
+fn whoosh_sweep_extent() {
+    use filmsynth_engine::gen::{Cine, CineParams, KIND_WHOOSH};
+    let sr = 48000.0f32;
+    let mut c = Cine::new(1);
+    let p = CineParams {
+        kind: KIND_WHOOSH,
+        len: 4.0,
+        tone: 0.5,
+        noise: 1.0,
+        span: 48.0,
+        curve: 0.5,
+        slice_beats: 0.25,
+        bpm: 120.0,
+        drive: 0.3,
+        width: 0.8,
+        f0: 110.0,
+        velocity: 1.0,
+        sr,
+    };
+    c.start(p, 99);
+    let mut x = vec![0.0f32; 192000];
+    let (mut l, mut r) = (vec![0.0f32; 64], vec![0.0f32; 64]);
+    let mut pos = 0;
+    while pos < x.len() {
+        c.render(&mut l, &mut r);
+        x[pos..pos + 64].copy_from_slice(&l);
+        pos += 64;
+    }
+    let centroid = |seg: &[f32]| -> f32 {
+        let sp = filmsynth_engine::util::magnitude_spectrum(seg);
+        let (mut num, mut den) = (0.0f64, 0.0f64);
+        for (k, m) in sp.iter().enumerate() {
+            num += k as f64 * sr as f64 / seg.len() as f64 * m;
+            den += m;
+        }
+        (num / den.max(1e-18)) as f32
+    };
+    let (c_early, c_mid, c_late) = (
+        centroid(&x[24000..40384]),
+        centroid(&x[88000..104384]),
+        centroid(&x[152000..168384]),
+    );
+    println!("W-whoosh centroids early {c_early:.0} mid {c_mid:.0} late {c_late:.0} Hz (span48)");
+    // Measured: 4055 -> 5359 -> 4092 Hz. The BP-noise centroid sits well above
+    // the nominal 2 kHz centre cap (broad Q~0.7 skirt), so the whoosh is
+    // bright and sweeps +32% to midpoint. Guard the sweep, no DSP change.
+    assert!(c_mid > 3000.0, "whoosh mid centroid {c_mid}");
+    assert!(c_mid > c_early * 1.2, "whoosh sweep {c_early} -> {c_mid}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
