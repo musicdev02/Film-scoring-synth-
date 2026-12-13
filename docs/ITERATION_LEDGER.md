@@ -421,4 +421,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 162 | 11 | Delay feedback damping law unverified (damp_hz one-pole in the fb path should progressively dull repeats; a wiring error would leave echoes bright or double-filtered) | Echo2/echo1 diff-energy ratio at damp 800 vs 18000 Hz (fb 0.6, settled slew) | Measured (no code change proposed) | **0.002 vs 0.146** (73× duller at 800 Hz) — damping law as designed | **No code change** — guard test `delay_damp_brightness` |
 
-Next queue: iterations 163–199 toward the checkpoint-200 gate (573/300 presets).
+| 163 | 05 | FM carrier power law unverified (long-assumed constant-power FM — actually ratio-1 phase modulation biases dwell time: mean-square = ½(1−J₂(2β)), deviating up to +13% power at β=π) | Stack FM RMS at mod level 0/0.25/0.5/1.0 vs Bessel mean-square prediction | Measured (no code change proposed) | RMS **0.7071/0.8025/0.7688/0.7486** matches ½(1−J₂(2β)) prediction **to 4 decimals** at all levels (initial constant-power premise was falsified by the measurement and corrected) | **No code change** — guard test `fm_meansquare_law` |
+
+Next queue: Phase-16 batch 45; iterations 164–199 toward checkpoint 200.

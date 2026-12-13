@@ -5215,6 +5215,54 @@ fn delay_damp_brightness() {
     );
 }
 
+/// FM mean-square law (Phase 05): ratio-1 phase modulation gives
+/// E[sin^2(theta+beta*sin theta)] = 0.5*(1-J2(2*beta)), beta=4*pi*lvl —
+/// NOT constant power (the phase-velocity distribution biases dwell time).
+/// RMS at lvl 0/0.25/0.5/1.0 must match the Bessel prediction within 2%.
+#[test]
+fn fm_meansquare_law() {
+    use filmsynth_engine::osc::fm::{FmOsc, FmParams};
+    fn bessel_j2(x: f64) -> f64 {
+        // series for J2: term0=(x/2)^2/2!, recur -(x/2)^2/(m*(m+2))
+        let mut term = (x / 2.0).powi(2) / 2.0;
+        let mut sum = term;
+        for m in 1..60 {
+            term *= -(x / 2.0) * (x / 2.0) / (m as f64 * (m as f64 + 2.0));
+            sum += term;
+        }
+        sum
+    }
+    let sr = 48000.0f32;
+    let rms_at = |lvl: f32| -> f64 {
+        let mut o = FmOsc::default();
+        o.reset();
+        let p = FmParams {
+            f0: 220.0,
+            ratios: [1.0, 1.0, 1.0, 1.0],
+            levels: [1.0, lvl, 0.0, 0.0],
+            dec: [10.0; 4],
+            sus: [1.0; 4],
+            algo: 0,
+            fb: 0.0,
+            sr,
+        };
+        let mut x = vec![0.0f32; 48000];
+        o.render(&p, &mut x);
+        let seg = &x[12000..];
+        (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt() as f64
+    };
+    for lvl in [0.0f32, 0.25, 0.5, 1.0] {
+        let beta = 4.0 * std::f64::consts::PI * lvl as f64;
+        let expect = (0.5 * (1.0 - bessel_j2(2.0 * beta))).sqrt();
+        let meas = rms_at(lvl);
+        println!("W-fmpower lvl {lvl}: rms {meas:.4} expect {expect:.4}");
+        assert!(
+            (meas / expect - 1.0).abs() < 0.02,
+            "lvl {lvl}: {meas} vs {expect}"
+        );
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
