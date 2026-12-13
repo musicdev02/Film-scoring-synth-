@@ -135,4 +135,7 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 19 | 09 | Default velocity response crushed dynamics: registry default `layer.vel_sens=0.5` floors vel_gain at 0.5, so a default layer had only ~6 dB from vel 2 to vel 127 (pp ≈ ff) — fatal for orchestral programming | Measured through full Synth (dry sine patch, default vel_sens): vel 8 = **−5.5 dB**, vel 2 = −5.9 dB re vel 127 | Registry default VelSens 0.5 → **0.95** (explicit per-layer values unchanged; formula untouched) | vel 8 now **−19.2 dB**, vel 2 −23.7 dB, vel 24 −12.8 dB; reference vel 100 shifts −1.0 dB by design. Factory spot-audit vs Iter-7 calibrated baseline: RMS drift ≤0.5 dB (Vast Strings −0.2, Sub Cinema −0.5, Braam Classic 0.0) | **Accepted** — guard test `velocity_dynamic_range`; params/behaviour velocity tests pass |
 
-Next queue: Phase 10 reverb early-field; Phase-16 batch 3. Full regression at 50.
+| 20 | 10 | Reverb spatial quality unverified by measurement (early/late balance, tail decorrelation) | Mono impulse → FDN reverb (decay 7 s): tail L/R corr and early(0–80 ms)/total energy | Measured before any change | Tail corr **−0.017** (excellent decorrelation), early energy share **31%** — both healthy; RT60 already covered by in-engine tests | **No code change** — guard test `reverb_tail_decorrelation` |
+
+Next queue: Phase-18 CPU outlier scan across all 68 presets; Phase-16 batch 3.
+Full regression at 50.

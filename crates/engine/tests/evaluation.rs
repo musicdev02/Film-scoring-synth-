@@ -232,6 +232,69 @@ fn velocity_dynamic_range() {
     );
 }
 
+/// Reverb tail stereo decorrelation + early/late balance from a mono impulse.
+/// A wide cinematic tail should decorrelate L/R strongly (low |corr|) while
+/// early energy (first 80 ms, ERs + diffusion build-up) stays audible.
+#[test]
+fn reverb_tail_decorrelation() {
+    use filmsynth_engine::fx::reverb::{Reverb, ReverbParams};
+    let sr = 48000.0f32;
+    let p = ReverbParams {
+        pre_ms: 10.0,
+        size: 0.7,
+        decay: 7.0,
+        damp: 0.5,
+        lowcut: 60.0,
+        diffusion: 0.7,
+        mod_depth: 0.3,
+        mod_rate: 0.4,
+        shimmer: 0.0,
+        freeze: false,
+        width: 1.0,
+    };
+    let mut rv = Reverb::new(sr);
+    let n = 144000usize;
+    let (mut l, mut r) = (vec![0.0f32; n], vec![0.0f32; n]);
+    let mut inp = vec![0.0f32; n];
+    inp[0] = 1.0;
+    for c in (0..n).step_by(64) {
+        let e = (c + 64).min(n);
+        rv.process(&p, &inp[c..e], &inp[c..e], &mut l[c..e], &mut r[c..e]);
+    }
+    fn seg<'a>(v: &'a [f32], a: usize, b: usize) -> &'a [f32] {
+        &v[a..b]
+    }
+    let corr = |a: &[f32], b: &[f32]| -> f64 {
+        let (mut sa, mut sb, mut sab, mut ea, mut eb) = (0.0, 0.0, 0.0, 0.0, 0.0);
+        for (x, y) in a.iter().zip(b.iter()) {
+            sa += *x as f64;
+            sb += *y as f64;
+            sab += *x as f64 * *y as f64;
+            ea += (*x as f64).powi(2);
+            eb += (*y as f64).powi(2);
+        }
+        let nn = a.len() as f64;
+        (sab - sa * sb / nn) / (((ea - sa * sa / nn) * (eb - sb * sb / nn)).sqrt())
+    };
+    let tail_corr = corr(seg(&l, 24000, 96000), seg(&r, 24000, 96000));
+    let energy = |v: &[f32], a: usize, b: usize| -> f64 {
+        v[a..b].iter().map(|x| (*x as f64).powi(2)).sum()
+    };
+    let early = energy(&l, 0, 3840) + energy(&r, 0, 3840);
+    let total = energy(&l, 0, n) + energy(&r, 0, n);
+    println!(
+        "W-reverb tail corr {tail_corr:+.3}, early(0-80ms)/total energy {:.3}",
+        early / total
+    );
+    // Measured: tail corr -0.017 (excellent decorrelation), early energy 31%.
+    assert!(tail_corr.abs() < 0.2, "reverb tail corr {tail_corr}");
+    assert!(
+        early / total > 0.05,
+        "early reflections too weak: {}",
+        early / total
+    );
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
