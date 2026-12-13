@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **target crossed — 393/300** (29 batches, latest = Iter 92; +1 orphan registered Iter 76) |
+| 16 | Create 300+ distinctive professional presets | **target crossed — 405/300** (30 batches, latest = Iter 96; +1 orphan registered Iter 76) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -287,4 +287,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 95 | 03 | Formant vowel calibration unverified (choir/braam presets lean on `f1.vowel`; table or ZDF SVF-BP tuning drift would shift every vowel) | White noise through formant bank at vowels 0/0.5/1/2/3, averaged spectra: F1 peak vs table (linear-Hz interp midpoint expects 600 Hz) | Measured (no code change proposed) | F1 peaks **797/598/401/340/437 Hz** vs 800/600/400/350/450 — max error **3.0%**, typically 0.4% | **No code change** — guard test `formant_vowel_peaks` |
 
-Next queue: iterations 96–99 toward the checkpoint-100 regression gate (393/300 presets).
+| 96 | 16 | Continued breadth past 300: no dune-sea-five/kiln-seven/sub-fuzz-seven/titan-eight/fissure-eight/altitude-ten/viola-solo-nine/tom-ten/temple-bell-ten/perimeter-eleven/deep-current-ten/blockbuster-fifteen timbres | 393 factory presets | 12 presets: Dune Sea Five Pad, Kiln Seven Drone, Sub Fuzz Seven Bass, Titan Eight Braam, Fissure Eight Impact, Altitude Ten Riser, Viola Solo Nine, Tom Ten Percussion, Temple Bell Ten, Perimeter Eleven Tension, Deep Current Ten, Blockbuster Fifteen. (Generator substring trap `Ten`→`Eleven` mangled the display name and category to "Elevension" — caught by render lookup + JSON category scan, corrected pre-commit; note the category whitelist in `validate` did not flag it, factory tests now rely on category scan) | All render `--check` clean; gains inherited tuned; `validate --all` (405) clean; library **393 → 405** | **Accepted** — Phase 16 batch 30 |
+
+Next queue: iterations 97–99 toward the checkpoint-100 regression gate (405/300 presets).
