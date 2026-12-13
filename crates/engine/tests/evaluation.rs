@@ -3062,6 +3062,69 @@ fn saturator_mode_alias_floors() {
     }
 }
 
+/// Compressor release law (Phase 11): the linear-domain peak envelope
+/// decays with tau = release_ms after the signal drops. After a settled
+/// loud burst (thr -20, ratio 4), gain reduction falls linearly in dB at
+/// slope*8.686/tau dB/s — fit it for release 50/500 ms and compare tau.
+#[test]
+fn compressor_release_law() {
+    use filmsynth_engine::fx::dynamics::{CompParams, Compressor};
+    let sr = 48000.0f32;
+    for release_ms in [50.0f32, 500.0] {
+        let p = CompParams {
+            threshold_db: -20.0,
+            ratio: 4.0,
+            attack_ms: 10.0,
+            release_ms,
+            makeup_db: 0.0,
+            mix: 1.0,
+            knee_db: 0.0,
+        };
+        let mut c = Compressor::new(sr);
+        // 0.5 s loud burst, amp 0.9 @440Hz
+        let n_burst = 24000usize;
+        let mut l: Vec<f32> = (0..n_burst)
+            .map(|i| (2.0 * std::f32::consts::PI * 440.0 * i as f32 / sr).sin() * 0.9)
+            .collect();
+        let mut r = l.clone();
+        for ch in (0..n_burst).step_by(64) {
+            c.process(&p, &mut l[ch..ch + 64], &mut r[ch..ch + 64]);
+        }
+        let red0 = c.gain_reduction_db;
+        // silence: record GR every 5 ms for 2*release
+        let total_ms = (release_ms * 2.0) as usize;
+        let mut pts: Vec<(f64, f64)> = Vec::new();
+        let mut zl = vec![0.0f32; 240];
+        let mut zr = vec![0.0f32; 240];
+        for step in 0..total_ms / 5 {
+            c.process(&p, &mut zl, &mut zr);
+            pts.push(((step + 1) as f64 * 5.0, c.gain_reduction_db as f64));
+        }
+        // linear fit over red in [2, 12] dB
+        let fit: Vec<(f64, f64)> = pts
+            .into_iter()
+            .filter(|&(_, g)| g > 2.0 && g < 12.0)
+            .collect();
+        assert!(
+            fit.len() >= 4,
+            "release {release_ms}: too few fit pts ({})",
+            fit.len()
+        );
+        let n = fit.len() as f64;
+        let tm: f64 = fit.iter().map(|q| q.0).sum::<f64>() / n;
+        let gm: f64 = fit.iter().map(|q| q.1).sum::<f64>() / n;
+        let slope: f64 = fit.iter().map(|q| (q.0 - tm) * (q.1 - gm)).sum::<f64>()
+            / fit.iter().map(|q| (q.0 - tm).powi(2)).sum::<f64>();
+        // red slope (dB/ms) = -0.75 * 8.686 / tau_ms
+        let tau_est = -0.75 * 8.686 / slope;
+        println!("W-comp release {release_ms}ms: red0 {red0:.1}dB, fit slope {slope:.4} dB/ms -> tau {tau_est:.0}ms ({} pts)", fit.len());
+        assert!(
+            (tau_est / release_ms as f64 - 1.0).abs() < 0.18,
+            "release {release_ms}: tau {tau_est}"
+        );
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
