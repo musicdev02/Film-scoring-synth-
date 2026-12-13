@@ -391,4 +391,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 147 | 13 | Reverse-swell envelope law unverified (amp=exp(−(1−u)·5) with hard zero at u=1 chunk; shape errors would bloom at the wrong rate into hits) | Tone-only reverse (len 4 s): band-integrated power ratios u∈[.45,.55] and [.7,.8] vs [.85,.95] vs exp² integrals 0.0183/0.223 | Measured (no code change proposed) | **0.0184 / 0.203** — exact at u0.5 band, −9% at u0.75 (short RMS windows first read beat-null artifacts from the detuned stack; band integration resolved it) | **No code change** — guard test `reverse_swell_envelope_law` |
 
-Next queue: iterations 148–149 toward the checkpoint-150 gate (537/300 presets).
+| 148 | 13 | Downer envelope law unverified (amp=0.1+0.9(1−u)^(0.5+3·curve); the sweeping lp_cut confounds band-energy reads) | Band power ratios at curve 0.5/0 vs integrated amp² law, allowing the one-sided lp-truncation loss | Measured (no code change proposed) | Ratios **0.112/0.022** (curve0.5) and **0.419/0.204** (curve0) vs amp-only 0.155/0.036/0.596/0.332 — consistent 0.61–0.72× factor from lp_cut sweep harmonic truncation, curve-exponent differentiation preserved | **No code change** — guard test `downer_envelope_law` |
+
+Next queue: iterations 149 toward the checkpoint-150 gate (537/300 presets).

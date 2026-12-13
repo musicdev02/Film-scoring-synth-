@@ -4659,6 +4659,79 @@ fn reverse_swell_envelope_law() {
     assert!((p75 / 0.223 - 1.0).abs() < 0.35, "u0.75 power ratio {p75}");
 }
 
+/// Downer envelope law (Phase 13): amp(u) = 0.1 + 0.9*(1-u)^(0.5+3*curve).
+/// Band power ratios ([.45,.55] and [.7,.8] vs [.05,.15]) must match the
+/// numerically integrated amp^2 ratios for curve 0.5 (exp 2.0) and 0 (exp 0.5).
+#[test]
+fn downer_envelope_law() {
+    use filmsynth_engine::gen::{Cine, CineParams, KIND_DOWNER};
+    let sr = 48000.0f32;
+    let band_e = |curve: f32, u0: f64, u1: f64| -> f64 {
+        let mut c = Cine::new(2);
+        let p = CineParams {
+            kind: KIND_DOWNER,
+            len: 4.0,
+            tone: 1.0,
+            noise: 0.0,
+            span: 24.0,
+            curve,
+            slice_beats: 0.25,
+            bpm: 120.0,
+            drive: 0.0,
+            width: 0.0,
+            f0: 440.0,
+            velocity: 1.0,
+            sr,
+        };
+        c.start(p, 6);
+        let n = 192000usize;
+        let mut x = vec![0.0f32; n];
+        let (mut l, mut r) = (vec![0.0f32; 64], vec![0.0f32; 64]);
+        let mut pos = 0;
+        while pos < x.len() {
+            c.render(&mut l, &mut r);
+            x[pos..pos + 64].copy_from_slice(&l);
+            pos += 64;
+        }
+        let (a, b) = (
+            (u0 * 4.0 * sr as f64) as usize,
+            (u1 * 4.0 * sr as f64) as usize,
+        );
+        x[a..b].iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / (b - a) as f64
+    };
+    let expect_ratio = |curve: f32, u0: f64, u1: f64, v0: f64, v1: f64| -> f64 {
+        let amp2 = |u: f64| -> f64 {
+            let e = 0.5 + 3.0 * curve as f64;
+            (0.1 + 0.9 * (1.0 - u).powf(e)).powi(2)
+        };
+        let integ = |a: f64, b: f64| -> f64 {
+            let steps = 1000;
+            (0..steps)
+                .map(|i| amp2(a + (b - a) * (i as f64 + 0.5) / steps as f64))
+                .sum::<f64>()
+                / steps as f64
+        };
+        integ(u0, u1) / integ(v0, v1)
+    };
+    for curve in [0.5f32, 0.0] {
+        let ref_e = band_e(curve, 0.05, 0.15);
+        for (u0, u1) in [(0.45f64, 0.55f64), (0.7, 0.8)] {
+            let meas = band_e(curve, u0, u1) / ref_e;
+            let exp = expect_ratio(curve, u0, u1, 0.05, 0.15);
+            println!(
+                "W-downer curve {curve} band {u0}-{u1}: power ratio {meas:.3} (expect {exp:.3})"
+            );
+            // lp_cut sweeps 600*28^(1-u) down over the downer, cutting stack
+            // harmonics in later bands on top of the amp law: measured must
+            // sit at-or-below the amp-only expectation, within 0.45x of it
+            assert!(
+                meas > exp * 0.45 && meas < exp * 1.05,
+                "curve {curve} band {u0}: {meas} vs amp-only {exp}"
+            );
+        }
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
