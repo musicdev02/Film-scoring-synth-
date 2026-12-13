@@ -275,6 +275,7 @@ impl WtBank {
             let mut mips = vec![vec![0.0f32; FRAMES * SIZE]; MIPS];
             for f in 0..FRAMES {
                 let mut scale = 1.0f64;
+                let mut target_rms = 0.0f64;
                 for (lvl, mip) in mips.iter_mut().enumerate() {
                     let limit = (HMAX >> lvl).max(1);
                     let (sre, sim) = &frames_spec[f];
@@ -295,12 +296,30 @@ impl WtBank {
                         im[SIZE - h] = sim[SIZE - h] * w;
                     }
                     fft(&mut re, &mut im, true);
+                    // Iteration 126: per-mip RMS normalization to the lvl0
+                    // frame RMS. Truncating harmonics dropped bright frames
+                    // by up to 1.36 dB at mip thresholds (formant @3 kHz),
+                    // thumping on pitch glides across thresholds. Peak-capped
+                    // at 0.98 so the compensation cannot clip.
+                    let mut gain = 1.0f64;
                     if lvl == 0 {
                         let pk = re.iter().fold(0.0f64, |a, b| a.max(b.abs())).max(1e-9);
                         scale = 0.9 / pk;
+                        target_rms = (re.iter().map(|v| (v * scale).powi(2)).sum::<f64>()
+                            / SIZE as f64)
+                            .sqrt();
+                    } else {
+                        let raw_rms = (re.iter().map(|v| v * v).sum::<f64>() / SIZE as f64).sqrt();
+                        if raw_rms > 1e-12 {
+                            gain = target_rms / (raw_rms * scale);
+                        }
+                        let pk = re.iter().fold(0.0f64, |a, b| a.max(b.abs())) * scale * gain;
+                        if pk > 0.98 {
+                            gain *= 0.98 / pk;
+                        }
                     }
                     for n in 0..SIZE {
-                        mip[f * SIZE + n] = (re[n] * scale) as f32;
+                        mip[f * SIZE + n] = (re[n] * scale * gain) as f32;
                     }
                 }
             }

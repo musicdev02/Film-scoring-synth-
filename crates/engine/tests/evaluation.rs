@@ -3754,6 +3754,35 @@ fn flanger_modulation_law() {
     }
 }
 
+/// Wavetable mip-switch continuity (Phase 04): mip level halves the
+/// harmonic limit at f0 thresholds 24000/(512>>k). Rendering across a
+/// threshold must not jump in level (pitch glides crossing thresholds
+/// would thump): RMS ratio across 187.5/750/3000 Hz thresholds within
+/// 0.75 dB (harmonic truncation at 3000 predicts ~+0.3 dB below-threshold).
+#[test]
+fn wavetable_mip_continuity() {
+    use filmsynth_engine::osc::wavetable::WtOsc;
+    let sr = 48000.0f32;
+    let rms_at = |table: usize, f0: f32| -> f32 {
+        let mut o = WtOsc::new();
+        let (mut l, mut r) = (vec![0.0f32; 24000], vec![0.0f32; 24000]);
+        o.render(table, 0.3, f0, 1, 0.0, 0.0, sr, &mut l, &mut r);
+        let seg = &l[8000..];
+        (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt()
+    };
+    for table in [0usize, 2, 5] {
+        for th in [187.5f32, 750.0, 3000.0] {
+            let (below, above) = (rms_at(table, th * 0.98), rms_at(table, th * 1.02));
+            let db = 20.0 * (above / below).log10();
+            println!("W-wtmip table {table} thresh {th}: below {below:.4} above {above:.4} step {db:+.2} dB");
+            assert!(
+                db.abs() < 0.75,
+                "table {table} thresh {th} level step {db} dB"
+            );
+        }
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

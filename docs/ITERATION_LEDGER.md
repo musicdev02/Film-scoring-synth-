@@ -347,4 +347,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 125 | 16 | Continued breadth past 300: no dune-sea-ten/kiln-twelve/sub-fuzz-twelve/titan-thirteen/fissure-thirteen/altitude-fifteen/viola-solo-fourteen/tom-fifteen/temple-bell-fifteen/perimeter-sixteen/deep-current-fifteen/blockbuster-twenty timbres | 453 factory presets | 12 presets: Dune Sea Ten Pad, Kiln Twelve Drone, Sub Fuzz Twelve Bass, Titan Thirteen Braam, Fissure Thirteen Impact, Altitude Fifteen Riser, Viola Solo Fourteen, Tom Fifteen Percussion, Temple Bell Fifteen, Perimeter Sixteen Tension, Deep Current Fifteen, Blockbuster Twenty | All render `--check` clean; categories verified from exported JSON; `validate --all` (465) clean; library **453 → 465** | **Accepted** — Phase 16 batch 35 |
 
-Next queue: iterations 126–149 toward the checkpoint-150 gate (465/300 presets).
+| 126 | 04 | **Wavetable mip-switch level thumps**: truncating harmonics at mip thresholds dropped bright tables by up to **−1.36 dB** (formant @3 kHz threshold) — pitch glides/bends crossing thresholds stepped in loudness | RMS across mip thresholds (187.5/750/3000 Hz) for tables 0/2/5 before fix | Per-(table,mip,frame) RMS normalization to the lvl0 frame RMS in `WtBank::generate`, peak-capped at 0.98 | Steps now **≤0.07 dB** at all 9 probes (was −1.36 worst); morph-energy, sync-alias and wavetable unit tests pass | **Accepted** — guard test `wavetable_mip_continuity` |
+
+Next queue: iterations 127–149 toward the checkpoint-150 gate (465/300 presets).
