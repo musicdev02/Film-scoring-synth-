@@ -119,5 +119,7 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 11 | 08 | Default ADSR attack was linear: slope discontinuity (kink) where attack meets decay, an AM click transient on every note (`modulation/env.rs`) | Max |Δ²level| of the default-curve envelope (a=10 ms) = **0.002194/sample** at the peak | Generalized smoothstep attack `y=x^p/(x^p+(1-x)^p)` with `p=2·pw(−curve)` (default curve 0 ⇒ p=2, zero slope at both ends; all p pass through (0.5, 0.5) so attack timing perception is unchanged; decay/release untouched) | Kink **0.000115/sample (19× lower)**; existing `attack_and_release_timing` behaviour test passes | **Accepted** — guard test `attack_peak_smoothness` |
 
+| 12 | 03 | W5 hypothesis: comb filter's fixed loop damping (k=0.85) rings uniformly bright forever (`filter/mod.rs::Comb`) | Impulse ring at fc=200 Hz, res=0.95: HF (>2 kHz) energy fraction **0.400** at 100–270 ms | Measured ring spectrum at 400–570 ms and 700 ms before changing anything | HF fraction **0.111** at 400–570 ms, **0.037** at 700 ms — the fixed one-pole still loses ~3%/pass at 4 kHz, so the tail darkens ~4–10× on its own. Hypothesis largely **rejected**; no factory preset uses the comb type, so no musical regression risk either way | **No code change** — guard test `comb_tail_darkens` |
+
 Next queue: Phase 02 analog character continued; more Phase-16 batches;
 Phase 08 continued (MultiEnv segment kinks, release slope). Full regression at 50.

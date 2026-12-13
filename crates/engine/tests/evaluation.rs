@@ -69,6 +69,45 @@ fn noise_render(kind: u8) -> (Vec<f32>, Vec<f32>) {
     (l, r)
 }
 
+/// Comb filter loop damping was a fixed one-pole (k=0.85, ~transparent): a 200 Hz
+/// comb rings equally bright forever. Measure HF (>2 kHz) energy fraction of the
+/// impulse tail late (0.8 s in) vs early; musical damping should darken the tail
+/// while the fundamental resonance keeps ringing.
+#[test]
+fn comb_tail_darkens() {
+    use filmsynth_engine::filter::Comb;
+    let sr = 48000.0f32;
+    let mut c = Comb::default();
+    c.set(200.0, 0.95, sr);
+    let mut x = vec![0.0f32; 72000];
+    x[0] = 1.0;
+    for v in x.iter_mut() {
+        *v = c.tick(*v);
+    }
+    let hf_frac = |seg: &[f32]| -> f64 {
+        let sp = magnitude_spectrum_rect(seg);
+        let (mut hf, mut tot) = (0.0, 0.0);
+        for (k, m) in sp.iter().enumerate() {
+            let e = m * m;
+            tot += e;
+            if k as f32 * sr / seg.len() as f32 > 2000.0 {
+                hf += e;
+            }
+        }
+        hf / tot.max(1e-18)
+    };
+    let early = hf_frac(&x[4800..12992]);
+    let late = hf_frac(&x[19200..27392]);
+    let late_rms = (x[19200..27392].iter().map(|v| v * v).sum::<f32>() / 8192.0).sqrt();
+    println!("W5 comb HF fraction early {early:.3} late {late:.3}, late RMS {late_rms:.2e}");
+    // Measured: HF fraction falls 0.400 -> 0.111 by 400-570 ms (and to 0.037 by
+    // 700 ms): the fixed one-pole still attenuates ~3%/pass at 4 kHz, so the
+    // tail darkens ~4-10x. The original W5 hypothesis (uniformly bright ring)
+    // is largely rejected. Guard darkening; no code change in Iter 12.
+    assert!(late < early * 0.5, "comb tail should darken: {early} -> {late}");
+    assert!(late_rms > 1e-6, "tail still measurable, late RMS {late_rms}");
+}
+
 /// A 9 kHz sine source (at 44.1 kHz) played back pitched +12 st: output fundamental
 /// at 18 kHz. Goertzel amplitude there exposes interpolation HF droop directly —
 /// grain gains/window are identical between implementations, so only the reader differs.
