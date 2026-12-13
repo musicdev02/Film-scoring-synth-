@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **target crossed — 465/300** (35 batches, latest = Iter 125; +1 orphan registered Iter 76) |
+| 16 | Create 300+ distinctive professional presets | **target crossed — 477/300** (36 batches, latest = Iter 128; +1 orphan registered Iter 76) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -351,4 +351,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 127 | 02 | Classic analog-table mip steps (same truncation defect as Iter 126, half-octave steps): measured −0.61 dB saw @6 kHz threshold, −0.27 square, ≤0.05 triangle | AnalogOsc RMS across classic_level thresholds 375/1090/3000/6000 Hz for saw/square(pw0.3)/triangle | Per-level RMS normalization to lvl0 in `ClassicBank::build` (peak-capped 0.98), mirroring Iter 126 | Steps now **≤0.16 dB** all 12 probes; analog unit tests + sync-alias guard pass; Vast Strings audit drift −0.03 dB vs Iter-100 baseline | **Accepted** — guard test `classic_mip_continuity` |
 
-Next queue: Phase-16 batch 36; iterations 128–149 toward checkpoint 150.
+| 128 | 16 | Continued breadth past 300: no dune-sea-eleven/kiln-thirteen/sub-fuzz-thirteen/titan-fourteen/fissure-fourteen/altitude-sixteen/viola-solo-fifteen/tom-sixteen/temple-bell-sixteen/perimeter-seventeen/deep-current-sixteen/blockbuster-twenty-one timbres | 465 factory presets | 12 presets: Dune Sea Eleven Pad, Kiln Thirteen Drone, Sub Fuzz Thirteen Bass, Titan Fourteen Braam, Fissure Fourteen Impact, Altitude Sixteen Riser, Viola Solo Fifteen, Tom Sixteen Percussion, Temple Bell Sixteen, Perimeter Seventeen Tension, Deep Current Sixteen, Blockbuster Twenty-One | All render `--check` clean; categories verified from exported JSON; `validate --all` (477) clean; library **465 → 477** | **Accepted** — Phase 16 batch 36 |
+
+Next queue: iterations 129–149 toward the checkpoint-150 gate (477/300 presets).
