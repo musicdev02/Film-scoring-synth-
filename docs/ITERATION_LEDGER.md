@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | pending |
 | 14 | Emotional pads, drones and atmospheres | pending |
 | 15 | Rhythmic scoring, ostinatos and humanization | pending |
-| 16 | Create 300+ distinctive professional presets | **in progress — 140/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37) |
+| 16 | Create 300+ distinctive professional presets | **in progress — 152/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41) |
 | 17 | Orchestral integration and mix compatibility | pending |
 | 18 | Real-time optimization and plugin stability | pending |
 | 19 | Composer workflow and musical evaluation | pending |
@@ -177,5 +177,7 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 40 | 10 | Reverb freeze sagged: frozen tail lost **−4.4 dB over 28 s** (ratio 0.600) — cubic-interpolation reads at fractional modulated delays are lossy per recirculation, so HF energy decays every pass despite the 0.99995 freeze gain | 30 s frozen-tail test (excite 0.2 s, freeze from 1 s): RMS sec29/sec1 = 0.600 | Snap each FDN line's read delay to the nearest integer as freeze engages (`d·(1−fz) + round(d)·fz`; integer reads are exact/lossless, fz itself is the existing 50 ms ramp) | Ratio **0.969** (−0.27 dB over 28 s); in-engine reverb tests (RT60/freeze/shimmer) pass | **Accepted** — guard test `reverb_freeze_drift` |
 
-Next queue: iterations 41–49 DSP/preset work, then the iteration-50
+| 41 | 16 | No Iceland/didgeridoo/dub/trombone/cymbal/orchestral-riser/double-bass/castanet/hand-pan/air-raid/ocean/cyber timbres | 140 factory presets | 12 presets: Iceland Pad, Didgeridoo Drone, Dub Bass, Trombone Braam, Cymbal Crash, Orchestral Riser, Double Bass Solo, Castanet Percussion, Hand Pan, Air Raid Tension, Ocean Texture, Cyber Trailer (CC1 glitch+braam layers) | All render `--check` clean; 4 gains tuned (Castanet −40.2→−29.8 RMS, Didgeridoo −32.3→−25.4, Orchestral Riser −29.6→−24.4, Iceland −15.4→−17.0 dBFS); `validate --all` (152) clean; library **140 → 152** | **Accepted** — Phase 16 batch 9 |
+
+Next queue: iterations 42–49 DSP/preset work, then the iteration-50
 comprehensive regression checkpoint.
