@@ -2098,6 +2098,61 @@ fn phaser_block_rate_zipper() {
     );
 }
 
+/// Render determinism across fresh Synth instances (Phase 18): the same
+/// preset + note sequence rendered twice from cold state must be
+/// bit-identical (DAW bounce = audition). Uses the noisiest presets
+/// (granular Deep Current Eight, stack Blockbuster Thirteen).
+#[test]
+fn render_determinism_fresh_instances() {
+    use filmsynth_engine::preset::factory;
+    use filmsynth_engine::{Event, Synth, SynthConfig};
+    let render = |name: &str| -> Vec<f32> {
+        let p = factory::get(name).unwrap();
+        let mut s = Synth::new(SynthConfig {
+            sample_rate: 48000.0,
+            ..Default::default()
+        });
+        s.load_preset(&p);
+        s.schedule_at(
+            0,
+            Event::NoteOn {
+                ch: 0,
+                note: 48,
+                vel: 110,
+            },
+        );
+        s.schedule_at(
+            24000,
+            Event::NoteOn {
+                ch: 0,
+                note: 55,
+                vel: 100,
+            },
+        );
+        s.schedule_at(72000, Event::NoteOff { ch: 0, note: 48 });
+        let (mut l, mut r) = (vec![0.0f32; 144000], vec![0.0f32; 144000]);
+        for (a, b) in l.chunks_mut(512).zip(r.chunks_mut(512)) {
+            s.process(a, b);
+        }
+        l
+    };
+    for name in ["Deep Current Eight", "Blockbuster Thirteen"] {
+        let a = render(name);
+        let b = render(name);
+        let ndiff = a
+            .iter()
+            .zip(&b)
+            .filter(|(x, y)| x.to_bits() != y.to_bits())
+            .count();
+        let mx = a
+            .iter()
+            .zip(&b)
+            .fold(0.0f32, |m, (x, y)| m.max((x - y).abs()));
+        println!("W-determinism {name}: differing samples {ndiff}/144000 max diff {mx:.6}");
+        assert_eq!(ndiff, 0, "{name} fresh-instance renders differ (max {mx})");
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

@@ -277,4 +277,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 90 | 11 | Phaser coefficients held constant per 32-sample block while LFO sweeps ±2.5 octaves (chorus/flanger update per sample): at rate 10 Hz depth 1, fc steps ~7%/block | 440 Hz sine, chunk=32 (production) vs chunk=1 (continuous coefficients), 12 stages: difference RMS/max | Per-sample coefficient update inside `Phaser::process` (phase advance + exp2/tan per sample, per channel) | Chunk-size invariance now **exact** (diff 0.0, was **−24.4 dB RMS / max 0.214** pre-fix); modfx unit tests pass | **Accepted** — guard test `phaser_block_rate_zipper` |
 
-Next queue: iterations 91–99 toward the checkpoint-100 regression gate (381/300 presets).
+| 91 | 18 | Bounce determinism unverified: per-voice Rng seeds derive from config seed × voice counter, granular/noise/LFO-random paths could diverge between rides | Two noisiest presets (Deep Current Eight granular, Blockbuster Thirteen stack) rendered twice from fresh Synth instances, same note script: bit-compare all 144000 samples | Measured (no code change proposed) | **Bit-identical** both presets (0 differing samples, max diff 0.0) — cold bounce reproduces audition exactly | **No code change** — guard test `render_determinism_fresh_instances` |
+
+Next queue: Phase-16 batch 29; iterations 92–99 toward checkpoint 100.
