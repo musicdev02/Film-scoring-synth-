@@ -447,260 +447,270 @@ impl Voice {
         let [bl, br] = &mut self.buf;
         let (bl, br) = (&mut bl[..n], &mut br[..n]);
 
-        match mode {
-            0 => {
-                let ratio = |semi: f32, fine: f32| semi_to_ratio(semi + fine * 0.01);
-                let ap = AnalogParams {
-                    f1: freq * ratio(p(L::Semi1), p(L::Fine1)),
-                    f2: freq * ratio(p(L::Semi2), p(L::Fine2)),
-                    wave1: p(L::Wave1) as u8,
-                    wave2: p(L::Wave2) as u8,
-                    pw: p(L::Pw),
-                    level1: p(L::Level1),
-                    level2: p(L::Level2),
-                    sub: p(L::Sub),
-                    sub_square: p(L::SubWave) > 0.5,
-                    sub_oct: p(L::SubOct) as u8,
-                    noise: p(L::Noise),
-                    noise_kind: p(L::NoiseType) as u8,
-                    uni,
-                    detune_cents: p(L::Detune),
-                    spread: p(L::Spread),
-                    sr,
-                };
-                self.analog.render(&ap, bl, br);
-            }
-            1 => {
-                let f = freq * semi_to_ratio(p(L::WtFine) * 0.01);
-                self.wt.render(
-                    p(L::WtTable) as usize,
-                    p(L::WtPos),
-                    f,
-                    uni,
-                    p(L::Detune),
-                    p(L::Spread),
-                    sr,
-                    bl,
-                    br,
-                );
-                bl.iter_mut().zip(br.iter_mut()).for_each(|(a, b)| {
-                    *a *= 0.5;
-                    *b *= 0.5;
-                });
-            }
-            2 => {
-                let mut fp = FmParams {
-                    f0: freq * semi_to_ratio(p(L::FmDetune) * 0.01),
-                    ratios: [0.0; 4],
-                    levels: [0.0; 4],
-                    dec: [0.0; 4],
-                    sus: [0.0; 4],
-                    algo: p(L::FmAlgo) as usize,
-                    fb: p(L::FmFb),
-                    sr,
-                };
-                for i in 0..4 {
-                    fp.ratios[i] = pv[L::FmRatio1 as usize + i];
-                    fp.levels[i] = pv[L::FmLevel1 as usize + i];
-                    fp.dec[i] = pv[L::FmDec1 as usize + i];
-                    fp.sus[i] = pv[L::FmSus1 as usize + i];
-                }
-                self.fm.render(&fp, bl);
-                br.copy_from_slice(bl);
-                stereo = false;
-                bl.iter_mut().zip(br.iter_mut()).for_each(|(a, b)| {
-                    *a *= 0.6;
-                    *b *= 0.6;
-                });
-            }
-            3 => {
-                let ap = AddParams {
-                    f0: freq,
-                    partials: p(L::AddPartials) as usize,
-                    spectrum: p(L::AddSpectrum) as usize,
-                    tilt: p(L::AddTilt),
-                    odd: p(L::AddOdd),
-                    stretch: p(L::AddStretch),
-                    decay: p(L::AddDecay),
-                    time: p(L::AddTime),
-                    ripple: p(L::AddRipple),
-                    ripple_rate: p(L::AddRippleRate),
-                    ripple_size: p(L::AddRippleSize),
-                    sr,
-                };
-                self.add.render(&ap, bl);
-                br.copy_from_slice(bl);
-                stereo = false;
-            }
-            4 => {
-                let srcsel = p(L::GrSource) as usize;
-                let src: &[f32] = if srcsel == 4 && !lr.user_src.is_empty() {
-                    &lr.user_src
-                } else {
-                    builtin_source(srcsel.min(3))
-                };
-                let src_sr = if srcsel == 4 && !lr.user_src.is_empty() {
-                    lr.user_sr
-                } else {
-                    SOURCE_SR
-                };
-                let key_semi = 12.0 * (freq / 261.6256).log2() * p(L::GrKey);
-                let gp = GrainParams {
-                    pos: p(L::GrPos),
-                    pos_jit: p(L::GrPosJit),
-                    size_ms: p(L::GrSize),
-                    density: p(L::GrDensity),
-                    semi: p(L::GrPitch) + key_semi,
-                    semi_jit: p(L::GrPitchJit),
-                    spread: p(L::GrSpread),
-                    scan: p(L::GrScan),
-                    reverse: p(L::GrRev),
-                    sr,
-                    src_sr,
-                };
-                self.gran.render(&gp, src, bl, br);
-                bl.iter_mut().zip(br.iter_mut()).for_each(|(a, b)| {
-                    *a *= 1.6;
-                    *b *= 1.6;
-                });
-            }
-            5 => {
-                let sp = StringParams {
-                    f0: freq,
-                    decay: p(L::PhyDecay),
-                    damp: p(L::PhyDamp),
-                    bright: p(L::PhyBright),
-                    pos: p(L::PhyPos),
-                    velocity: vel_amp,
-                    sr,
-                };
-                if fresh {
-                    self.ks.pluck(&sp, &mut self.rng);
-                } else if (freq / self.last_freq - 1.0).abs() > 0.0005 {
-                    self.ks.set_pitch(&sp);
-                }
-                self.ks.render(bl);
-                br.copy_from_slice(bl);
-                stereo = false;
-                bl.iter_mut().zip(br.iter_mut()).for_each(|(a, b)| {
-                    *a *= 2.2;
-                    *b *= 2.2;
-                });
-            }
-            6 => {
-                let bp = BowParams {
-                    f0: freq,
-                    pressure: p(L::PhyPressure),
-                    speed: p(L::PhySpeed),
-                    pos: p(L::PhyPos).clamp(0.05, 0.5),
-                    bright: p(L::PhyBright),
-                    noise: p(L::PhyNoise),
-                    gate: self.gate,
-                    sr,
-                };
-                self.bow.render(&bp, bl);
-                br.copy_from_slice(bl);
-                stereo = false;
-            }
-            7 => {
-                let bp = BlownParams {
-                    f0: freq,
-                    pressure: p(L::PhyPressure),
-                    noise: p(L::PhyNoise),
-                    bright: p(L::PhyBright),
-                    gate: self.gate,
-                    sr,
-                };
-                self.blown.render(&bp, bl);
-                br.copy_from_slice(bl);
-                stereo = false;
-            }
-            8 => {
-                let mpar = ModalParams {
-                    f0: freq,
-                    set: p(L::MdSet) as usize,
-                    modes: p(L::MdModes) as usize,
-                    decay: p(L::PhyDecay),
-                    damp: p(L::PhyDamp),
-                    stretch: p(L::MdStretch),
-                    hardness: p(L::MdStrike),
-                    pos: p(L::PhyPos),
-                    bow: p(L::MdBow),
-                    velocity: vel_amp,
-                    sr,
-                };
-                if fresh {
-                    self.modal.strike(&mpar);
-                } else if (freq / self.last_freq - 1.0).abs() > 0.0005 {
-                    self.modal.set_pitch(&mpar);
-                }
-                self.modal.render(self.gate, bl, br);
-            }
-            _ => {
-                let beats = p(L::CineBeats);
-                let len = if p(L::CineSync) > 0.5 {
-                    beats * 60.0 / ctx.bpm.max(20.0)
-                } else {
-                    p(L::CineLen)
-                };
-                if fresh {
-                    let cp = CineParams {
-                        kind: p(L::CineKind) as usize,
-                        len,
-                        tone: p(L::CineTone),
-                        noise: p(L::CineNoise),
-                        span: p(L::CineSpan),
-                        curve: p(L::CineCurve),
-                        slice_beats: DIV_BEATS[(p(L::CineRate) as usize).clamp(1, 17)],
-                        bpm: ctx.bpm,
-                        drive: p(L::CineDrive),
-                        width: p(L::CineWidth),
-                        f0: freq,
-                        velocity: self.vel,
+        // Iteration 21: skip oscillator+filter rendering while the amp envelope
+        // is exactly silent (sustain-0 voices between decay end and retirement
+        // were burning full DSP for zero output — the dominant pulse-sequencer
+        // CPU cost, Alarm Cluster measured 118% of a core). Envelopes/LFOs have
+        // already advanced above; gains/lifetime below still run. The attack
+        // stage always renders (fresh-trigger excitation lives there), as do
+        // cinematic one-shots (stateful generators).
+        let silent_skip = amp_lvl < 1e-6 && self.amp.stage != Stage::Attack && mode != 9;
+        if !silent_skip {
+            match mode {
+                0 => {
+                    let ratio = |semi: f32, fine: f32| semi_to_ratio(semi + fine * 0.01);
+                    let ap = AnalogParams {
+                        f1: freq * ratio(p(L::Semi1), p(L::Fine1)),
+                        f2: freq * ratio(p(L::Semi2), p(L::Fine2)),
+                        wave1: p(L::Wave1) as u8,
+                        wave2: p(L::Wave2) as u8,
+                        pw: p(L::Pw),
+                        level1: p(L::Level1),
+                        level2: p(L::Level2),
+                        sub: p(L::Sub),
+                        sub_square: p(L::SubWave) > 0.5,
+                        sub_oct: p(L::SubOct) as u8,
+                        noise: p(L::Noise),
+                        noise_kind: p(L::NoiseType) as u8,
+                        uni,
+                        detune_cents: p(L::Detune),
+                        spread: p(L::Spread),
                         sr,
                     };
-                    self.cine.start(cp, self.rng.next_u32() as u64);
+                    self.analog.render(&ap, bl, br);
                 }
-                self.cine.render(bl, br);
-                if self.release_deferred && self.cine.finished {
-                    self.release_deferred = false;
-                    self.amp.note_off();
-                    self.e2.note_off();
-                    self.e3.note_off();
+                1 => {
+                    let f = freq * semi_to_ratio(p(L::WtFine) * 0.01);
+                    self.wt.render(
+                        p(L::WtTable) as usize,
+                        p(L::WtPos),
+                        f,
+                        uni,
+                        p(L::Detune),
+                        p(L::Spread),
+                        sr,
+                        bl,
+                        br,
+                    );
+                    bl.iter_mut().zip(br.iter_mut()).for_each(|(a, b)| {
+                        *a *= 0.5;
+                        *b *= 0.5;
+                    });
+                }
+                2 => {
+                    let mut fp = FmParams {
+                        f0: freq * semi_to_ratio(p(L::FmDetune) * 0.01),
+                        ratios: [0.0; 4],
+                        levels: [0.0; 4],
+                        dec: [0.0; 4],
+                        sus: [0.0; 4],
+                        algo: p(L::FmAlgo) as usize,
+                        fb: p(L::FmFb),
+                        sr,
+                    };
+                    for i in 0..4 {
+                        fp.ratios[i] = pv[L::FmRatio1 as usize + i];
+                        fp.levels[i] = pv[L::FmLevel1 as usize + i];
+                        fp.dec[i] = pv[L::FmDec1 as usize + i];
+                        fp.sus[i] = pv[L::FmSus1 as usize + i];
+                    }
+                    self.fm.render(&fp, bl);
+                    br.copy_from_slice(bl);
+                    stereo = false;
+                    bl.iter_mut().zip(br.iter_mut()).for_each(|(a, b)| {
+                        *a *= 0.6;
+                        *b *= 0.6;
+                    });
+                }
+                3 => {
+                    let ap = AddParams {
+                        f0: freq,
+                        partials: p(L::AddPartials) as usize,
+                        spectrum: p(L::AddSpectrum) as usize,
+                        tilt: p(L::AddTilt),
+                        odd: p(L::AddOdd),
+                        stretch: p(L::AddStretch),
+                        decay: p(L::AddDecay),
+                        time: p(L::AddTime),
+                        ripple: p(L::AddRipple),
+                        ripple_rate: p(L::AddRippleRate),
+                        ripple_size: p(L::AddRippleSize),
+                        sr,
+                    };
+                    self.add.render(&ap, bl);
+                    br.copy_from_slice(bl);
+                    stereo = false;
+                }
+                4 => {
+                    let srcsel = p(L::GrSource) as usize;
+                    let src: &[f32] = if srcsel == 4 && !lr.user_src.is_empty() {
+                        &lr.user_src
+                    } else {
+                        builtin_source(srcsel.min(3))
+                    };
+                    let src_sr = if srcsel == 4 && !lr.user_src.is_empty() {
+                        lr.user_sr
+                    } else {
+                        SOURCE_SR
+                    };
+                    let key_semi = 12.0 * (freq / 261.6256).log2() * p(L::GrKey);
+                    let gp = GrainParams {
+                        pos: p(L::GrPos),
+                        pos_jit: p(L::GrPosJit),
+                        size_ms: p(L::GrSize),
+                        density: p(L::GrDensity),
+                        semi: p(L::GrPitch) + key_semi,
+                        semi_jit: p(L::GrPitchJit),
+                        spread: p(L::GrSpread),
+                        scan: p(L::GrScan),
+                        reverse: p(L::GrRev),
+                        sr,
+                        src_sr,
+                    };
+                    self.gran.render(&gp, src, bl, br);
+                    bl.iter_mut().zip(br.iter_mut()).for_each(|(a, b)| {
+                        *a *= 1.6;
+                        *b *= 1.6;
+                    });
+                }
+                5 => {
+                    let sp = StringParams {
+                        f0: freq,
+                        decay: p(L::PhyDecay),
+                        damp: p(L::PhyDamp),
+                        bright: p(L::PhyBright),
+                        pos: p(L::PhyPos),
+                        velocity: vel_amp,
+                        sr,
+                    };
+                    if fresh {
+                        self.ks.pluck(&sp, &mut self.rng);
+                    } else if (freq / self.last_freq - 1.0).abs() > 0.0005 {
+                        self.ks.set_pitch(&sp);
+                    }
+                    self.ks.render(bl);
+                    br.copy_from_slice(bl);
+                    stereo = false;
+                    bl.iter_mut().zip(br.iter_mut()).for_each(|(a, b)| {
+                        *a *= 2.2;
+                        *b *= 2.2;
+                    });
+                }
+                6 => {
+                    let bp = BowParams {
+                        f0: freq,
+                        pressure: p(L::PhyPressure),
+                        speed: p(L::PhySpeed),
+                        pos: p(L::PhyPos).clamp(0.05, 0.5),
+                        bright: p(L::PhyBright),
+                        noise: p(L::PhyNoise),
+                        gate: self.gate,
+                        sr,
+                    };
+                    self.bow.render(&bp, bl);
+                    br.copy_from_slice(bl);
+                    stereo = false;
+                }
+                7 => {
+                    let bp = BlownParams {
+                        f0: freq,
+                        pressure: p(L::PhyPressure),
+                        noise: p(L::PhyNoise),
+                        bright: p(L::PhyBright),
+                        gate: self.gate,
+                        sr,
+                    };
+                    self.blown.render(&bp, bl);
+                    br.copy_from_slice(bl);
+                    stereo = false;
+                }
+                8 => {
+                    let mpar = ModalParams {
+                        f0: freq,
+                        set: p(L::MdSet) as usize,
+                        modes: p(L::MdModes) as usize,
+                        decay: p(L::PhyDecay),
+                        damp: p(L::PhyDamp),
+                        stretch: p(L::MdStretch),
+                        hardness: p(L::MdStrike),
+                        pos: p(L::PhyPos),
+                        bow: p(L::MdBow),
+                        velocity: vel_amp,
+                        sr,
+                    };
+                    if fresh {
+                        self.modal.strike(&mpar);
+                    } else if (freq / self.last_freq - 1.0).abs() > 0.0005 {
+                        self.modal.set_pitch(&mpar);
+                    }
+                    self.modal.render(self.gate, bl, br);
+                }
+                _ => {
+                    let beats = p(L::CineBeats);
+                    let len = if p(L::CineSync) > 0.5 {
+                        beats * 60.0 / ctx.bpm.max(20.0)
+                    } else {
+                        p(L::CineLen)
+                    };
+                    if fresh {
+                        let cp = CineParams {
+                            kind: p(L::CineKind) as usize,
+                            len,
+                            tone: p(L::CineTone),
+                            noise: p(L::CineNoise),
+                            span: p(L::CineSpan),
+                            curve: p(L::CineCurve),
+                            slice_beats: DIV_BEATS[(p(L::CineRate) as usize).clamp(1, 17)],
+                            bpm: ctx.bpm,
+                            drive: p(L::CineDrive),
+                            width: p(L::CineWidth),
+                            f0: freq,
+                            velocity: self.vel,
+                            sr,
+                        };
+                        self.cine.start(cp, self.rng.next_u32() as u64);
+                    }
+                    self.cine.render(bl, br);
+                    if self.release_deferred && self.cine.finished {
+                        self.release_deferred = false;
+                        self.amp.note_off();
+                        self.e2.note_off();
+                        self.e3.note_off();
+                    }
                 }
             }
-        }
-        self.cine_oneshot = mode == 9 && p(L::CineOneshot) > 0.5;
-        self.fresh = false;
-        self.last_freq = freq;
+            self.cine_oneshot = mode == 9 && p(L::CineOneshot) > 0.5;
+            self.fresh = false;
+            self.last_freq = freq;
 
-        // ---- filters ----
-        let key_oct = (self.note as f32 - 60.0) / 12.0;
-        let f1_oct =
-            e2 * p(L::F1EnvAmt) + key_oct * p(L::F1Key) + (self.vel - 0.5) * 2.0 * p(L::F1Vel);
-        let cutoff = (p(L::F1Cut) * f1_oct.exp2()).clamp(16.0, 20000.0);
-        let nch = if stereo { 2 } else { 1 };
-        let f1t = p(L::F1Type) as u8;
-        let f2t = p(L::F2Type) as u8;
-        let f2cut = (p(L::F2Cut) * (key_oct * p(L::F2Key)).exp2()).clamp(16.0, 20000.0);
-        for c in 0..nch {
-            self.filt[c].set(
-                f1t,
-                cutoff,
-                p(L::F1Res),
-                p(L::F1Drive),
-                p(L::F1Vowel),
-                p(L::F1Gender),
-                sr,
-            );
-            self.filt2[c].set(f2t, f2cut, p(L::F2Res), sr);
-            let b = &mut self.buf[c][..n];
-            self.filt[c].process(b);
-            self.filt2[c].process(b);
-        }
-        if !stereo {
-            let (a, b) = self.buf.split_at_mut(1);
-            b[0][..n].copy_from_slice(&a[0][..n]);
+            // ---- filters ----
+            let key_oct = (self.note as f32 - 60.0) / 12.0;
+            let f1_oct =
+                e2 * p(L::F1EnvAmt) + key_oct * p(L::F1Key) + (self.vel - 0.5) * 2.0 * p(L::F1Vel);
+            let cutoff = (p(L::F1Cut) * f1_oct.exp2()).clamp(16.0, 20000.0);
+            let nch = if stereo { 2 } else { 1 };
+            let f1t = p(L::F1Type) as u8;
+            let f2t = p(L::F2Type) as u8;
+            let f2cut = (p(L::F2Cut) * (key_oct * p(L::F2Key)).exp2()).clamp(16.0, 20000.0);
+            for c in 0..nch {
+                self.filt[c].set(
+                    f1t,
+                    cutoff,
+                    p(L::F1Res),
+                    p(L::F1Drive),
+                    p(L::F1Vowel),
+                    p(L::F1Gender),
+                    sr,
+                );
+                self.filt2[c].set(f2t, f2cut, p(L::F2Res), sr);
+                let b = &mut self.buf[c][..n];
+                self.filt[c].process(b);
+                self.filt2[c].process(b);
+            }
+            if !stereo {
+                let (a, b) = self.buf.split_at_mut(1);
+                b[0][..n].copy_from_slice(&a[0][..n]);
+            }
         }
 
         // ---- gains ----
@@ -772,6 +782,17 @@ impl Voice {
 
         // ---- lifetime ----
         if self.amp.stage == Stage::Idle {
+            self.active = false;
+        }
+        // Iteration 21b: a poly voice parked at sustain 0 is permanently silent
+        // (note-off only releases from 0); retire it immediately instead of
+        // rendering silence until the quiet timer fires. Mono/legato voices
+        // must stay alive for glides; cinematic one-shots keep their state.
+        if self.amp.stage == Stage::Sustain
+            && amp_lvl <= 1.0e-9
+            && p(L::VoiceMode) < 0.5
+            && mode != 9
+        {
             self.active = false;
         }
         if peak < 1.0e-6 && self.age > 0.1 && self.amp.stage != Stage::Attack {

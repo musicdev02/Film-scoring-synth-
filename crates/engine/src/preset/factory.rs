@@ -2345,7 +2345,7 @@ fn alarm_cluster() -> Preset {
         .set("f1.res", 0.4)
         .set("f1.drive", 0.4)
         .set("f1.env", 2.0);
-    pad_env(l, 0.01, 0.3, 0.0, 0.4);
+    pad_env(l, 0.01, 0.12, 0.0, 0.15); // decay+release fit inside the 0.234 s step (Iter 21 CPU fix)
     l.set("e2.a", 0.01)
         .set("e2.d", 0.25)
         .set("e2.s", 0.0)
@@ -2356,7 +2356,7 @@ fn alarm_cluster() -> Preset {
         .set("layer.transpose", -12.0)
         .set("layer.level", 0.7);
     s.choose("f1.type", "svf_lp").set("f1.cutoff", 250.0);
-    pad_env(s, 0.01, 0.3, 0.0, 0.4);
+    pad_env(s, 0.01, 0.12, 0.0, 0.15);
     macros(&mut p);
     p
 }
