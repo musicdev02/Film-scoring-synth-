@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **target crossed — 585/300** (45 batches, latest = Iter 164; +1 orphan registered Iter 76) |
+| 16 | Create 300+ distinctive professional presets | **target crossed — 597/300** (46 batches, latest = Iter 167; +1 orphan registered Iter 76) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -429,4 +429,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 166 | 03 | Saturator tone law unverified (post-shaper one-pole at 1500·12^tone — the tone control's actual cutoff mapping was never measured) | Relative 8 kHz-vs-1 kHz gain at tone 0/1, small-signal drive | Measured (no code change proposed) | **−12.7 dB** (tone0, theory −13.1) / **−0.5 dB** (tone1, theory −0.8) | **No code change** — guard test `saturator_tone_law` |
 
-Next queue: Phase-16 batch 46; iterations 167–199 toward checkpoint 200.
+| 167 | 16 | Continued breadth past 300: no dune-sea-twenty-one/kiln-twenty-three/sub-fuzz-twenty-three/titan-twenty-four/fissure-twenty-four/altitude-twenty-six/viola-solo-twenty-five/tom-twenty-six/temple-bell-twenty-six/perimeter-twenty-seven/deep-current-twenty-six/blockbuster-thirty-one timbres | 585 factory presets | 12 presets: Dune Sea Twenty-One Pad, Kiln Twenty-Three Drone, Sub Fuzz Twenty-Three Bass, Titan Twenty-Four Braam, Fissure Twenty-Four Impact, Altitude Twenty-Six Riser, Viola Solo Twenty-Five, Tom Twenty-Six Percussion, Temple Bell Twenty-Six, Perimeter Twenty-Seven Tension, Deep Current Twenty-Six, Blockbuster Thirty-One | All render `--check` clean; categories verified from exported JSON; `validate --all` (597) clean; library **585 → 597** | **Accepted** — Phase 16 batch 46 |
+
+Next queue: iterations 168–199 toward the checkpoint-200 gate (597/300 presets).
