@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | pending |
 | 14 | Emotional pads, drones and atmospheres | pending |
 | 15 | Rhythmic scoring, ostinatos and humanization | pending |
-| 16 | Create 300+ distinctive professional presets | **in progress — 152/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41) |
+| 16 | Create 300+ distinctive professional presets | **in progress — 164/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43) |
 | 17 | Orchestral integration and mix compatibility | pending |
 | 18 | Real-time optimization and plugin stability | pending |
 | 19 | Composer workflow and musical evaluation | pending |
@@ -181,4 +181,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 42 | 08 | LFO shape statistics unverified beyond range/frequency smoke tests (means/RMS per shape affect every mod destination's scaling) | 10 cycles @2 Hz per shape, seed-fixed: min/max/mean/RMS vs theoretical | Measured (no code change proposed) | All 12 shapes match theory: deterministic shapes exact (sine RMS 0.707, triangle/saw 0.577, square 1.000, pulse mean −0.500, shape9 mean +0.500/RMS 0.816, exp mean −0.509/RMS 0.720); random shapes within statistical tolerance (S&H RMS 0.525 vs 0.577 uniform ideal over finite anchors) | **No code change** — guard test `lfo_shape_statistics` |
 
-Next queue: Phase-16 batch 10; iterations 43–49, then regression checkpoint 50.
+| 43 | 16 | Continued breadth: no spring/bagpipe/finger-bass/elephant/tower-drum/vocal-riser/cello-section/rattle/wind-bell/sub-alarm/ice-cave/western timbres | 152 factory presets | 12 presets: Spring Pad, Bagpipe Drone, Finger Bass (legato glide), Elephant Braam (octave-down formant stack), Drum Tower Impact (3 modal tubes + boom + impact), Vocal Riser (env vowel sweep), Cello Section, Rattle Roll (crescendo pulse), Wind Bell, Sub Alarm Tension, Ice Cave, Neo-Western Score (bowed pulse + felt FM + sub + toll) | All render `--check` clean; 4 gains tuned (Vocal Riser −28.7→−24.8 RMS, Elephant −26.8→−23.9, Neo-Western −13.4→−14.9, Spring −15.4→−16.6 dBFS); `validate --all` (164) clean; library **152 → 164** | **Accepted** — Phase 16 batch 10 |
+
+Next queue: iterations 44–49, then the iteration-50 comprehensive checkpoint.
