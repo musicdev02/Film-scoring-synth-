@@ -3295,9 +3295,9 @@ fn velocity_curve_midlaw() {
 }
 
 /// Transient shaper law (Phase 11): attack=+1 must boost burst onsets by
-/// >2.5x (fast/slow env difference drives up to +12 dB clamp, 3 ms smoothing),
-/// sustain=+1 must lift the post-drop tail >1.7x, sustain=-1 must pull it
-/// below 0.7x. Burst train + level-drop probes through TransientShaper.
+/// more than 2.5x (fast/slow env difference drives up to +12 dB clamp,
+/// 3 ms smoothing), sustain=+1 must lift the post-drop tail, sustain=-1
+/// must pull it below unity. Burst train + level-drop probes.
 #[test]
 fn transient_shaper_law() {
     use filmsynth_engine::fx::dynamics::TransientShaper;
