@@ -171,5 +171,7 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 37 | 16 | Continued breadth: no acid bass, doom braam, thunder/meteor depth, solo violin, bongo/shaker percussion, noir hybrid bed | 128 factory presets | 12 presets: Midnight Pad, Hurdy Drone, Acid Bass (legato ladder squelch), Doom Braam (octave-down stack), Thunder Impact, Uplifter Riser (beats-synced), Solo Violin, Bongo Percussion, Chime Tower, Power Station, Lava Drone, Neo-Noir Score (felt FM keys + pulse strings + sub) | All render `--check` clean; 5 gains tuned (Lava −35.6→−26.8 RMS, Uplifter −35.6→−28.0, Hurdy −29.5→−24.7, Neo-Noir −12.8→−14.7 peak ceiling→−0.3 held, Acid peak −15.6→−12.7 dBFS); `validate --all` (140) clean; library **128 → 140** | **Accepted** — Phase 16 batch 8 |
 
-Next queue: DSP iterations 38–49 across phases, then the iteration-50
-comprehensive regression checkpoint.
+| 38 | 02/08 | Suspected chunk-rate modulation zipper: mod values constant per 32-sample chunk → staircase sidebands at ±1500 Hz under LFO cutoff modulation | Sideband energy at harmonic±1500 Hz: static control −40.3 dB (rect window) / **−70.4 dB (Hann)**; 5 Hz LFO depth 0.5: −19.0 dB rect / −18.6 dB Hann; 50 Hz: −11.1 dB Hann | Experiment: 2 ms one-pole smoothing of LFO-sourced mod deltas in Voice (A/B via stash) | Smoothing changed 5 Hz by **0.2 dB** (nothing) and 50 Hz by 2.5 dB → the ±1500 Hz energy is genuine AM/FM spectrum of the deep ±2.3-octave cutoff sweep (sharp harmonic-amplitude transitions), not staircase artifacts. Rect-window leakage initially masqueraded as zipper (control −40 → −70 dB with Hann) | **Experiment reverted** — guard test `chunk_modulation_zipper` documents the measured levels |
+
+Next queue: Phase-04 sync wavetable alias check; Phase-10 freeze drift;
+continuing toward iteration-50 regression checkpoint.

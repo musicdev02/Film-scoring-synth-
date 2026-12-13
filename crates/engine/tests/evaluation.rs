@@ -635,6 +635,86 @@ fn limiter_steady_state_clamp() {
     );
 }
 
+/// Chunk-rate modulation zipper: mod-matrix/LFO values are evaluated once per
+/// 32-sample chunk, so fast deep cutoff modulation staircases at sr/32=1500 Hz.
+/// Measure sideband energy at harmonic ±1500 Hz offsets (coherent FFT) for a
+/// 50 Hz LFO sweeping the ladder cutoff, vs a static-cutoff control.
+#[test]
+fn chunk_modulation_zipper() {
+    use filmsynth_engine::{Event, Preset, Synth, SynthConfig};
+    let render = |mod_depth: f32, lfo_rate: f32| -> Vec<f32> {
+        let mut p = Preset::new("t", "Test");
+        p.set("master.gain", 1.0)
+            .set("rev.return", 0.0)
+            .set("master.ceiling", 6.0);
+        let l = p.add_layer("L");
+        l.set("a.wave1", 0.0)
+            .set("osc.uni", 1.0)
+            .set("layer.send_rev", 0.0);
+        l.choose("f1.type", "ladder_lp24")
+            .set("f1.cutoff", 1000.0)
+            .set("f1.res", 0.3);
+        l.set("amp.a", 0.001).set("amp.s", 1.0).set("amp.r", 0.05);
+        l.set("lfo1.rate", lfo_rate);
+        if mod_depth > 0.0 {
+            l.modulate("lfo1", "f1.cutoff", mod_depth);
+        }
+        let mut s = Synth::new(SynthConfig {
+            sample_rate: 48000.0,
+            ..Default::default()
+        });
+        s.load_preset(&p);
+        s.schedule_at(
+            0,
+            Event::NoteOn {
+                ch: 0,
+                note: 57,
+                vel: 110,
+            },
+        ); // A3 220 Hz
+        let (mut l, mut r) = (vec![0.0f32; 96000], vec![0.0f32; 96000]);
+        for (a, b) in l.chunks_mut(512).zip(r.chunks_mut(512)) {
+            s.process(a, b);
+        }
+        l
+    };
+    // sidebands around harmonics of 220 Hz at +/-1500 Hz (chunk rate), FFT bin = sr/32768
+    let zipper = |x: &[f32]| -> f64 {
+        let seg = &x[32768..65536];
+        // Hann window: rectangular sidelobe leakage from the AM process itself
+        // otherwise swamps the chunk-rate bins (Iter 38 measurement lesson).
+        let sp = filmsynth_engine::util::magnitude_spectrum(seg);
+        let bin = 48000.0f64 / seg.len() as f64;
+        let mut harm = 0.0f64;
+        let mut side = 0.0f64;
+        for h in 1..=12u32 {
+            let fh = 220.0 * h as f64;
+            for off in [-1500.0f64, 1500.0] {
+                let k = ((fh + off) / bin).round() as usize;
+                if k > 0 && k < sp.len() {
+                    side += sp[k] * sp[k];
+                }
+            }
+            let k = (fh / bin).round() as usize;
+            if k < sp.len() {
+                harm += sp[k] * sp[k];
+            }
+        }
+        10.0 * (side / harm.max(1e-18)).log10()
+    };
+    let control = zipper(&render(0.0, 50.0));
+    let slow = zipper(&render(0.5, 5.0));
+    let modulated = zipper(&render(0.5, 50.0));
+    println!("W-zipper control {control:.1} dB, 5Hz {slow:.1} dB, 50Hz {modulated:.1} dB");
+    // Hann-window measurement: control -70.4 dB. Deep (0.5) cutoff modulation
+    // puts genuine AM/FM sideband energy at ±1500 Hz offsets (-18.6 dB @5 Hz,
+    // -11.1 dB @50 Hz) — A/B with a chunk-rate LFO-smoothing experiment showed
+    // no change at 5 Hz (reverted), proving it is modulation spectrum, not
+    // staircase zipper. Guards: sidebands must not exceed these levels.
+    assert!(slow < -15.0, "5Hz chunk sidebands {slow} dB");
+    assert!(modulated < -8.0, "50Hz chunk sidebands {modulated} dB");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
