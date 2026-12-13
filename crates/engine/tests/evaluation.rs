@@ -4564,6 +4564,51 @@ fn glitch_slice_probability() {
     assert!((0.10..=0.32).contains(&frac), "silent fraction {frac}");
 }
 
+/// Allpass-chain magnitude law (Phase 03): res=0 gives 0.5*(x+chain(x)) with
+/// |chain|=1, so |H|=|cos(total_phase/2)| <= 1 everywhere (no boost) with
+/// phaser notches where 8-section phase crosses pi (first notch predicted
+/// ~199 Hz at fc=1000 from the bilinear section phase 2*atan(tan(pi*f/sr)/t)).
+#[test]
+fn allpass_chain_magnitude() {
+    use filmsynth_engine::filter::AllpassChain;
+    let sr = 48000.0f32;
+    let gain_db = |f: f32| -> f64 {
+        let mut ap = AllpassChain::default();
+        ap.set(1000.0, 0.0, sr);
+        let n = 24000usize;
+        let mut x: Vec<f32> = (0..n)
+            .map(|i| (2.0 * std::f32::consts::PI * f * i as f32 / sr).sin() * 0.25)
+            .collect();
+        let mut y: Vec<f32> = x.iter().map(|v| ap.tick(*v)).collect();
+        let seg = &y[12000..];
+        let rms = (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt();
+        20.0 * (rms as f64 / (0.25 / std::f64::consts::SQRT_2)).log10()
+    };
+    let mut worst_boost = f64::NEG_INFINITY;
+    let mut notches: Vec<f32> = Vec::new();
+    let mut prev = 0.0f64;
+    for k in 0..80 {
+        let f = 80.0f32 * (150.0f32).powf(k as f32 / 79.0);
+        let g = gain_db(f);
+        worst_boost = worst_boost.max(g);
+        if g < -20.0 && prev >= -20.0 {
+            notches.push(f);
+        }
+        prev = g;
+    }
+    println!(
+        "W-allpass worst boost {worst_boost:+.2} dB, notches at {:?}",
+        notches
+    );
+    assert!(worst_boost <= 0.5, "allpass chain boosts: {worst_boost} dB");
+    assert!(!notches.is_empty(), "no phaser notch found");
+    assert!(
+        (notches[0] - 199.0).abs() / 199.0 < 0.25,
+        "first notch {} vs ~199 Hz predicted",
+        notches[0]
+    );
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

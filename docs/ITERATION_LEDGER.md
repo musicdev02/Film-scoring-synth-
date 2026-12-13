@@ -385,4 +385,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 144 | 13 | Glitch slice-gate probability unverified (per-slice on/off draw at p=0.8 drives the stutter density; a probability bug would make cues sparse or solid) | 16 s glitch render: silent-slice count over 128 slices of 6000 samples vs binomial 20% expectation | Measured (no code change proposed) | Silent **28/128 = 21.9%** (expect 25.6±4.5) — gate law as designed. (An impact-noise tone-decay probe was explored and discarded pre-commit: HF decay is dominated by the tone-scaled cutoff sweep, confounding the amp-τ law — no clean assertable behaviour there) | **No code change** — guard test `glitch_slice_probability` |
 
-Next queue: iterations 145–149 toward the checkpoint-150 gate (525/300 presets).
+| 145 | 03 | Allpass-chain (filter type 11) magnitude law unverified — the 0.5·(x+chain) output mix must never boost, and notch frequencies must follow the bilinear section phase | Sine sweep 80 Hz–12 kHz gain at fc=1000, res=0: worst boost, notch locations vs phase theory | Measured (no code change proposed) | Worst gain **−0.00 dB** (no boost anywhere); notches at **194/1480/4634 Hz** (first within 2.5% of 199 Hz prediction) | **No code change** — guard test `allpass_chain_magnitude` |
+
+Next queue: Phase-16 batch 41; iterations 146–149 toward checkpoint 150.
