@@ -4243,6 +4243,59 @@ fn additive_spectrum_harmonics() {
     }
 }
 
+/// Sub-oscillator tracking (Phase 02): sub sine/square at f1/2 (sub_oct 0)
+/// or f1/4 (sub_oct 1), gain 0.7*sub. Pure-sub renders (level1=0) at
+/// f1=220: autocorr F0 must read 110/55 Hz within 0.5%; sine RMS = 0.495.
+#[test]
+fn sub_osc_tracking() {
+    use filmsynth_engine::osc::analog::{AnalogOsc, AnalogParams};
+    use filmsynth_engine::util::Rng;
+    let sr = 48000.0f32;
+    let render = |sub_oct: u8, square: bool| -> (f32, f32) {
+        let mut o = AnalogOsc::new(1);
+        let mut rng = Rng::new(3);
+        o.reset(&mut rng, 0.0);
+        let p = AnalogParams {
+            f1: 220.0,
+            f2: 220.0,
+            wave1: 3,
+            wave2: 0,
+            pw: 0.5,
+            level1: 0.0,
+            level2: 0.0,
+            sub: 1.0,
+            sub_square: square,
+            sub_oct,
+            noise: 0.0,
+            noise_kind: 0,
+            uni: 1,
+            detune_cents: 0.0,
+            spread: 0.0,
+            sr,
+        };
+        let (mut l, mut r) = (vec![0.0f32; 48000], vec![0.0f32; 48000]);
+        for (a, b) in l.chunks_mut(64).zip(r.chunks_mut(64)) {
+            o.render(&p, a, b);
+        }
+        let seg = &l[24000..36000];
+        let expect = if sub_oct == 0 { 110.0 } else { 55.0 };
+        let f0 = autocorr_f0(seg, sr, expect * 0.85, expect * 1.18);
+        let rms = (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt();
+        (f0, rms)
+    };
+    for (oct, expect) in [(0u8, 110.0f32), (1, 55.0)] {
+        let (f0, rms) = render(oct, false);
+        let err = (f0 / expect - 1.0).abs() * 100.0;
+        println!("W-sub oct{oct} sine: f0 {f0:.2} expect {expect} (err {err:.3}%) rms {rms:.3} (expect 0.495)");
+        assert!(err < 0.5, "sub oct {oct} freq {f0}");
+        assert!((rms - 0.495).abs() < 0.02, "sub sine rms {rms}");
+    }
+    let (f0, _) = render(0, true);
+    let err = (f0 / 110.0 - 1.0).abs() * 100.0;
+    println!("W-sub oct0 square: f0 {f0:.2} (err {err:.3}%)");
+    assert!(err < 0.5, "sub square freq {f0}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

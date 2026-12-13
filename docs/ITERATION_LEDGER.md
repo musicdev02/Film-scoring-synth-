@@ -367,4 +367,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 135 | 05 | Additive spectrum harmonic amplitudes unverified (stretch/decay were measured; the base per-spectrum partial tables — saw/square/organ/glass — had no end-to-end check) | Coherent FFT partial ratios 1–12 at neutral tilt/odd/ripple/decay for spectra 0/1/2/5 vs `base_amp` tables | Measured (no code change proposed) | Ratios match tables **to 4 decimal places** at all 48 probes (including exact zeros for square even partials and organ gaps) | **No code change** — guard test `additive_spectrum_harmonics` |
 
-Next queue: iterations 136–149 toward the checkpoint-150 gate (489/300 presets).
+| 136 | 02 | Sub-oscillator octave tracking unverified (every bass preset leans on sub_oct; a ratio error would detune the foundation layer) | Pure-sub renders (level1=0) at f1=220: autocorr F0 for oct0/oct1 sine + oct0 square, sine RMS vs 0.7·sub law | Measured (no code change proposed) | **109.91/54.98/110.01 Hz** (≤0.08%), sine RMS **0.495 exact** | **No code change** — guard test `sub_osc_tracking` |
+
+Next queue: Phase-16 batch 38; iterations 137–149 toward checkpoint 150.
