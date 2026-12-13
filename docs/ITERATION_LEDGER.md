@@ -219,4 +219,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 61 | 16 | Continued breadth toward 300: no glasshouse/engine/sub-fuzz/valkyrie/meteor-shower/launch/cello-pizz/hand-drum/music-box/klaxon-drill/deep-sea/heist-two timbres | 212 factory presets | 12 presets: Glasshouse Pad, Engine Drone, Sub Fuzz Bass, Valkyrie Braam, Meteor Shower Impact, Launch Riser (beats-synced + gliss sub), Cello Pizz Solo, Hand Drum Percussion, Music Box Bell, Klaxon Drill Tension, Deep Sea, Heist Two Score | All render `--check` clean; 3 gains tuned (Heist Two −12.4→−15.2 RMS, Glasshouse −25.9→−22.3, Valkyrie −26.6→−23.9 dBFS); `validate --all` (224) clean; library **212 → 224** | **Accepted** — Phase 16 batch 15 |
 
-Next queue: iterations 62–99 toward the checkpoint-100 regression gate.
+| 62 | 05 | Additive oscillator purity at extreme pitch×partials (phase-rotation drift, Nyquist gating) unverified | 64 partials requested at f0=2968 Hz (only ~7 below Nyquist), coherent-FFT alias ratio | Measured (no code change proposed) | Alias **−70.3 dB**, peak 0.579 — phase drift over rotation blocks is the floor; inaudible and bounded. Normal pitches rotate slower and drift proportionally less | **No code change** — guard test `additive_high_pitch_alias` |
+
+Next queue: iterations 63–99 toward the checkpoint-100 regression gate.

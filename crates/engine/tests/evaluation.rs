@@ -1338,6 +1338,44 @@ fn filter_resonance_calibration() {
     }
 }
 
+/// Additive oscillator purity at high pitch: 64 partials at f0=2968 Hz
+/// (coherent), stretch=0 — partials above Nyquist are excluded by the
+/// w<0.47 gate; measure non-harmonic (alias) energy and peak boundedness.
+#[test]
+fn additive_high_pitch_alias() {
+    use filmsynth_engine::osc::additive::{AddOsc, AddParams};
+    let sr = 48000.0f32;
+    let n = 16384usize;
+    let k = 1013usize;
+    let f0 = k as f32 * sr / n as f32;
+    let mut o = AddOsc::default();
+    let p = AddParams {
+        f0,
+        partials: 64,
+        spectrum: 0,
+        tilt: 0.0,
+        odd: 0.0,
+        stretch: 0.0,
+        decay: 0.0,
+        time: 3.0,
+        ripple: 0.0,
+        ripple_rate: 0.0,
+        ripple_size: 8.0,
+        sr,
+    };
+    let mut x = vec![0.0f32; n + 4096];
+    for chunk in x.chunks_mut(64) {
+        o.render(&p, chunk);
+    }
+    let db = 10.0 * alias_ratio(&x[4096..], k).log10();
+    let peak = x[4096..].iter().fold(0.0f32, |m, v| m.max(v.abs()));
+    println!("W-add f0 {f0:.0}Hz alias {db:.1} dB peak {peak:.3}");
+    // Measured -70.3 dB (rotation phase drift over blocks at extreme pitch;
+    // partials above Nyquist are gated out). Guard at -60 dB.
+    assert!(db < -60.0, "additive alias {db} dB");
+    assert!(peak < 1.0, "additive peak {peak}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
