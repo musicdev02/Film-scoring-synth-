@@ -2329,6 +2329,69 @@ fn formant_vowel_peaks() {
     }
 }
 
+/// Parametric EQ calibration (Phase 11): RBJ biquad steady-state gains —
+/// peak +12 dB at fc must read +12.0 dB; low shelf +12 dB asymptote at
+/// 20 Hz (fc 200) and high shelf -12 dB asymptote at 12 kHz (fc 4k) must
+/// read their marked gains. Settles through ParametricEq (band 0 active).
+#[test]
+fn eq_gain_calibration() {
+    use filmsynth_engine::fx::dynamics::{EqBand, ParametricEq};
+    let sr = 48000.0f32;
+    let gain_db = |ty: usize, fc: f32, gdb: f32, f: f32| -> f32 {
+        let bands = [
+            EqBand {
+                ty,
+                freq: fc,
+                gain_db: gdb,
+                q: 1.0,
+            },
+            EqBand {
+                ty: 1,
+                freq: 1000.0,
+                gain_db: 0.0,
+                q: 1.0,
+            },
+            EqBand {
+                ty: 1,
+                freq: 1000.0,
+                gain_db: 0.0,
+                q: 1.0,
+            },
+            EqBand {
+                ty: 1,
+                freq: 1000.0,
+                gain_db: 0.0,
+                q: 1.0,
+            },
+        ];
+        let meas = |freq: f32| -> f32 {
+            let mut eq = ParametricEq::new(sr);
+            let n = 48000usize;
+            let mut l: Vec<f32> = (0..n)
+                .map(|i| (2.0 * std::f32::consts::PI * freq * i as f32 / sr).sin() * 0.25)
+                .collect();
+            let mut r = l.clone();
+            for c in (0..n).step_by(32) {
+                eq.process(&bands, &mut l[c..c + 32], &mut r[c..c + 32]);
+            }
+            let seg = &l[24000..];
+            // RMS_out -> gain: divide by input RMS 0.25/sqrt(2), i.e. *4*sqrt(2)
+            ((seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt() * 5.65685).ln()
+                * 8.68589
+        };
+        meas(f)
+    };
+    let peak = gain_db(1, 1000.0, 12.0, 1000.0);
+    let lshelf = gain_db(0, 200.0, 12.0, 20.0);
+    let hshelf = gain_db(2, 4000.0, -12.0, 12000.0);
+    let peak_cut = gain_db(1, 1000.0, -9.0, 1000.0);
+    println!("W-eq peak+12@fc {peak:+.2} dB, peak-9@fc {peak_cut:+.2} dB, lowshelf+12@20Hz {lshelf:+.2} dB, highshelf-12@12k {hshelf:+.2} dB");
+    assert!((peak - 12.0).abs() < 0.25, "peak fc gain {peak}");
+    assert!((peak_cut + 9.0).abs() < 0.25, "peak cut fc gain {peak_cut}");
+    assert!((lshelf - 12.0).abs() < 0.5, "lowshelf asymptote {lshelf}");
+    assert!((hshelf + 12.0).abs() < 0.5, "highshelf asymptote {hshelf}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
