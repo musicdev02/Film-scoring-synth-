@@ -337,6 +337,7 @@ pub fn all() -> Vec<Preset> {
         colossus_braam(),
         cave_in_impact(),
         vibrato_riser(),
+        cello_pizz_section(),
         viola_pizz_choir(),
         click_percussion(),
         porcelain_tower_bell(),

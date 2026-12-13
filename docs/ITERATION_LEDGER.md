@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **target crossed — 308/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46, 53, 55, 59, 61, 63, 65, 68, 70, 72, 74, 75) |
+| 16 | Create 300+ distinctive professional presets | **target crossed — 309/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46, 53, 55, 59, 61, 63, 65, 68, 70, 72, 74, 75, +1 orphan registered Iter 76) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -247,4 +247,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 75 | 16 | Continued breadth past the 300 target: no polar-night/harbor-bell/sub-pulse-two/citadel-two/comet-crash-two/altitude-two/viola-section-two/tom-two/temple-bell-two/perimeter-three/deep-current-two/blockbuster-seven timbres | 296 factory presets | 12 presets: Polar Night Pad, Harbor Bell Drone, Sub Pulse Two (dotted pulse + delay), Citadel Two Braam, Comet Crash Two, Altitude Two Riser, Viola Section Two, Tom Two Percussion (descending fifths), Temple Bell Two, Perimeter Three Tension, Deep Current Two, Blockbuster Seven | All render `--check` clean; 2 gains tuned (Deep Current Two −13.6→−15.6 RMS, Altitude Two −27.7→−24.3 dBFS); `validate --all` (308) clean; library **296 → 308 — the 300+ preset target is crossed** | **Accepted** — Phase 16 batch 22 |
 
-Next queue: iterations 76–99 toward the checkpoint-100 regression gate (308/300 presets).
+| 76 | 18 | Plugin bundle build unverified since Iteration 4-era; a dead-code warning in the bundle build exposed an unregistered preset function (`cello_pizz_section`, defined in batch 20 but never added to `all()`) | `cargo xtask bundle filmsynth-plugin --release` (Linux): VST3+CLAP creation + warning audit | Registered `cello_pizz_section()` in `all()` (batch-20 block); bundles rebuilt | **VST3 + CLAP bundles build clean** (7.0 MB CLAP, VST3 bundle dir), dead-code warning gone, clippy `-D warnings` clean; library **308 → 309** (the orphaned preset now ships); `validate --all` (309) clean | **Accepted** |
+
+Next queue: iterations 77–99 toward the checkpoint-100 regression gate (309/300 presets).
