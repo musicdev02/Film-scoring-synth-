@@ -173,5 +173,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 38 | 02/08 | Suspected chunk-rate modulation zipper: mod values constant per 32-sample chunk → staircase sidebands at ±1500 Hz under LFO cutoff modulation | Sideband energy at harmonic±1500 Hz: static control −40.3 dB (rect window) / **−70.4 dB (Hann)**; 5 Hz LFO depth 0.5: −19.0 dB rect / −18.6 dB Hann; 50 Hz: −11.1 dB Hann | Experiment: 2 ms one-pole smoothing of LFO-sourced mod deltas in Voice (A/B via stash) | Smoothing changed 5 Hz by **0.2 dB** (nothing) and 50 Hz by 2.5 dB → the ±1500 Hz energy is genuine AM/FM spectrum of the deep ±2.3-octave cutoff sweep (sharp harmonic-amplitude transitions), not staircase artifacts. Rect-window leakage initially masqueraded as zipper (control −40 → −70 dB with Hann) | **Experiment reverted** — guard test `chunk_modulation_zipper` documents the measured levels |
 
-Next queue: Phase-04 sync wavetable alias check; Phase-10 freeze drift;
-continuing toward iteration-50 regression checkpoint.
+| 39 | 04 | Sync wavetable frames generated from a naive time-domain sawtooth — generation aliasing might bake inharmonic partials into the table | Coherent-FFT alias ratio at 970/2968 Hz, sync (8) vs basic (0) control | Measured before any change | Sync: **−96.2 / −103.5 dB** vs basic −106.3 / −114.9 dB — only ~10 dB worse and inaudible in absolute terms; mip limiting + taper already contains generation alias. Spectral regeneration would chase −100 dB at the cost of timbre churn | **No DSP change** — guard test `sync_wavetable_alias` |
+
+Next queue: Phase-10 freeze drift; continuing toward iteration-50 checkpoint.

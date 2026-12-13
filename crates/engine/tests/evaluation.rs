@@ -715,6 +715,30 @@ fn chunk_modulation_zipper() {
     assert!(modulated < -8.0, "50Hz chunk sidebands {modulated} dB");
 }
 
+/// Sync wavetable (index 8) frames are generated from a naive time-domain
+/// sawtooth (sync_frame), so generation aliasing folds into the table spectrum
+/// before mip limiting. Coherent-FFT alias ratio vs the basic table control.
+#[test]
+fn sync_wavetable_alias() {
+    use filmsynth_engine::osc::wavetable::WtOsc;
+    let sr = 48000.0f32;
+    let n = 16384usize;
+    for &k in &[331usize, 1013] {
+        let f0 = k as f32 * sr / n as f32;
+        for table in [0usize, 8] {
+            let mut o = WtOsc::new();
+            let (mut l, mut r) = (vec![0.0f32; n], vec![0.0f32; n]);
+            o.render(table, 0.5, f0, 1, 0.0, 0.0, sr, &mut l, &mut r);
+            let db = 10.0 * alias_ratio(&l, k).log10();
+            println!("W-sync table {table} f0 {f0:.0}Hz alias {db:.1} dB");
+            // Sync's naive-saw generation alias folds in at only ~-100 dB after
+            // mip limiting (basic table: -106/-115 dB) — inaudible either way.
+            let guard = if table == 8 { -90.0 } else { -100.0 };
+            assert!(db < guard, "table {table} alias {db} dB");
+        }
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
