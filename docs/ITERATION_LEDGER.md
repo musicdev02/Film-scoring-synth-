@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **target crossed — 561/300** (43 batches, latest = Iter 158; +1 orphan registered Iter 76) |
+| 16 | Create 300+ distinctive professional presets | **target crossed — 573/300** (44 batches, latest = Iter 161; +1 orphan registered Iter 76) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -417,4 +417,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 160 | 06 | Blown pressure amplitude law unverified (breath target 0.45+0.4·pressure is monotonic, but the reed clamp equation may choke at extremes) | Settled RMS at pressure 0.1/0.5/0.9 + pitch at 0.9 | Measured (no code change proposed) | RMS **0.188→0.206→0.170**: rises to mid-pressure then mild reed choke at 0.9 (0.83× mid), pitch held at **440 Hz** (no register jump) — emergent physical behaviour, locked as guard | **No code change** — guard test `blown_pressure_law` |
 
-Next queue: Phase-16 batch 44; iterations 161–199 toward checkpoint 200.
+| 161 | 16 | Continued breadth past 300: no dune-sea-nineteen/kiln-twenty-one/sub-fuzz-twenty-one/titan-twenty-two/fissure-twenty-two/altitude-twenty-four/viola-solo-twenty-three/tom-twenty-four/temple-bell-twenty-four/perimeter-twenty-five/deep-current-twenty-four/blockbuster-twenty-nine timbres | 561 factory presets | 12 presets: Dune Sea Nineteen Pad, Kiln Twenty-One Drone, Sub Fuzz Twenty-One Bass, Titan Twenty-Two Braam, Fissure Twenty-Two Impact, Altitude Twenty-Four Riser, Viola Solo Twenty-Three, Tom Twenty-Four Percussion, Temple Bell Twenty-Four, Perimeter Twenty-Five Tension, Deep Current Twenty-Four, Blockbuster Twenty-Nine | All render `--check` clean; categories verified from exported JSON; `validate --all` (573) clean; library **561 → 573** | **Accepted** — Phase 16 batch 44 |
+
+Next queue: iterations 162–199 toward the checkpoint-200 gate (573/300 presets).
