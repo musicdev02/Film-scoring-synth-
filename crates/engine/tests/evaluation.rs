@@ -1458,6 +1458,67 @@ fn amp_curve_widths() {
     assert!(wm > 0.1 && wp < 0.98, "width bounds {wm} {wp}");
 }
 
+/// Unison detune law: uni=2, detune=100c must place voices at exactly
+/// f0·2^(±100/1200) (u=±1 endpoints). FFT peak pair vs theory.
+#[test]
+fn unison_detune_law() {
+    use filmsynth_engine::osc::analog::{AnalogOsc, AnalogParams};
+    let sr = 48000.0f32;
+    let mut o = AnalogOsc::new(5);
+    let mut rng = Rng::new(3);
+    o.reset(&mut rng, 1.0);
+    let p = AnalogParams {
+        f1: 220.0,
+        f2: 220.0,
+        wave1: 0,
+        wave2: 0,
+        pw: 0.5,
+        level1: 1.0,
+        level2: 0.0,
+        sub: 0.0,
+        sub_square: false,
+        sub_oct: 0,
+        noise: 0.0,
+        noise_kind: 0,
+        uni: 2,
+        detune_cents: 100.0,
+        spread: 0.0,
+        sr,
+    };
+    let (mut l, mut r) = (vec![0.0f32; 48000], vec![0.0f32; 48000]);
+    for (a, b) in l.chunks_mut(64).zip(r.chunks_mut(64)) {
+        o.render(&p, a, b);
+    }
+    let seg = &l[16384..32768];
+    let sp = filmsynth_engine::util::magnitude_spectrum(seg);
+    let bin_hz = sr / seg.len() as f32;
+    let peak_near = |target: f32| -> f32 {
+        let lo = ((target * 0.94) / bin_hz) as usize;
+        let hi = ((target * 1.06) / bin_hz) as usize;
+        let mut bk = lo.max(1);
+        for k in lo.max(1)..=hi.min(sp.len() - 2) {
+            if sp[k] > sp[bk] {
+                bk = k;
+            }
+        }
+        let (a, bb, c) = (sp[bk - 1].ln(), sp[bk].ln(), sp[bk + 1].ln());
+        let denom = a - 2.0 * bb + c;
+        let shift = if denom.abs() > 1e-12 {
+            0.5 * (a - c) / denom
+        } else {
+            0.0
+        };
+        (bk as f32 + shift.clamp(-1.0, 1.0) as f32) * bin_hz
+    };
+    let (flo, fhi) = (peak_near(207.65), peak_near(233.08));
+    let (clo, chi) = (1200.0 * (flo / 220.0).log2(), 1200.0 * (fhi / 220.0).log2());
+    println!(
+        "W-uni detune peaks {flo:.1}Hz ({clo:+.0}c) {fhi:.1}Hz ({chi:+.0}c), expect ±100c at 220Hz"
+    );
+    assert!((clo + 100.0).abs() < 15.0, "lower voice {clo}c");
+    assert!((chi - 100.0).abs() < 15.0, "upper voice {chi}c");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

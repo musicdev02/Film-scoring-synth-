@@ -229,4 +229,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 66 | 08 | Amp-curve semantics after the Iter-11 attack reshaping unverified (curve extremes could invert or collapse) | Attack 10–90% width at curve −1/0/+1 (a=1 s) vs logistic-family theory | Measured (no code change proposed) | Widths **0.192 / 0.500 / 0.914 s** (theory 0.192/0.500/0.914) — monotonic, default curve=0 keeps midpoint timing exactly | **No code change** — guard test `amp_curve_widths` |
 
-Next queue: iterations 67–99 toward the checkpoint-100 regression gate.
+| 67 | 02 | Unison detune law unverified (endpoint voices at ±detune cents?) | Uni=2, detune=100c render: FFT peaks vs theory 207.65/233.08 Hz at f0=220 | Measured (no code change proposed) | Peaks **207.6 Hz (−100¢)** and **233.1 Hz (+100¢)** — exact endpoint law | **No code change** — guard test `unison_detune_law` |
+
+Next queue: Phase-16 batch 18; iterations 68–99 toward checkpoint 100.
