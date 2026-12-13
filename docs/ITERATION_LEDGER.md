@@ -403,4 +403,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 153 | 16 | Continued breadth past 300: no dune-sea-seventeen/kiln-nineteen/sub-fuzz-nineteen/titan-twenty/fissure-twenty/altitude-twenty-two/viola-solo-twenty-one/tom-twenty-two/temple-bell-twenty-two/perimeter-twenty-three/deep-current-twenty-two/blockbuster-twenty-seven timbres | 537 factory presets | 12 presets: Dune Sea Seventeen Pad, Kiln Nineteen Drone, Sub Fuzz Nineteen Bass, Titan Twenty Braam, Fissure Twenty Impact, Altitude Twenty-Two Riser, Viola Solo Twenty-One, Tom Twenty-Two Percussion, Temple Bell Twenty-Two, Perimeter Twenty-Three Tension, Deep Current Twenty-Two, Blockbuster Twenty-Seven | All render `--check` clean; categories verified from exported JSON; `validate --all` (549) clean; library **537 → 549** | **Accepted** — Phase 16 batch 42 |
 
-Next queue: iterations 154–199 toward the checkpoint-200 gate (549/300 presets).
+| 154 | 05 | FM operator feedback law unverified (fb path saw-shapes the top modulator; a wiring error would make the FM feedback control inert) | Stack FM HF-energy ratio at fb=0 vs 0.8 (levels [1,.3,.3,.5], ratios all 1) | Measured (no code change proposed) | HF ratio **0.751→1.411 (1.88×)** with peaks bounded at 1.00 — feedback brightens as designed | **No code change** — guard test `fm_feedback_brightness` |
+
+Next queue: Chorus rate law; iterations 155–199 toward checkpoint 200.

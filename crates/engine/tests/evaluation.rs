@@ -4885,6 +4885,44 @@ fn sync_wavetable_brightness() {
     );
 }
 
+/// FM feedback brightness law (Phase 05): op3 self-feedback (fb) saw-shapes
+/// the modulator, brightening the stack output. HF ratio (diff-energy /
+/// total energy) at fb=0.8 must exceed fb=0 by >1.5x, output bounded.
+#[test]
+fn fm_feedback_brightness() {
+    use filmsynth_engine::osc::fm::{FmOsc, FmParams};
+    let sr = 48000.0f32;
+    let hf_ratio = |fb: f32| -> (f64, f32) {
+        let mut o = FmOsc::default();
+        o.reset();
+        let p = FmParams {
+            f0: 220.0,
+            ratios: [1.0, 1.0, 1.0, 1.0],
+            levels: [1.0, 0.3, 0.3, 0.5],
+            dec: [10.0; 4],
+            sus: [1.0; 4],
+            algo: 0,
+            fb,
+            sr,
+        };
+        let mut x = vec![0.0f32; 48000];
+        o.render(&p, &mut x);
+        let seg = &x[12000..];
+        let (mut e, mut d) = (0.0f64, 0.0f64);
+        for w in seg.windows(2) {
+            e += (w[0] as f64).powi(2);
+            d += (w[1] - w[0]).powi(2) as f64;
+        }
+        let pk = seg.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+        (d / e.max(1e-18), pk)
+    };
+    let (h0, pk0) = hf_ratio(0.0);
+    let (h8, pk8) = hf_ratio(0.8);
+    println!("W-fmfb HF ratio fb0 {h0:.4} fb0.8 {h8:.4} (peaks {pk0:.2}/{pk8:.2})");
+    assert!(h8 > h0 * 1.5, "feedback must brighten: {h0} -> {h8}");
+    assert!(pk8 < 2.0 && pk8.is_finite(), "fb0.8 bounded: {pk8}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
