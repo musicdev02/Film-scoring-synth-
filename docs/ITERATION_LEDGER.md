@@ -259,4 +259,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 81 | 16 | Continued breadth past 300: no dune-sea/foundry/sub-fuzz-two/titan-three/fissure-three/altitude-five/viola-solo-four/tom-five/temple-bell-five/perimeter-six/deep-current-five/blockbuster-ten timbres | 333 factory presets | 12 presets: Dune Sea Pad, Foundry Drone, Sub Fuzz Two Bass, Titan Three Braam, Fissure Three Impact, Altitude Five Riser, Viola Solo Four, Tom Five Percussion, Temple Bell Five, Perimeter Six Tension, Deep Current Five, Blockbuster Ten. (Duplicate `viola_solo_three` fn caught by compiler pre-commit, renamed) | All render `--check` clean; 2 gains tuned (Deep Current Five −13.6→−16.1 RMS, Altitude Five −28.3→−24.3 dBFS); `validate --all` (345) clean; library **333 → 345** | **Accepted** — Phase 16 batch 25 |
 
-Next queue: iterations 82–99 toward the checkpoint-100 regression gate (345/300 presets).
+| 82 | 13 | Glitch slice-boundary clicks suspected (per-slice envelope reset + waveform/semitone switch every slice) | Max |Δsample| within ±8 samples of slice boundaries vs global p99 step, 4 s glitch render | Measured (no code change proposed) | Boundary max **0.106 < p99 0.179** (bitcrush steps elsewhere dominate) — the (age/24) fade × exp decay envelope crosses slices cleanly | **No code change** — guard test `glitch_slice_click` |
+
+Next queue: Phase-16 batch 26; iterations 83–99 toward checkpoint 100.

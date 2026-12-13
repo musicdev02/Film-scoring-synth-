@@ -1803,6 +1803,59 @@ fn granular_wrap_click() {
     assert!(max_d < 0.02, "granular wrap click {max_d}");
 }
 
+/// Glitch slice-boundary click: per-slice envelope resets (age/24 ramp ×
+/// exp decay). Measure max |Δsample| within ±8 samples of slice boundaries
+/// vs the global p99 step (bitcrush steps elsewhere are legitimate).
+#[test]
+fn glitch_slice_click() {
+    use filmsynth_engine::gen::{Cine, CineParams, KIND_GLITCH};
+    let sr = 48000.0f32;
+    let mut c = Cine::new(1);
+    let slice = 0.25f32 * 60.0 / 120.0 * sr; // slice_beats .25 @120bpm
+    let p = CineParams {
+        kind: KIND_GLITCH,
+        len: 4.0,
+        tone: 0.5,
+        noise: 0.5,
+        span: 48.0,
+        curve: 0.5,
+        slice_beats: 0.25,
+        bpm: 120.0,
+        drive: 0.2,
+        width: 0.8,
+        f0: 220.0,
+        velocity: 1.0,
+        sr,
+    };
+    c.start(p, 11);
+    let mut x = vec![0.0f32; 192000];
+    let (mut l, mut r) = (vec![0.0f32; 64], vec![0.0f32; 64]);
+    let mut pos = 0;
+    while pos < x.len() {
+        c.render(&mut l, &mut r);
+        x[pos..pos + 64].copy_from_slice(&l);
+        pos += 64;
+    }
+    let step = slice as usize;
+    let mut bmax = 0.0f32;
+    for k in 1..31usize {
+        let c0 = k * step;
+        for i in c0.saturating_sub(8)..(c0 + 8).min(x.len() - 1) {
+            bmax = bmax.max((x[i + 1] - x[i]).abs());
+        }
+    }
+    let mut deltas: Vec<f32> = x.windows(2).map(|w| (w[1] - w[0]).abs()).collect();
+    deltas.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let p99 = deltas[(deltas.len() as f32 * 0.99) as usize];
+    println!("W-glitch boundary max step {bmax:.3}, global p99 {p99:.3}");
+    // Measured: boundary max 0.106 < global p99 step 0.179 (bitcrush steps
+    // elsewhere dominate) — slice envelopes crossfade cleanly by design.
+    assert!(
+        bmax <= p99 * 1.2,
+        "glitch boundary step {bmax} vs p99 {p99}"
+    );
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
