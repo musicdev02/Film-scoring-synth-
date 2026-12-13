@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **in progress — 188/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46, 53) |
+| 16 | Create 300+ distinctive professional presets | **in progress — 200/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46, 53, 55) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -205,4 +205,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 54 | 14 | Long-pad stability unverified (template pads must sit still for minutes: RMS wander, centroid drift, DC creep) | 60 s held chord (Vast Strings) through full Synth: per-5 s RMS + centroid (post-10 s settle), overall DC | Measured (no code change proposed) | Settled RMS spread **0.4 dB** over 50 s (−16.6…−16.2 dBFS); centroid 1232–1476 Hz (slow preset filter LFO by design); **DC +0.00000** | **No code change** — guard test `long_pad_stability` |
 
-Next queue: iterations 55–59 (DSP + batch 13), checkpoint 100 approach.
+| 55 | 16 | Continued breadth toward 300: no golden-hour/harbor/tracker/castle/iceberg/jetstream/solo-cello/taiko-solo/singing-bowl/nightmare/black-sand/heist timbres | 188 factory presets | 12 presets: Golden Hour Pad, Harbor Drone, Tracker Bass (transposed pulse steps), Castle Braam, Iceberg Impact, Jetstream Riser, Solo Cello, Taiko Solo, Singing Bowl Bell, Nightmare Tension, Black Sand, Heist Score. One `p.set`/`p.choose` compile error caught and fixed pre-commit | All render `--check` clean; 2 gains tuned (Jetstream −34.4→−25.8 RMS, Tracker −30.3→−24.7 dBFS); `validate --all` (200) clean; library **188 → 200** | **Accepted** — Phase 16 batch 13 |
+
+Next queue: iterations 56–59, then checkpoint 100 approach.
