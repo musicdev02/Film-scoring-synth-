@@ -2469,6 +2469,71 @@ fn bitcrusher_law() {
     );
 }
 
+/// Flanger static comb calibration (Phase 11): rate=0, depth=0, delay 2 ms,
+/// fb=0 through Flanger. White noise averaged spectrum must notch at odd
+/// multiples of 1/(2*delay)=250 Hz (250/750/1250) within 5%, with depth set
+/// by the 0.5 dry / 0.7 wet mix law (~15.6 dB below the inter-notch peak).
+#[test]
+fn flanger_comb_notches() {
+    use filmsynth_engine::fx::modfx::{Flanger, FlangerParams};
+    let sr = 48000.0f32;
+    let mut st = 999u32;
+    let mut noise = move || {
+        st = st.wrapping_mul(1664525).wrapping_add(1013904223);
+        ((st >> 9) & 0x7fffff) as f32 / 4194304.0 - 1.0
+    };
+    let mut f = Flanger::new(sr);
+    let p = FlangerParams {
+        mix: 1.0,
+        rate: 0.0,
+        depth: 0.0,
+        feedback: 0.0,
+        delay_ms: 2.0,
+    };
+    let n = 262144usize;
+    let mut l: Vec<f32> = (0..n).map(|_| noise() * 0.5).collect();
+    let mut r = l.clone();
+    for c in (0..n).step_by(32) {
+        f.process(&p, &mut l[c..c + 32], &mut r[c..c + 32]);
+    }
+    let mut acc = vec![0.0f64; 8192];
+    for seg in (0..8).map(|k| &l[k * 32768..(k + 1) * 32768]) {
+        let sp = filmsynth_engine::util::magnitude_spectrum(seg);
+        for (a, b) in acc.iter_mut().zip(&sp) {
+            *a += b;
+        }
+    }
+    // smooth over +-7 bins: per-bin noise otherwise jitters the flat comb
+    // bottom (first read: min at 236 Hz from variance alone)
+    let acc: Vec<f64> = (0..acc.len())
+        .map(|k| {
+            let (a, b) = (k.saturating_sub(7), (k + 8).min(acc.len()));
+            acc[a..b].iter().sum::<f64>() / (b - a) as f64
+        })
+        .collect();
+    let bin = sr as f64 / 32768.0;
+    let at = |hz: f64| acc[(hz / bin).round() as usize];
+    let peak_ref = (at(500.0) + at(1000.0)) * 0.5;
+    for expect in [250.0f64, 750.0, 1250.0] {
+        let (lo, hi) = (
+            ((expect * 0.9) / bin) as usize,
+            ((expect * 1.1) / bin) as usize,
+        );
+        let mut pk = lo;
+        for k in lo..hi.min(acc.len()) {
+            if acc[k] < acc[pk] {
+                pk = k;
+            }
+        }
+        let fpk = pk as f64 * bin;
+        let depth_db = 20.0 * (acc[pk] / peak_ref).log10();
+        let err_pct = (fpk / expect - 1.0).abs() * 100.0;
+        println!("W-flanger notch expect {expect:.0} Hz: min at {fpk:.0} Hz (err {err_pct:.1}%), depth {depth_db:.1} dB");
+        assert!(err_pct < 5.0, "notch {fpk} vs {expect}");
+        assert!(depth_db < -8.0, "notch depth {depth_db} dB too shallow");
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
