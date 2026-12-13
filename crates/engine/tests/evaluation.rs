@@ -4778,6 +4778,77 @@ fn svf_cutoff_calibration() {
     }
 }
 
+/// Modal strike-position law (Phase 06): mode gain = base_i * strike_i *
+/// sin(w_i), strike_i = 0.25+0.75*|sin(pi*(i+1)*pos)|. The exciter is a
+/// decaying noise burst (tau 0.3 ms at hardness=1), whose spectrum biases
+/// absolute mode ratios equally at both positions with the same seed —
+/// so assert ratio-of-ratios A_i/A_1 (pos0.5 vs pos0.25) against strike
+/// theory: mode2 0.195, mode3 1.0 (control), mode4 0.78.
+#[test]
+fn modal_strike_position_law() {
+    use filmsynth_engine::osc::physical::{Modal, ModalParams};
+    let sr = 48000.0f32;
+    let ratios_at = |pos: f32| -> Vec<f64> {
+        let mut m = Modal::new(5);
+        let p = ModalParams {
+            f0: 220.0,
+            set: 5,
+            modes: 4,
+            decay: 5.0,
+            damp: 0.0,
+            stretch: 0.0,
+            hardness: 1.0,
+            pos,
+            bow: 0.0,
+            velocity: 1.0,
+            sr,
+        };
+        m.strike(&p);
+        let n = 48000usize;
+        let (mut il, mut ir) = (vec![0.0f32; 64], vec![0.0f32; 64]);
+        let mut mono = vec![0.0f32; n];
+        let mut pos_i = 0;
+        while pos_i < n {
+            m.render(false, &mut il, &mut ir);
+            for k in 0..64 {
+                mono[pos_i + k] = 0.5 * (il[k] + ir[k]);
+            }
+            pos_i += 64;
+        }
+        let seg = &mono[4800..4800 + 16384];
+        let sp = filmsynth_engine::util::magnitude_spectrum(seg);
+        let bin = sr as f64 / 16384.0;
+        let a0 = {
+            let c = (220.0 / bin).round() as usize;
+            (c - 2..=c + 2).map(|k| sp[k]).fold(0.0f64, f64::max)
+        };
+        (1..=4usize)
+            .map(|i| {
+                let c = ((220.0 * i as f64) / bin).round() as usize;
+                (c - 2..=c + 2).map(|k| sp[k]).fold(0.0f64, f64::max) / a0
+            })
+            .collect()
+    };
+    let strike = |i: usize, pos: f64| -> f64 {
+        0.25 + 0.75 * (std::f64::consts::PI * (i as f64 + 1.0) * pos).sin().abs()
+    };
+    let (r25, r50) = (ratios_at(0.25), ratios_at(0.5));
+    for i in 1..4usize {
+        let meas = r50[i] / r25[i];
+        let exp = (strike(i, 0.5) / strike(0, 0.5)) / (strike(i, 0.25) / strike(0, 0.25));
+        println!(
+            "W-modalstrike mode{} ratio-of-ratios {:.3} (expect {exp:.3})",
+            i + 1,
+            meas
+        );
+        assert!(
+            (meas / exp - 1.0).abs() < 0.3,
+            "mode {}: {meas} vs {exp}",
+            i + 1
+        );
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
