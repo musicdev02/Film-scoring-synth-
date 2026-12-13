@@ -179,5 +179,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 41 | 16 | No Iceland/didgeridoo/dub/trombone/cymbal/orchestral-riser/double-bass/castanet/hand-pan/air-raid/ocean/cyber timbres | 140 factory presets | 12 presets: Iceland Pad, Didgeridoo Drone, Dub Bass, Trombone Braam, Cymbal Crash, Orchestral Riser, Double Bass Solo, Castanet Percussion, Hand Pan, Air Raid Tension, Ocean Texture, Cyber Trailer (CC1 glitch+braam layers) | All render `--check` clean; 4 gains tuned (Castanet −40.2→−29.8 RMS, Didgeridoo −32.3→−25.4, Orchestral Riser −29.6→−24.4, Iceland −15.4→−17.0 dBFS); `validate --all` (152) clean; library **140 → 152** | **Accepted** — Phase 16 batch 9 |
 
-Next queue: iterations 42–49 DSP/preset work, then the iteration-50
-comprehensive regression checkpoint.
+| 42 | 08 | LFO shape statistics unverified beyond range/frequency smoke tests (means/RMS per shape affect every mod destination's scaling) | 10 cycles @2 Hz per shape, seed-fixed: min/max/mean/RMS vs theoretical | Measured (no code change proposed) | All 12 shapes match theory: deterministic shapes exact (sine RMS 0.707, triangle/saw 0.577, square 1.000, pulse mean −0.500, shape9 mean +0.500/RMS 0.816, exp mean −0.509/RMS 0.720); random shapes within statistical tolerance (S&H RMS 0.525 vs 0.577 uniform ideal over finite anchors) | **No code change** — guard test `lfo_shape_statistics` |
+
+Next queue: Phase-16 batch 10; iterations 43–49, then regression checkpoint 50.

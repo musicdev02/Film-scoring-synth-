@@ -799,6 +799,57 @@ fn reverb_freeze_drift() {
     assert!(peak < 5.0, "frozen tail peak {peak}");
 }
 
+/// All 12 LFO shapes: range/mean/RMS vs theory over 10 cycles at 2 Hz.
+/// (sine .707, triangle .577, saw .577, square 1.0, pulse5 mean -.5,
+/// S&H uniform .577, shape9 mean +.5/rms .816, exp10 mean -.51/rms .72)
+#[test]
+fn lfo_shape_statistics() {
+    use filmsynth_engine::modulation::lfo::Lfo;
+    // (expected mean, expected rms) for deterministic shapes; None = range only
+    let expected: [(f32, f32); 12] = [
+        (0.0, 0.707),
+        (0.0, 0.577),
+        (0.0, 0.577),
+        (0.0, 0.577),
+        (0.0, 1.0),
+        (-0.5, 1.0),
+        (0.0, 0.577),
+        (0.0, 0.5),
+        (0.0, 0.52),
+        (0.5, 0.816),
+        (-0.51, 0.72),
+        (0.0, 0.48),
+    ];
+    for shape in 0..12usize {
+        let mut l = Lfo::new(42);
+        l.reset(0.0, 42);
+        let (mut mn, mut mx, mut sum, mut sq, mut cnt) = (1.0f32, -1.0f32, 0.0f64, 0.0f64, 0u64);
+        for i in 0..240000 {
+            let v = l.tick(shape, 2.0, 1.0 / 48000.0, 0.0, true);
+            if i >= 24000 {
+                // skip first 0.5 s (anchor statistics stabilise)
+                mn = mn.min(v);
+                mx = mx.max(v);
+                sum += v as f64;
+                sq += (v as f64).powi(2);
+                cnt += 1;
+            }
+        }
+        let mean = (sum / cnt as f64) as f32;
+        let rms = ((sq / cnt as f64).sqrt()) as f32;
+        let (em, er) = expected[shape];
+        println!(
+            "W-lfo shape {shape:2}: range [{mn:+.2},{mx:+.2}] mean {mean:+.3} (exp {em:+.2}) rms {rms:.3} (exp {er:.3})"
+        );
+        assert!(mn >= -1.01 && mx <= 1.01, "shape {shape} range [{mn},{mx}]");
+        assert!(
+            (mean - em).abs() < 0.12,
+            "shape {shape} mean {mean} vs {em}"
+        );
+        assert!((rms - er).abs() < 0.09, "shape {shape} rms {rms} vs {er}");
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
