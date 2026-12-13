@@ -193,4 +193,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 48 | 20 | Cumulative drift check: 41 iterations of DSP changes (velocity default, FM limiting, envelope shaping, compressor detector) since the Iter-7 calibration baseline — any preset levels broken? | Full `filmsynth audit` (176 presets), RMS diff vs `phase01-audit-calibrated.csv` for the original 44; mono-loss scan over all 176 | Median drift **−0.57 dB** (the expected Iter-19 velocity-reference shift), worst Dark Arp −2.6 dB, **zero presets >3 dB drift** → no recalibration needed. Problems: **0 across 176**. Worst mono fold-down −3.05 dB (Shaker, decorrelated noise at the physics floor) | **No code change** — new baseline committed (`docs/baselines/audit-iter48-176.csv`) |
 
-Next queue: iteration 49 demo re-render, then checkpoint 50.
+| 49 | 19 | Demo evidence pack stale after Iterations 28–48 (compressor detector, FM limiting, envelope shaping, velocity default all touch cue presets) | Re-ran `demos/render_demos.sh` (all 11 files `--check` clean) and diffed vs Iteration-27 table in `docs/DEMO_RENDERS.md` | Updated the pack to the Iteration-49 render (master `b6ac727`+) | All cues intact: RMS drift ≤0.3 dB on every cue (tension-rise −21.5→−21.5, ostinato −20.3→−20.6, trailer −24.4→−24.3); largest peak move Sub Growl −5.9→−8.1 dBFS (deeper compressor GR from Iter 44, crest 16.4→14.4 — controlled, not broken) | **Accepted** — evidence pack refreshed |
+
+Next: Iteration 50 comprehensive regression checkpoint (this turn, final entry).

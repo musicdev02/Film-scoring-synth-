@@ -2,7 +2,8 @@
 
 Rendered with `demos/render_demos.sh` (deterministic, `--check` on every file:
 no clipping, NaN, DC or silence problems). WAVs are git-ignored (`demos/out/`);
-this table is the committed record of the render at master `0df0aa2`+ (Iteration 27).
+this table is the committed record of the render at master `b6ac727`+ (Iteration 49
+re-render; vs Iteration 27 numbers all RMS within 0.3 dB, peaks within 2.2 dB).
 All numbers below are `filmsynth analyze` output on the rendered WAVs —
 headless measurements, not listening impressions.
 
@@ -10,10 +11,10 @@ headless measurements, not listening impressions.
 
 | Cue | Duration | Peak | RMS | Crest | Centroid | Mono-loss | Bands sub/low/mid/high |
 |---|---|---|---|---|---|---|---|
-| tension-rise | 39.0 s | −5.4 dBFS | −21.5 | 16.1 dB | 1825 Hz | −0.9 dB | 21/25/36/18 % |
-| ostinato-chase | 36.7 s | −1.7 | −20.3 | 18.6 | 2215 Hz | −0.3 | 24/22/34/19 % |
+| tension-rise | 39.0 s | −6.2 dBFS | −21.5 | 15.4 dB | 1822 Hz | −0.9 dB | 21/25/36/18 % |
+| ostinato-chase | 36.7 s | −2.7 | −20.6 | 17.9 | 2253 Hz | −0.3 | 24/22/34/19 % |
 | ethereal-dawn | 68.5 s | −3.1 | −19.6 | 16.4 | 3767 Hz | −0.7 | 0/18/48/34 % |
-| trailer-hit | 19.0 s | −1.0 | −24.4 | 23.4 | 2261 Hz | −0.3 | 28/16/30/26 % |
+| trailer-hit | 19.0 s | −1.7 | −24.3 | 22.6 | 2301 Hz | −0.3 | 28/16/30/26 % |
 
 What each cue exercises (from `crates/cli/src/demo.rs`):
 
@@ -22,12 +23,12 @@ What each cue exercises (from `crates/cli/src/demo.rs`):
   pulse sequencer, cinematic generators, sub management (21% sub band).
 - **ostinato-chase** — Ostinato Strings (pulse mode) over Cm–A♭–B♭–G with Low Horns,
   Sub Cinema, Taiko Hybrid hits and legato cello. Exercises: rhythmic scoring
-  density at −20.3 dBFS RMS with peaks to −1.7 (dense-arrangement headroom check).
+  density at −20.6 dBFS RMS with peaks to −2.7 (dense-arrangement headroom check).
 - **ethereal-dawn** — Vast Strings, Choir of Ghosts, harp arpeggios and glass bells
   with shimmer; the bright end of the library (3767 Hz centroid, 34% high band,
   0% sub — a deliberate no-sub cue).
 - **trailer-hit** — Reverse swell into a braam hit, metal percussion and glitch
-  stutters. Highest crest (23.4 dB): transient punctuation over −24.4 dBFS RMS bed.
+  stutters. Highest crest (22.6 dB): transient punctuation over −24.3 dBFS RMS bed.
 
 ## Preset auditions (same script)
 
@@ -35,10 +36,10 @@ What each cue exercises (from `crates/cli/src/demo.rs`):
 |---|---|---|---|---|---|
 | vast-strings.wav | −3.9 | −19.3 | 15.4 | 1371 Hz | −1.2 dB |
 | vast-strings-dark.wav | −4.7 | −22.5 | 17.7 | 379 Hz | −1.8 dB |
-| braam-classic.wav | −7.7 | −19.5 | 11.7 | 666 Hz | −0.3 dB |
+| braam-classic.wav | −8.2 | −19.6 | 11.4 | 665 Hz | −0.3 dB |
 | choir-of-ghosts.wav | −4.2 | −20.6 | 16.4 | 1371 Hz | −1.0 dB |
 | glass-bells.wav | −5.3 | −21.2 | 15.9 | 5720 Hz | −0.2 dB |
-| sub-growl.wav | −5.9 | −22.3 | 16.4 | 439 Hz | −0.2 dB |
+| sub-growl.wav | −8.1 | −22.6 | 14.4 | 437 Hz | −0.2 dB |
 | riser-four-bars.wav | −6.1 | −26.2 | 20.1 | 3179 Hz | −1.9 dB |
 
 `vast-strings-dark.wav` is the macro example (`--macro darkness=0.8 --macro space=0.6`):
