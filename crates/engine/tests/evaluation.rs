@@ -2874,6 +2874,69 @@ fn ladder_self_oscillation() {
     }
 }
 
+/// Modal fundamental decay law (Phase 06): single-mode tube resonator has
+/// per-sample pole r = 10^(-3/(T60*sr)) by construction — verify end-to-end
+/// that the struck envelope's log-linear decay slope gives back the
+/// requested decay (0.5 s and 2.0 s) within 12%.
+#[test]
+fn modal_decay_law() {
+    use filmsynth_engine::osc::physical::{Modal, ModalParams};
+    let sr = 48000.0f32;
+    for decay in [0.5f32, 2.0] {
+        let p = ModalParams {
+            f0: 220.0,
+            set: 5, // tube, fundamental ratio 1.0
+            modes: 1,
+            decay,
+            damp: 0.0,
+            stretch: 0.0,
+            hardness: 1.0,
+            pos: 0.25,
+            bow: 0.0,
+            velocity: 1.0,
+            sr,
+        };
+        let mut m = Modal::new(3);
+        m.strike(&p);
+        let total = (decay as usize * 60 / 50 + 2) * 48000;
+        let mut x = vec![0.0f32; total];
+        let (mut l, mut r) = (vec![0.0f32; 64], vec![0.0f32; 64]);
+        let mut pos = 0;
+        while pos < x.len() {
+            m.render(false, &mut l, &mut r);
+            x[pos..pos + 64].copy_from_slice(&l);
+            pos += 64;
+        }
+        // log-linear fit of 50ms-window RMS dB over [0.35, 0.95]*decay
+        let (t0, t1) = (decay as f64 * 0.35, decay as f64 * 0.95);
+        let (mut pts, mut t) = (Vec::new(), t0);
+        while t < t1 {
+            let a = (t * sr as f64) as usize;
+            let b = a + 2400;
+            let seg = &x[a..b.min(x.len())];
+            let rms = (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt();
+            if rms > 1e-9 {
+                pts.push((t + 0.025, 20.0 * (rms as f64).log10()));
+            }
+            t += 0.05;
+        }
+        let n = pts.len() as f64;
+        let tm: f64 = pts.iter().map(|p| p.0).sum::<f64>() / n;
+        let dm: f64 = pts.iter().map(|p| p.1).sum::<f64>() / n;
+        let slope: f64 = pts.iter().map(|p| (p.0 - tm) * (p.1 - dm)).sum::<f64>()
+            / pts.iter().map(|p| (p.0 - tm).powi(2)).sum::<f64>();
+        let t60 = -60.0 / slope;
+        println!(
+            "W-modal decay param {decay}: fitted T60 {t60:.2} s (slope {slope:.1} dB/s, {} pts)",
+            pts.len()
+        );
+        assert!(
+            (t60 / decay as f64 - 1.0).abs() < 0.12,
+            "decay {decay}: fitted {t60}"
+        );
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

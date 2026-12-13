@@ -311,4 +311,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 107 | 03 | **Ladder cannot self-oscillate**: resonance scale k=res×3.95 caps loop gain below the oscillation threshold 4, so max-resonance rings decay (measured T60 ≈0.5 s at fc=500 Hz) instead of sustaining like an analog ladder | Free-ring after impulse at res=1.0, fc=500/1000/4000: freq, decay/sustain, boundedness | Scale k to res×**4.05** (in-loop tanh bounds the limit cycle) | Oscillation now **sustained**: 499/1000/4000 Hz (≤0.1%), limit-cycle peak 0.055 / RMS 0.039 flat from 0.25 s to 2 s, bounded; regression: driven-ladder alias guard still passes, audit spot-checks Braam Classic/Titan Eight drift ≤0.03 dB vs Iter-100 baseline | **Accepted** — guard test `ladder_self_oscillation` |
 
-Next queue: iterations 108–149 toward the checkpoint-150 gate (417/300 presets).
+| 108 | 06 | Modal decay calibration unverified (pole radius formula `10^(−3/(T60·sr))` per mode — a factor error would make every bell/tube preset's ring time wrong) | Single-mode tube strike, decay 0.5/2.0: log-linear fit of 50 ms-window RMS decay slope → fitted T60 | Measured (no code change proposed) | Fitted T60 **0.50 s / 2.00 s exact** (slopes −120.0/−30.0 dB/s) | **No code change** — guard test `modal_decay_law` |
+
+Next queue: Phase-16 batch 32; iterations 109–149 toward checkpoint 150.
