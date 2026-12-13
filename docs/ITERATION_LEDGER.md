@@ -409,4 +409,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 156 | 05 | Additive tilt law unverified (tilt multiplies partials by h^−tilt in the target computation; a sign/exponent error would invert the brightness control) | Log-log harmonic slope at tilt 0/1 (saw spectrum, coherent FFT) vs −1/−2 theory | Measured (no code change proposed) | Slopes **−1.00 / −2.00 exact** | **No code change** — guard test `additive_tilt_law` |
 
-Next queue: iterations 157–199 toward the checkpoint-200 gate (549/300 presets).
+| 157 | 06 | Karplus brightness law unverified (excitation LP coefficient kk=0.03+0.97·bright — the pluck-brightness control could be inert) | Early-spectrum centroid at bright 0.05 vs 0.95 (f0=220) | Measured (no code change proposed) | Centroid **1899→3089 Hz** (1.63×) | **No code change** — guard test `karplus_brightness_law` |
+
+Next queue: Phase-16 batch 43; iterations 158–199 toward checkpoint 200.

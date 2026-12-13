@@ -5020,6 +5020,47 @@ fn additive_tilt_law() {
     assert!((s1 + 2.0).abs() < 0.15, "tilt1 slope {s1}");
 }
 
+/// Karplus brightness law (Phase 06): excitation LP coefficient
+/// kk=0.03+0.97*bright — bright=0.95 (white excitation) must centroid far
+/// above bright=0.05 (heavily lowpassed excitation) in the early spectrum.
+#[test]
+fn karplus_brightness_law() {
+    use filmsynth_engine::osc::physical::{KarplusStrong, StringParams};
+    use filmsynth_engine::util::Rng;
+    let sr = 48000.0f32;
+    let centroid = |bright: f32| -> f64 {
+        let mut ks = KarplusStrong::new();
+        let mut rng = Rng::new(9);
+        let p = StringParams {
+            f0: 220.0,
+            decay: 4.0,
+            damp: 0.3,
+            bright,
+            pos: 0.2,
+            velocity: 1.0,
+            sr,
+        };
+        ks.pluck(&p, &mut rng);
+        let mut x = vec![0.0f32; 8192];
+        for c in x.chunks_mut(64) {
+            ks.render(c);
+        }
+        let sp = filmsynth_engine::util::magnitude_spectrum(&x);
+        let bin = sr as f64 / 8192.0;
+        let (mut num, mut den) = (0.0f64, 0.0f64);
+        for (k, m) in sp.iter().enumerate().skip(1) {
+            if (k as f64 * bin) < 8000.0 {
+                num += k as f64 * bin * m;
+                den += m;
+            }
+        }
+        num / den.max(1e-18)
+    };
+    let (c_lo, c_hi) = (centroid(0.05), centroid(0.95));
+    println!("W-ksbright centroid bright0.05 {c_lo:.0}Hz bright0.95 {c_hi:.0}Hz");
+    assert!(c_hi > c_lo * 1.5, "brightness range {c_lo:.0} -> {c_hi:.0}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
