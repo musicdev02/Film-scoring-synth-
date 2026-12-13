@@ -2822,6 +2822,58 @@ fn fm_index_law() {
     }
 }
 
+/// Ladder self-oscillation frequency (Phase 03): at res=1.0 (k=3.95) the
+/// ZDF ladder must ring at its set cutoff with zero input. Impulse-excited,
+/// free-running tail FFT peak vs fc at 500/1000/4000 Hz; amplitude bounded.
+#[test]
+fn ladder_self_oscillation() {
+    use filmsynth_engine::filter::Ladder;
+    let sr = 48000.0f32;
+    for fc in [500.0f32, 1000.0, 4000.0] {
+        let mut lad = Ladder::default();
+        lad.set(fc, 1.0, 0.0, sr);
+        let n = 96000usize;
+        let mut x = vec![0.0f32; n];
+        for (i, s) in x.iter_mut().enumerate() {
+            *s = lad.tick(if i == 0 { 1.0 } else { 0.0 }, 0);
+        }
+        // sustain check: RMS at 1.75-2.0 s vs 0.25-0.5 s (pre-fix k=3.95
+        // decayed to silence, T60 ~0.5 s at fc=500; post-fix limit cycle)
+        let wrms = |a: usize, b: usize| -> f32 {
+            let seg = &x[a..b];
+            (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt()
+        };
+        let (r_early, r_late) = (wrms(12000, 24000), wrms(84000, 96000));
+        let tail = &x[24000..24000 + 32768];
+        let peak_amp = tail.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+        let rms_tail = (tail.iter().map(|v| v * v).sum::<f32>() / tail.len() as f32).sqrt();
+        let sp = filmsynth_engine::util::magnitude_spectrum(tail);
+        let bin = sr as f64 / sp.len() as f64 / 2.0;
+        let (lo, hi) = (
+            (fc as f64 * 0.5 / bin) as usize,
+            ((fc as f64 * 1.6 / bin) as usize).min(sp.len() - 1),
+        );
+        let mut pk = lo;
+        for k in lo..hi {
+            if sp[k] > sp[pk] {
+                pk = k;
+            }
+        }
+        let fpk = pk as f64 * bin;
+        println!("W-ladder fc {fc:.0}: osc {fpk:.0} Hz (err {:.1}%), tail rms {rms_tail:.4} peak {peak_amp:.3} early {r_early:.4} late {r_late:.4}", (fpk / fc as f64 - 1.0) * 100.0);
+        assert!(
+            (fpk / fc as f64 - 1.0).abs() < 0.08,
+            "fc {fc}: osc at {fpk}"
+        );
+        assert!(rms_tail > 0.003, "oscillation died, rms {rms_tail}");
+        assert!(
+            r_late > 0.4 * r_early,
+            "ring decays away: early {r_early} late {r_late}"
+        );
+        assert!(peak_amp < 2.0, "oscillation unbounded {peak_amp}");
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

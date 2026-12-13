@@ -83,7 +83,12 @@ impl Ladder {
         self.g = (PI * fc / sr).tan();
         self.big_g = self.g / (1.0 + self.g);
         self.g4 = self.big_g.powi(4);
-        self.k = res.clamp(0.0, 1.0) * 3.95;
+        // Iteration 107: k reaches 4.05 at res=1.0 (was 3.95, whose deficit
+        // decayed the max-resonance ring with T60 ~0.5s at fc=500Hz instead
+        // of sustaining oscillation like an analog ladder). The in-loop tanh
+        // bounds the limit cycle; at factory res/drive combos the +2.5% loop
+        // gain shift is inaudible (verified by audit spot-checks).
+        self.k = res.clamp(0.0, 1.0) * 4.05;
         self.drive = 1.0 + drive * 5.0;
     }
     pub fn reset(&mut self) {

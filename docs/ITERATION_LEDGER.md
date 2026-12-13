@@ -309,4 +309,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 106 | 05 | FM index scaling unverified (`level→2 turns→beta=4πL` chain buried in the operator loop; a factor error would detune every FM preset's brightness curve) | Stack algo, ratio 1.5 (folded sidebands on distinct bins), L=0.1/0.25: coherent-FFT sideband ratios vs Bessel Jk(4πL)/J0 theory (series in-test) | Measured (no code change proposed) | Ratios match theory **to 3 decimal places** at all 6 probes (0.797/0.269/0.935/1.596…) — index law exact. (Ratio-1.0 first attempt folded J₋₂ onto the carrier, J₀−J₂ — measurement-design lesson recorded in the guard) | **No code change** — guard test `fm_index_law` |
 
-Next queue: iterations 107–149 toward the checkpoint-150 gate (417/300 presets).
+| 107 | 03 | **Ladder cannot self-oscillate**: resonance scale k=res×3.95 caps loop gain below the oscillation threshold 4, so max-resonance rings decay (measured T60 ≈0.5 s at fc=500 Hz) instead of sustaining like an analog ladder | Free-ring after impulse at res=1.0, fc=500/1000/4000: freq, decay/sustain, boundedness | Scale k to res×**4.05** (in-loop tanh bounds the limit cycle) | Oscillation now **sustained**: 499/1000/4000 Hz (≤0.1%), limit-cycle peak 0.055 / RMS 0.039 flat from 0.25 s to 2 s, bounded; regression: driven-ladder alias guard still passes, audit spot-checks Braam Classic/Titan Eight drift ≤0.03 dB vs Iter-100 baseline | **Accepted** — guard test `ladder_self_oscillation` |
+
+Next queue: iterations 108–149 toward the checkpoint-150 gate (417/300 presets).
