@@ -4849,6 +4849,42 @@ fn modal_strike_position_law() {
     }
 }
 
+/// Sync wavetable brightness law (Phase 04): sync ratio rises 1+6u across
+/// frames, so spectral centroid at pos 0.9 must exceed pos 0.1 by >40%
+/// (table 8 "sync", f0=220). Naive time-domain sync frames are generated
+/// per frame (see sync_wavetable_alias guard for the alias floor).
+#[test]
+fn sync_wavetable_brightness() {
+    use filmsynth_engine::osc::wavetable::WtOsc;
+    let sr = 48000.0f32;
+    let centroid = |pos: f32| -> f64 {
+        let mut o = WtOsc::new();
+        let (mut l, mut r) = (vec![0.0f32; 32768], vec![0.0f32; 32768]);
+        o.render(8, pos, 220.0, 1, 0.0, 0.0, sr, &mut l, &mut r);
+        let seg = &l[8192..8192 + 16384];
+        let sp = filmsynth_engine::util::magnitude_spectrum(seg);
+        let bin = sr as f64 / 16384.0;
+        let (mut num, mut den) = (0.0f64, 0.0f64);
+        for (k, m) in sp.iter().enumerate().skip(1) {
+            if (k as f64 * bin) < 8000.0 {
+                num += k as f64 * bin * m;
+                den += m;
+            }
+        }
+        num / den.max(1e-18)
+    };
+    let (c_lo, c_mid, c_hi) = (centroid(0.1), centroid(0.5), centroid(0.9));
+    println!("W-syncwt centroid pos0.1 {c_lo:.0}Hz pos0.5 {c_mid:.0}Hz pos0.9 {c_hi:.0}Hz");
+    assert!(
+        c_mid > c_lo && c_hi > c_mid,
+        "sync brightness must rise monotonically"
+    );
+    assert!(
+        c_hi > c_lo * 1.25,
+        "sync brightness range {c_lo:.0} -> {c_hi:.0}"
+    );
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

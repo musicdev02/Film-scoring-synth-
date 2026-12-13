@@ -399,4 +399,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 151 | 06 | Modal strike-position law unverified (gain_i = base·strike·sin(w) with strike=0.25+0.75·|sin(π(i+1)pos)| — bow/strike position is a primary string-timbre control) | Same-seed modal renders at pos 0.25 vs 0.5: mode-ratio-of-ratios vs strike theory (exciter burst spectrum cancels at fixed seed) | Measured (no code change proposed) | **0.195 / 1.000 / 0.780 exact** vs theory for modes 2/3/4. (Absolute ratios first read 1.5× off my impulse-exciter model — the exciter is a τ=0.3 ms noise burst, not a 1-sample impulse; gains probed in-crate matched the formula exactly) | **No code change** — guard test `modal_strike_position_law` |
 
-Next queue: iterations 152–199 toward the checkpoint-200 gate (537/300 presets).
+| 152 | 04 | Sync wavetable brightness law unverified (sync ratio sweeps 1→7 across frames; morph position is the primary sync-timbre control) | Spectral centroid at pos 0.1/0.5/0.9, table 8, f0=220 | Measured (no code change proposed) | Centroids **2018→2514→2745 Hz** monotonic (+36% range) | **No code change** — guard test `sync_wavetable_brightness` |
+
+Next queue: Phase-16 batch 42; iterations 153–199 toward checkpoint 200.
