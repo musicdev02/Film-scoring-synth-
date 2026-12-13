@@ -177,6 +177,61 @@ fn wavetable_morph_energy() {
     }
 }
 
+/// Velocity->level response of a default layer (vel_sens unset = registry
+/// default): total dynamic range available to a performed note, in dB re vel 127.
+#[test]
+fn velocity_dynamic_range() {
+    use filmsynth_engine::{Event, Preset, Synth, SynthConfig};
+    let mut p = Preset::new("t", "Test");
+    p.set("master.gain", 1.0)
+        .set("rev.return", 0.0)
+        .set("master.ceiling", 0.0);
+    let l = p.add_layer("L");
+    l.set("a.wave1", 3.0)
+        .choose("f1.type", "off")
+        .set("layer.send_rev", 0.0)
+        .set("layer.level", 1.0);
+    // NOTE: layer.vel_sens deliberately unset -> registry default applies
+    l.set("amp.a", 0.001).set("amp.s", 1.0).set("amp.r", 0.05);
+    let rms_at = |vel: u8| -> f32 {
+        let mut s = Synth::new(SynthConfig {
+            sample_rate: 48000.0,
+            ..Default::default()
+        });
+        s.load_preset(&p);
+        s.schedule_at(
+            0,
+            Event::NoteOn {
+                ch: 0,
+                note: 60,
+                vel,
+            },
+        );
+        let (mut l, mut r) = (vec![0.0f32; 48000], vec![0.0f32; 48000]);
+        for (a, b) in l.chunks_mut(256).zip(r.chunks_mut(256)) {
+            s.process(a, b);
+        }
+        let seg = &l[24000..48000];
+        (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt()
+    };
+    let r127 = rms_at(127).max(1e-9);
+    let mut soft_db = 0.0f32;
+    for vel in [2u8, 8, 24, 64, 100, 127] {
+        let db = 20.0 * (rms_at(vel) / r127).log10();
+        println!("W-vel vel {vel:3} level {db:+6.1} dB re vel127");
+        if vel == 8 {
+            soft_db = db;
+        }
+    }
+    println!("W-vel dynamic range vel8..127 = {:.1} dB", -soft_db);
+    // Baseline (default vel_sens 0.5): vel8 was only -5.5 dB re vel127.
+    // With default 0.95: vel8 ~= -19 dB, vel100 stays within ~1 dB of vel127.
+    assert!(
+        soft_db < -15.0,
+        "velocity range too narrow: vel8 {soft_db} dB"
+    );
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

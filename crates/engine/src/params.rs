@@ -329,7 +329,12 @@ param_table! { L, LAYER_PARAMS, NL;
     VoiceMode => choice("layer.voice_mode", "Voice Mode", VOICE_MODES, 0),
     Glide => lin("layer.glide", "Glide Time", 0.0, 5.0, 0.0, Unit::Sec, 0),
     PbRange => int("layer.pb_range", "Pitch Bend Range", 0, 24, 2, Unit::Semi),
-    VelSens => lin("layer.vel_sens", "Velocity Sensitivity", 0.0, 1.0, 0.5, Unit::None, 0),
+    // Default 0.95 (was 0.5): at 0.5 the vel_gain floor (1-vs) limited a default
+    // layer to ~6 dB of velocity dynamics (measured vel8 vs vel127 = -5.5 dB),
+    // so pp playing was nearly as loud as ff. At 0.95 the range is ~19 dB at
+    // vel 8 while vel 100 (the audition/calibration reference) shifts by only
+    // ~-1 dB. Explicit per-layer values are unaffected. (Iteration 19.)
+    VelSens => lin("layer.vel_sens", "Velocity Sensitivity", 0.0, 1.0, 0.95, Unit::None, 0),
     VoicePan => lin("layer.voice_pan", "Random Voice Pan", 0.0, 1.0, 0.0, Unit::None, 0),
     Drift => lin("layer.drift", "Analog Drift", 0.0, 1.0, 0.0, Unit::None, 0),
     Gain => lin("amp.gain", "Voice Gain", 0.0, 1.0, 1.0, Unit::None, 1),
