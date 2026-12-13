@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **target crossed — 369/300** (27 batches, latest = Iter 87; +1 orphan registered Iter 76) |
+| 16 | Create 300+ distinctive professional presets | **target crossed — 381/300** (28 batches, latest = Iter 89; +1 orphan registered Iter 76) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -273,4 +273,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 88 | 17 | Dense-arrangement headroom unverified (12-note cluster × multi-layer stack could slam the limiter and pump in templates) | Blockbuster Twelve, 12-note held cluster vel 110, 3 s: peak vs ceiling, RMS, crest, clamp engagement | Measured (no code change proposed) | Peak **0.394 vs ceiling 0.966** (−7.8 dB headroom), crest **14.1 dB**, clamp engagement **0.00%** — limiter untouched at dense polyphony; per-voice gains leave comfortable template headroom | **No code change** — guard test `dense_arrangement_headroom` |
 
-Next queue: Phase-16 batch 28; iterations 89–99 toward checkpoint 100.
+| 89 | 16 | Continued breadth past 300: no dune-sea-three/kiln-five/sub-fuzz-five/titan-six/fissure-six/altitude-eight/viola-solo-seven/tom-eight/temple-bell-eight/perimeter-nine/deep-current-eight/blockbuster-thirteen timbres | 369 factory presets | 12 presets: Dune Sea Three Pad, Kiln Five Drone, Sub Fuzz Five Bass, Titan Six Braam, Fissure Six Impact, Altitude Eight Riser, Viola Solo Seven, Tom Eight Percussion, Temple Bell Eight, Perimeter Nine Tension, Deep Current Eight, Blockbuster Thirteen | All render `--check` clean; 1 gain tuned (Altitude Eight −28.2→−24.3 dBFS); `validate --all` (381) clean; library **369 → 381** | **Accepted** — Phase 16 batch 28 |
+
+Next queue: iterations 90–99 toward the checkpoint-100 regression gate (381/300 presets).
