@@ -1757,6 +1757,52 @@ fn subdrop_fade_kink() {
     );
 }
 
+/// Granular source-boundary wrap click: a ramp source (0→1 over the buffer,
+/// discontinuous loop point) with grains centred near the end must wrap
+/// mid-grain. Measure max |sample-to-sample| step in the output vs the
+/// grain's own slew elsewhere.
+#[test]
+fn granular_wrap_click() {
+    use filmsynth_engine::osc::granular::{GrainParams, GranularOsc};
+    let sr = 48000.0f32;
+    let src: Vec<f32> = (0..44100).map(|i| i as f32 / 44100.0).collect();
+    let mut g = GranularOsc::new(3);
+    let p = GrainParams {
+        pos: 0.9,
+        pos_jit: 0.3,
+        size_ms: 300.0,
+        density: 20.0,
+        semi: 0.0,
+        semi_jit: 0.0,
+        spread: 0.0,
+        scan: 0.0,
+        reverse: 0.0,
+        sr,
+        src_sr: 44100.0,
+    };
+    let (mut l, mut r) = (Vec::new(), Vec::new());
+    let (mut bl, mut br) = ([0.0f32; 64], [0.0f32; 64]);
+    for _ in 0..3000 {
+        g.render(&p, &src, &mut bl, &mut br);
+        l.extend_from_slice(&bl);
+        r.extend_from_slice(&br);
+    }
+    let max_d = l
+        .windows(2)
+        .map(|w| (w[1] - w[0]).abs())
+        .fold(0.0f32, f32::max);
+    // median slew for context (p90 of |delta|)
+    let mut deltas: Vec<f32> = l.windows(2).map(|w| (w[1] - w[0]).abs()).collect();
+    deltas.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let p90 = deltas[(deltas.len() as f32 * 0.9) as usize];
+    println!(
+        "W-granwrap max step {max_d:.3}, p90 step {p90:.4}, ratio {:.1}x",
+        max_d / p90.max(1e-9)
+    );
+    // Baseline (no edge fade): max step 0.387. With 128-sample edge fades: 0.007.
+    assert!(max_d < 0.02, "granular wrap click {max_d}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

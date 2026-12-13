@@ -227,7 +227,12 @@ impl GranularOsc {
                 let c1 = 0.5 * (y1 - ym);
                 let c2 = ym - 2.5 * y0 + 2.0 * y1 - 0.5 * y2;
                 let c3 = 0.5 * (y2 - ym) + 1.5 * (y0 - y1);
-                let s = (((c3 * f + c2) * f + c1) * f + y0) * w;
+                // Iteration 80: fade grains approaching either source boundary
+                // (128 source samples) so mid-grain loop wraps of non-looping
+                // user samples crossfade through zero instead of clicking
+                // (measured worst step 0.387 vs 0.0002 typical slew).
+                let edge = (x.min(slen - x) / 128.0).min(1.0);
+                let s = (((c3 * f + c2) * f + c1) * f + y0) * w * edge;
                 l += s * g.gl;
                 r += s * g.gr;
                 g.pos = x + g.inc;
