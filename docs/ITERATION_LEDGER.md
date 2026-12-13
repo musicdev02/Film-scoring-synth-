@@ -357,4 +357,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 130 | 15 | Arp velocity humanization unverified (timing humanize was measured in Iter 26; velocity jitter magnitude affects ostinato feel on every humanized pattern) | 200 On velocities at humanize 0 vs 1 (base vel 100): mean/std/range vs uniform ±12 theory (std 6.93) | Measured (no code change proposed) | hum0 constant 100.0; hum1 mean **99.0** (u8 truncation), std **6.58**, range **[88,111]** — uniform law as designed | **No code change** — guard test `arp_velocity_humanize_law` |
 
-Next queue: iterations 131–149 toward the checkpoint-150 gate (477/300 presets).
+| 131 | 07 | **Grain-pool cap mismatch**: MAX_GRAINS=16 with uncapped overlap in gain normalization — extreme legal settings (1000 ms × 200/s) dropped spawns and rendered −4.8 dB vs density-64 at the same saturation; spawn-rate law itself was unverified | Burst-count spawn rate (const source, density 5) + cap loudness (size 1000 ms, density 64 vs 200) | Pool 16→64 and overlap clamped to pool size in gain calc | Spawn rate **4.87/s** (density 5, unchanged); cap diff **−4.8 → +0.2 dB**; all 4 granular tests pass; bench per-voice unchanged (~1.2%) | **Accepted** — guard test `granular_density_and_cap` |
+
+Next queue: iterations 132–149 toward the checkpoint-150 gate (477/300 presets).

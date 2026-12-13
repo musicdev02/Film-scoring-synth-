@@ -3,7 +3,11 @@
 use crate::util::{cos_turns, sin_turns, Rng};
 use std::sync::OnceLock;
 
-pub const MAX_GRAINS: usize = 16;
+// Iteration 131: 16 -> 64. At the old cap, extreme-but-legal settings
+// (size 1000 ms x density 200 = 200 grains wanted) silently dropped spawns
+// AND mis-normalized gain (overlap uncapped in the gain formula), landing
+// ~5 dB quieter than density-64 at the same pool saturation.
+pub const MAX_GRAINS: usize = 64;
 pub const SOURCE_SR: f32 = 44100.0;
 
 static SOURCES: OnceLock<Vec<Vec<f32>>> = OnceLock::new();
@@ -174,7 +178,7 @@ impl GranularOsc {
         let slen = src.len() as f32;
         let interval = p.sr / p.density.max(0.1);
         let glen = (p.size_ms * 0.001 * p.sr).max(16.0);
-        let overlap = (glen / interval).max(1.0);
+        let overlap = (glen / interval).clamp(1.0, MAX_GRAINS as f32);
         let gain = 1.0 / overlap.sqrt();
         self.scan_pos += p.scan * 0.2 * n as f32 / p.sr;
         self.scan_pos -= self.scan_pos.floor();

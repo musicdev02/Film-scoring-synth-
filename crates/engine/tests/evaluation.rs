@@ -3933,6 +3933,98 @@ fn arp_velocity_humanize_law() {
     assert!((m1 - 100.0).abs() < 2.0, "mean {m1}");
 }
 
+/// Granular density law + grain-pool cap (Phase 07): (a) sparse grains
+/// (const source, 10 ms, density 5) spawn at 5/s mean rate (burst count
+/// over 39 s); (b) extreme overlap (size 1000 ms, density 200 vs 64) must
+/// render at similar loudness — the 16-grain pool + uncapped overlap gain
+/// previously made density-200 ~11 dB quieter than density-64.
+#[test]
+fn granular_density_and_cap() {
+    use filmsynth_engine::osc::granular::{builtin_source, GrainParams, GranularOsc, SOURCE_SR};
+    let sr = 48000.0f32;
+    // (a) burst counting on a constant source
+    {
+        let mut g = GranularOsc::new(11);
+        let p = GrainParams {
+            pos: 0.3,
+            pos_jit: 0.0,
+            size_ms: 10.0,
+            density: 5.0,
+            semi: 0.0,
+            semi_jit: 0.0,
+            spread: 0.0,
+            scan: 0.0,
+            reverse: 0.0,
+            sr,
+            src_sr: SOURCE_SR,
+        };
+        let src = vec![1.0f32; 176400];
+        let (mut l, mut r) = (Vec::new(), Vec::new());
+        let (mut bl, mut br) = ([0.0f32; 64], [0.0f32; 64]);
+        for _ in 0..30000 {
+            g.render(&p, &src, &mut bl, &mut br);
+            l.extend_from_slice(&bl);
+            r.extend_from_slice(&br);
+        }
+        let mut bursts = 0usize;
+        let mut last = 0usize;
+        let mut first: Option<usize> = None;
+        let mut last_t = 0usize;
+        for i in 48000..l.len() - 1 {
+            let a = l[i].abs();
+            if a > 0.5 && a >= l[i - 1].abs() && a >= l[i + 1].abs() && i - last > 1920 {
+                bursts += 1;
+                if first.is_none() {
+                    first = Some(i);
+                }
+                last_t = i;
+                last = i;
+            }
+        }
+        let span_s = (last_t - first.unwrap_or(0)) as f64 / sr as f64;
+        let rate = bursts as f64 / 39.0;
+        println!("W-gran density5: bursts {bursts} in 39s (rate {rate:.2}/s, span {span_s:.1}s)");
+        assert!(
+            (bursts as i32 - 195).abs() <= 15,
+            "burst count {bursts} vs ~195"
+        );
+        assert!((rate - 5.0).abs() < 0.4, "spawn rate {rate}");
+    }
+    // (b) cap loudness: size 1000ms noise source, density 200 vs 64
+    let rms_at = |density: f32| -> f32 {
+        let mut g = GranularOsc::new(7);
+        let p = GrainParams {
+            pos: 0.3,
+            pos_jit: 0.2,
+            size_ms: 1000.0,
+            density,
+            semi: 0.0,
+            semi_jit: 0.0,
+            spread: 0.0,
+            scan: 0.05,
+            reverse: 0.0,
+            sr,
+            src_sr: SOURCE_SR,
+        };
+        let (mut l, mut r) = (Vec::new(), Vec::new());
+        let (mut bl, mut br) = ([0.0f32; 64], [0.0f32; 64]);
+        for _ in 0..1500 {
+            g.render(&p, builtin_source(1), &mut bl, &mut br);
+            l.extend_from_slice(&bl);
+            r.extend_from_slice(&br);
+        }
+        let seg = &l[48000..];
+        (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt()
+    };
+    let (r64, r200) = (rms_at(64.0), rms_at(200.0));
+    let db = 20.0 * (r200 / r64).log10();
+    println!(
+        "W-gran cap: density64 rms {:.3}, density200 rms {:.3} (diff {db:+.1} dB)",
+        r64, r200
+    );
+    assert!(db.abs() < 2.5, "cap loudness diff {db} dB");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
