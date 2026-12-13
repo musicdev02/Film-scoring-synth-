@@ -130,10 +130,26 @@ pub fn analyze(l: &[f32], r: &[f32], sr: f32) -> Stats {
         } else {
             0.0
         },
-        band_sub: if btot > 0.0 { (bsub / btot) as f32 } else { 0.0 },
-        band_low: if btot > 0.0 { (blow / btot) as f32 } else { 0.0 },
-        band_mid: if btot > 0.0 { (bmid / btot) as f32 } else { 0.0 },
-        band_high: if btot > 0.0 { (bhigh / btot) as f32 } else { 0.0 },
+        band_sub: if btot > 0.0 {
+            (bsub / btot) as f32
+        } else {
+            0.0
+        },
+        band_low: if btot > 0.0 {
+            (blow / btot) as f32
+        } else {
+            0.0
+        },
+        band_mid: if btot > 0.0 {
+            (bmid / btot) as f32
+        } else {
+            0.0
+        },
+        band_high: if btot > 0.0 {
+            (bhigh / btot) as f32
+        } else {
+            0.0
+        },
     }
 }
 

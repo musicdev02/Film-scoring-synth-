@@ -1749,17 +1749,18 @@ fn trailer_hit_stack() -> Preset {
         .set("comp.makeup", 3.0)
         .set("width.bass_mono", 100.0)
         .set("master.gain", 0.500);
-    let mk = |p: &mut Preset, name: &str, kind: &str, len: f32, tone: f32, level: f32, span: f32| {
-        let l = p.add_layer(name);
-        l.choose("osc.mode", "cinematic")
-            .choose("cine.kind", kind)
-            .set("cine.len", len)
-            .set("cine.tone", tone)
-            .set("cine.span", span)
-            .set("layer.level", level);
-        pad_env(l, 0.01, 1.0, 1.0, 2.0);
-        l.set("layer.send_rev", 0.35);
-    };
+    let mk =
+        |p: &mut Preset, name: &str, kind: &str, len: f32, tone: f32, level: f32, span: f32| {
+            let l = p.add_layer(name);
+            l.choose("osc.mode", "cinematic")
+                .choose("cine.kind", kind)
+                .set("cine.len", len)
+                .set("cine.tone", tone)
+                .set("cine.span", span)
+                .set("layer.level", level);
+            pad_env(l, 0.01, 1.0, 1.0, 2.0);
+            l.set("layer.send_rev", 0.35);
+        };
     mk(&mut p, "Impact", "impact", 3.0, 0.7, 0.8, 48.0);
     mk(&mut p, "Boom", "boom", 5.0, 0.4, 0.7, 48.0);
     mk(&mut p, "Sub Drop", "subdrop", 3.0, 0.5, 0.8, 36.0);
@@ -1836,7 +1837,10 @@ fn midnight_ostinato() -> Preset {
         .set("arp.steps", 8.0)
         .set("master.bpm", 112.0)
         .set("master.gain", 1.600);
-    for (i, v) in [1.0, 0.5, 0.65, 0.5, 0.9, 0.5, 0.65, 0.75].iter().enumerate() {
+    for (i, v) in [1.0, 0.5, 0.65, 0.5, 0.9, 0.5, 0.65, 0.75]
+        .iter()
+        .enumerate()
+    {
         p.arp_steps[i].vel = *v;
     }
     p.set("dly.sync", 7.0)

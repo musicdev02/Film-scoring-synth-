@@ -6,7 +6,7 @@ use filmsynth_engine::filter::VoiceFilter;
 use filmsynth_engine::fx::dist::{SatParams, Saturator};
 use filmsynth_engine::osc::analog::{AnalogOsc, AnalogParams};
 use filmsynth_engine::osc::granular::{GrainParams, GranularOsc};
-use filmsynth_engine::util::{magnitude_spectrum_rect, fast_tanh, Rng};
+use filmsynth_engine::util::{fast_tanh, magnitude_spectrum_rect, Rng};
 
 fn corr(l: &[f32], r: &[f32]) -> f64 {
     let (mut sl, mut sr, mut slr, mut el, mut er) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
@@ -104,8 +104,14 @@ fn comb_tail_darkens() {
     // 700 ms): the fixed one-pole still attenuates ~3%/pass at 4 kHz, so the
     // tail darkens ~4-10x. The original W5 hypothesis (uniformly bright ring)
     // is largely rejected. Guard darkening; no code change in Iter 12.
-    assert!(late < early * 0.5, "comb tail should darken: {early} -> {late}");
-    assert!(late_rms > 1e-6, "tail still measurable, late RMS {late_rms}");
+    assert!(
+        late < early * 0.5,
+        "comb tail should darken: {early} -> {late}"
+    );
+    assert!(
+        late_rms > 1e-6,
+        "tail still measurable, late RMS {late_rms}"
+    );
 }
 
 /// A 9 kHz sine source (at 44.1 kHz) played back pitched +12 st: output fundamental
@@ -162,7 +168,13 @@ fn attack_peak_smoothness() {
     use filmsynth_engine::modulation::env::{Adsr, AdsrParams};
     use filmsynth_engine::params::{layer_defaults, L};
     let curve = layer_defaults()[L::AmpCurve as usize];
-    let p = AdsrParams { a: 0.01, d: 0.15, s: 0.6, r: 0.2, curve };
+    let p = AdsrParams {
+        a: 0.01,
+        d: 0.15,
+        s: 0.6,
+        r: 0.2,
+        curve,
+    };
     let sr = 48000.0f32;
     let mut env = Adsr::default();
     env.note_on();
@@ -253,7 +265,10 @@ fn stereo_pink_and_brown_noise_are_independent() {
         let (l, r) = noise_render(kind);
         let c = corr(&l[4800..], &r[4800..]);
         println!("W1 {name} noise L/R correlation = {c:+.3}");
-        assert!(c.abs() < 0.15, "{name} noise L/R corr {c:+.3} (shared state?)");
+        assert!(
+            c.abs() < 0.15,
+            "{name} noise L/R corr {c:+.3} (shared state?)"
+        );
     }
 }
 
@@ -305,7 +320,13 @@ fn diode_saturation_dc_and_asymptote() {
         .collect();
     let (mut s, mut l, mut r) = (Saturator::new(sr), x.clone(), x.clone());
     s.process(
-        &SatParams { drive: 0.8, mode: 4, tone: 1.0, mix: 1.0, out_db: 0.0 },
+        &SatParams {
+            drive: 0.8,
+            mode: 4,
+            tone: 1.0,
+            mix: 1.0,
+            out_db: 0.0,
+        },
         &mut l,
         &mut r,
     );
@@ -316,5 +337,8 @@ fn diode_saturation_dc_and_asymptote() {
         .fold((0.0f32, 0.0f32), |(p, nn), v| (p.max(*v), nn.min(*v)));
     println!("W4 diode mode: DC {dc:+.5}, peak +{pos:.3} / {neg:.3}");
     assert!(dc.abs() < 0.01, "diode DC {dc}");
-    assert!((pos + neg).abs() < 0.15 * pos.max(-neg), "asymptotes +{pos}/{neg}");
+    assert!(
+        (pos + neg).abs() < 0.15 * pos.max(-neg),
+        "asymptotes +{pos}/{neg}"
+    );
 }

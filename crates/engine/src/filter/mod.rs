@@ -565,7 +565,9 @@ impl VoiceFilter {
                     let g = 1.0 + drive * 3.0;
                     let svf = &mut self.svf;
                     for x in buf.iter_mut() {
-                        *x = self.os.process(*x, |s| svf.tick(fast_tanh(s * g) / g.sqrt(), mode));
+                        *x = self
+                            .os
+                            .process(*x, |s| svf.tick(fast_tanh(s * g) / g.sqrt(), mode));
                     }
                 } else if drive > 0.0 {
                     let g = 1.0 + drive * 3.0;

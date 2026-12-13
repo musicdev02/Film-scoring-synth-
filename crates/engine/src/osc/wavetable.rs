@@ -326,7 +326,8 @@ pub fn pw_square_spec(pw: f32) -> Spec {
     (1..=HMAX)
         .map(|h| {
             let hf = h as f32;
-            let a = (2.0 / (std::f32::consts::PI * hf)) * (2.0 * std::f32::consts::PI * hf * pw).sin();
+            let a =
+                (2.0 / (std::f32::consts::PI * hf)) * (2.0 * std::f32::consts::PI * hf * pw).sin();
             let b = (2.0 / (std::f32::consts::PI * hf))
                 * (1.0 - (2.0 * std::f32::consts::PI * hf * pw).cos());
             ((a * a + b * b).sqrt(), a.atan2(b))
