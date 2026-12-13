@@ -900,6 +900,70 @@ fn compressor_attack_overshoot() {
     );
 }
 
+/// Pitch-bend linearity: cents offset vs bend value (default ±2 st range)
+/// through the full Synth, FFT-peak measured. The behaviour suite only
+/// checks the +1.0 endpoint.
+#[test]
+fn pitch_bend_linearity() {
+    use filmsynth_engine::{Preset, Synth, SynthConfig};
+    let mut p = Preset::new("t", "Test");
+    p.set("master.gain", 1.0)
+        .set("rev.return", 0.0)
+        .set("master.ceiling", 0.0);
+    let l = p.add_layer("L");
+    l.set("a.wave1", 3.0)
+        .choose("f1.type", "off")
+        .set("layer.send_rev", 0.0)
+        .set("layer.level", 1.0);
+    l.set("amp.a", 0.001).set("amp.s", 1.0).set("amp.r", 0.05);
+    let freq_at = |bend: f32| -> f32 {
+        let mut s = Synth::new(SynthConfig {
+            sample_rate: 48000.0,
+            ..Default::default()
+        });
+        s.load_preset(&p);
+        s.schedule_at(
+            0,
+            filmsynth_engine::Event::NoteOn {
+                ch: 0,
+                note: 69,
+                vel: 110,
+            },
+        );
+        s.pitch_bend(bend);
+        let (mut l, mut r) = (vec![0.0f32; 48000], vec![0.0f32; 48000]);
+        for (a, b) in l.chunks_mut(256).zip(r.chunks_mut(256)) {
+            s.process(a, b);
+        }
+        let seg = &l[20000..36384];
+        let sp = filmsynth_engine::util::magnitude_spectrum(seg);
+        let bin_hz = 48000.0f32 / seg.len() as f32;
+        let mut bk = 1usize;
+        for k in 1..sp.len() - 1 {
+            if sp[k] > sp[bk] {
+                bk = k;
+            }
+        }
+        let (a, bb, c) = (sp[bk - 1].ln(), sp[bk].ln(), sp[bk + 1].ln());
+        let denom = a - 2.0 * bb + c;
+        let shift = if denom.abs() > 1e-12 {
+            0.5 * (a - c) / denom
+        } else {
+            0.0
+        };
+        (bk as f32 + shift.clamp(-1.0, 1.0) as f32) * bin_hz
+    };
+    let mut worst = 0.0f32;
+    for &bend in &[-1.0f32, -0.5, -0.25, 0.25, 0.5, 1.0] {
+        let f = freq_at(bend);
+        let cents = 1200.0 * (f / 440.0).log2();
+        let expect = 200.0 * bend;
+        println!("W-bend {bend:+.2}: {cents:+7.1}c (expect {expect:+.0})");
+        worst = worst.max((cents - expect).abs());
+    }
+    assert!(worst < 3.0, "bend linearity worst {worst}c");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

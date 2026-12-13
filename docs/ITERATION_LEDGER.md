@@ -185,4 +185,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 44 | 11 | Compressor detector was dB-domain smoothing from a −120 dB start: at 10 ms attack a burst from silence took ~18 ms to cross threshold (measured overshoot duration **25.8 ms**, full +13 dB peak passing) | Sine burst 0.9, threshold −20 dB/ratio 4/attack 10 ms: settled GR, onset overshoot peak + duration | Linear-domain RC peak detector (analog topology): env follows |x| with attack/release coefficients, converted to dB for the existing knee/GR law | Overshoot duration **6.7 ms** (3.9× faster); settled GR −13.4 dB (theory −14.3, was −13.0); dynamics unit tests pass. First-peak overshoot (+13 dB for <1 ms) is inherent to any 10 ms attack and is caught by the downstream lookahead limiter | **Accepted** — guard test `compressor_attack_overshoot` |
 
-Next queue: iterations 45–49, then the iteration-50 comprehensive checkpoint.
+| 45 | 09 | Pitch-bend curve only verified at the +1.0 endpoint in the behaviour suite; linearity across the range (what pitch-wheel vibrato/wide bends rely on) unmeasured | FFT-peak cents vs bend ∈ {−1,−0.5,−0.25,+0.25,+0.5,+1} through full Synth (default ±2 st range) | Measured (no code change proposed) | −200.2 / −100.2 / −50.1 / +49.9 / +100.1 / +199.9 cents vs expected ±200/100/50 — worst error **0.2¢**, perfectly linear | **No code change** — guard test `pitch_bend_linearity` |
+
+Next queue: Phase-16 batch 11; then iterations 47–49 and checkpoint 50.
