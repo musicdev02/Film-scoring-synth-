@@ -123,5 +123,7 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 13 | 08 | MultiEnv run/release segments were linear: slope kink at every stage boundary (audible zipper when driving resonant filter cutoff) | Max |Δ²level| = **0.000714/sample** on a fast zigzag program (0.05 s stages) | Smoothstep segment shaping `seg_shape` (zero slope at both ends, midpoint preserved) in MultiEnv run + release | Kink **~0.000001/sample**; all 9 modulation unit tests pass (loop/sustain behaviour unchanged) | **Accepted** — guard test `multienv_segment_kinks` |
 
-Next queue: Phase 08 ADSR release slope; Phase-02 noise spectrum check;
-Phase-06 Karplus pitch check; Phase-16 batch 2. Full regression at 50.
+| 14 | 08 | ADSR release `(1-x)^2` starts at slope −2/r: kink at note-off from flat sustain (click on short releases, e.g. percussive patches) | Max |Δ²level| across the sustain→release boundary (r=0.2 s, s=0.8) = **1.67e-4/sample** | Release shaped as `from·(1−seg_shape_p(x, 2·pw(−curve)))`: zero slope at note-off and at tail end; curve direction preserved (curve>0 faster, curve<0 lingers); ends exactly at r | Kink **<1e-6/sample** (>100× lower); `attack_and_release_timing` behaviour test and modulation unit tests pass | **Accepted** — guard test `adsr_release_kink` |
+
+Next queue: Phase-02 noise spectrum check; Phase-06 Karplus pitch check;
+Phase-16 batch 2. Full regression at 50.

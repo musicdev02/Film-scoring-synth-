@@ -43,20 +43,26 @@ fn pw(c: f32) -> f32 {
     (c * 1.5).exp2()
 }
 
-/// Smoothstep segment shape y = x²/(x²+(1-x)²): zero slope at both ends and
-/// y(0.5)=0.5, so shaped segments join without slope kinks while preserving
-/// stage endpoints and perceived timing. (Iteration 13, applied to MultiEnv.)
+/// Generalized smoothstep segment shape y = x^p/(x^p+(1-x)^p): zero slope at
+/// both ends (for p>1) and y(0.5)=0.5, so shaped segments join without slope
+/// kinks while preserving stage endpoints and perceived timing.
+/// (`seg_shape` is p=2; Iteration 13 applied it to MultiEnv.)
 #[inline]
-pub fn seg_shape(x: f32) -> f32 {
+pub fn seg_shape_p(x: f32, p: f32) -> f32 {
     let x = x.clamp(0.0, 1.0);
     if x <= 0.0 {
         0.0
     } else if x >= 1.0 {
         1.0
     } else {
-        let a = x * x;
-        a / (a + (1.0 - x) * (1.0 - x))
+        let a = x.powf(p);
+        a / (a + (1.0 - x).powf(p))
     }
+}
+
+#[inline]
+pub fn seg_shape(x: f32) -> f32 {
+    seg_shape_p(x, 2.0)
 }
 
 impl Adsr {
@@ -158,7 +164,11 @@ impl Adsr {
                     self.t += step;
                     dt -= step;
                     let x = (self.t / r).clamp(0.0, 1.0);
-                    self.level = self.from * (1.0 - x).powf(2.0 * pw(p.curve));
+                    // Iteration 14: 1-seg_shape has zero slope at note-off (no
+                    // kink from flat sustain: measured 0.000167/sample before)
+                    // and at the tail end. p = 2*pw(-curve) keeps the curve
+                    // direction: curve>0 releases faster, curve<0 lingers.
+                    self.level = self.from * (1.0 - seg_shape_p(x, 2.0 * pw(-p.curve)));
                     if self.t >= r {
                         self.stage = Stage::Idle;
                         self.level = 0.0;

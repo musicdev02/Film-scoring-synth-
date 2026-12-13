@@ -99,6 +99,39 @@ fn multienv_segment_kinks() {
     assert!(metric < 0.0001, "multienv kink {metric}");
 }
 
+/// ADSR release `(1-x)^2` starts with slope -2/r immediately at note-off: a kink
+/// from the flat sustain. Metric: max |d2level| in the first 10 ms of release.
+#[test]
+fn adsr_release_kink() {
+    use filmsynth_engine::modulation::env::{Adsr, AdsrParams};
+    use filmsynth_engine::params::{layer_defaults, L};
+    let curve = layer_defaults()[L::AmpCurve as usize];
+    let p = AdsrParams {
+        a: 0.01,
+        d: 0.1,
+        s: 0.8,
+        r: 0.2,
+        curve,
+    };
+    let mut e = Adsr::default();
+    e.note_on();
+    for _ in 0..48000 {
+        e.advance(&p, 1.0 / 48000.0);
+    }
+    let mut x = vec![e.level, e.level]; // sustain samples: the kink lives at this boundary
+    e.note_off();
+    for _ in 0..480 {
+        x.push(e.advance(&p, 1.0 / 48000.0));
+    }
+    let metric = x
+        .windows(3)
+        .map(|w| (w[2] - 2.0 * w[1] + w[0]).abs())
+        .fold(0.0f32, f32::max);
+    println!("W-release kink |d2level| (curve {curve}) = {metric:.2e}");
+    // (1-x)^2 baseline measured 1.67e-4; 1-seg_shape measures <1e-6.
+    assert!(metric < 2.0e-5, "release kink {metric}");
+}
+
 /// Comb filter loop damping was a fixed one-pole (k=0.85, ~transparent): a 200 Hz
 /// comb rings equally bright forever. Measure HF (>2 kHz) energy fraction of the
 /// impulse tail late (0.8 s in) vs early; musical damping should darken the tail
