@@ -4083,6 +4083,86 @@ fn bowed_control_laws() {
     );
 }
 
+/// EQ peak bandwidth law (Phase 11): RBJ alpha=sin(w0)/(2Q) implies half-gain
+/// bandwidth BW_oct = (2/ln2)*asinh(1/(2Q)) (1000 Hz, +12 dB). Sine-sweep the
+/// ParametricEq and interpolate the +6 dB crossings for Q=0.5/1/2/4.
+#[test]
+fn eq_q_bandwidth_law() {
+    use filmsynth_engine::fx::dynamics::{EqBand, ParametricEq};
+    let sr = 48000.0f32;
+    let gain_db = |q: f32, f: f32| -> f64 {
+        let bands = [
+            EqBand {
+                ty: 1,
+                freq: 1000.0,
+                gain_db: 12.0,
+                q,
+            },
+            EqBand {
+                ty: 1,
+                freq: 1000.0,
+                gain_db: 0.0,
+                q: 1.0,
+            },
+            EqBand {
+                ty: 1,
+                freq: 1000.0,
+                gain_db: 0.0,
+                q: 1.0,
+            },
+            EqBand {
+                ty: 1,
+                freq: 1000.0,
+                gain_db: 0.0,
+                q: 1.0,
+            },
+        ];
+        let mut eq = ParametricEq::new(sr);
+        let n = 24000usize;
+        let mut l: Vec<f32> = (0..n)
+            .map(|i| (2.0 * std::f32::consts::PI * f * i as f32 / sr).sin() * 0.25)
+            .collect();
+        let mut r = l.clone();
+        for c in (0..n).step_by(32) {
+            eq.process(&bands, &mut l[c..c + 32], &mut r[c..c + 32]);
+        }
+        let seg = &l[12000..];
+        let rms = (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt();
+        20.0 * (rms as f64 / (0.25 / std::f64::consts::SQRT_2)).log10()
+    };
+    for q in [0.5f32, 1.0, 2.0, 4.0] {
+        let mut pts: Vec<(f64, f64)> = Vec::new();
+        for k in -36..=36 {
+            let f = 1000.0f32 * (k as f32 / 12.0).exp2();
+            pts.push((k as f64 / 12.0, gain_db(q, f))); // x = octaves re 1000
+        }
+        let cross = |pts: &[(f64, f64)], rising: bool| -> f64 {
+            for w in pts.windows(2) {
+                let (x0, g0) = w[0];
+                let (x1, g1) = w[1];
+                let hit = if rising {
+                    g0 < 6.0 && g1 >= 6.0
+                } else {
+                    g0 >= 6.0 && g1 < 6.0
+                };
+                if hit {
+                    return x0 + (x1 - x0) * (6.0 - g0) / (g1 - g0);
+                }
+            }
+            f64::NAN
+        };
+        let lo = cross(&pts, true);
+        let hi = cross(&pts, false);
+        let bw = hi - lo;
+        let theory = (2.0 / std::f64::consts::LN_2) * (1.0 / (2.0 * q as f64)).asinh();
+        println!("W-eqbw Q={q}: measured BW {bw:.2} oct (theory {theory:.2})");
+        assert!(
+            (bw / theory - 1.0).abs() < 0.25,
+            "Q {q}: BW {bw} vs {theory}"
+        );
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

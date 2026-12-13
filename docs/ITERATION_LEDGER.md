@@ -361,4 +361,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 132 | 06 | Bowed pressure/speed control laws unverified (pitch/sustain were swept in Iter 33; the expressive controls themselves could be inert or inverted) | Settled bowed tone at f0=220: centroid+RMS vs pressure 0.1/0.5/0.9 and speed 0.15/0.95 | Measured (no code change proposed) | Pressure brightens monotonically **945→1114→1178 Hz** centroid (RMS ~flat 0.23–0.24); speed 0.15→0.95 raises RMS **0.159→0.295** (1.85×, tanh-compressed from 1.98× velocity ratio) | **No code change** — guard test `bowed_control_laws` |
 
-Next queue: iterations 133–149 toward the checkpoint-150 gate (477/300 presets).
+| 133 | 11 | EQ Q→bandwidth law unverified (gain-at-fc was exact in Iter 97; bandwidth mapping could still be off) | Sine sweep, +12 dB peak @1 kHz: half-gain (+6 dB) bandwidth in octaves vs RBJ theory (2/ln2)·asinh(1/2Q) for Q=0.5/1/2/4 | Measured (no code change proposed) | **2.53/1.39/0.72/0.36 oct** vs theory 2.54/1.39/0.71/0.36 — exact to 0.01 oct | **No code change** — guard test `eq_q_bandwidth_law` |
+
+Next queue: Phase-16 batch 37; iterations 134–149 toward checkpoint 150.
