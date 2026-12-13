@@ -580,6 +580,18 @@ fn all_part6() -> Vec<Preset> {
         perimeter_nineteen_tension(),
         deep_current_eighteen(),
         blockbuster_twenty_three(),
+        dune_sea_fourteen_pad(),
+        kiln_sixteen_drone(),
+        sub_fuzz_sixteen_bass(),
+        titan_seventeen_braam(),
+        fissure_seventeen_impact(),
+        altitude_nineteen_riser(),
+        viola_solo_eighteen(),
+        tom_nineteen_percussion(),
+        temple_bell_nineteen(),
+        perimeter_twenty_tension(),
+        deep_current_nineteen(),
+        blockbuster_twenty_four(),
     ]
 }
 
@@ -19604,6 +19616,483 @@ fn blockbuster_twenty_three() -> Preset {
     pad_env(b, 0.06, 1.8, 0.75, 2.2);
     b.set("layer.send_rev", 0.4);
     let i = p.add_layer("Twenty-third Impact");
+    i.choose("osc.mode", "cinematic")
+        .choose("cine.kind", "impact")
+        .set("cine.len", 3.0)
+        .set("cine.tone", 0.6)
+        .set("cine.noise", 0.7)
+        .set("layer.level", 0.65)
+        .choose("layer.dyn_src", "cc1")
+        .set("layer.dyn_lo", 0.68)
+        .set("layer.dyn_hi", 1.0)
+        .set("layer.dyn_fade", 0.15);
+    pad_env(i, 0.01, 1.0, 1.0, 2.0);
+    i.set("layer.send_rev", 0.4);
+    macros(&mut p);
+    p
+}
+
+// ---------------------------------------------------------------- Phase 16 batch 39 (Iter 140)
+
+fn dune_sea_fourteen_pad() -> Preset {
+    let mut p = base(
+        "Dune Sea Fourteen Pad",
+        "Pad",
+        "Fourteenth dune swell: triangle seas over sub bedrock; sand, breathing, again.",
+    );
+    hall(&mut p, 10.0, 0.85, 0.42);
+    p.set("master.gain", 0.380);
+    let l = p.add_layer("Dune Sea Ten");
+    l.set("a.wave1", 2.0)
+        .set("a.level2", 0.55)
+        .set("a.wave2", 3.0)
+        .set("a.semi2", 12.0)
+        .set("osc.uni", 3.0)
+        .set("osc.detune", 12.0)
+        .set("layer.drift", 0.3);
+    l.choose("f1.type", "formant")
+        .set("f1.vowel", 2.80)
+        .set("f1.res", 0.49)
+        .set("f1.cutoff", 2900.0);
+    pad_env(l, 2.9, 1.2, 0.9, 4.8);
+    l.set("layer.send_rev", 0.6)
+        .set("lfo1.rate", 0.08)
+        .set("lfo1.shape", 7.0);
+    l.modulate("lfo1", "f1.vowel", 0.29)
+        .modulate("modwheel", "f1.cutoff", 0.3);
+    macros(&mut p);
+    p
+}
+
+fn kiln_sixteen_drone() -> Preset {
+    let mut p = base(
+        "Kiln Sixteen Drone",
+        "Drone",
+        "Sixteenth kiln firing: cluster growl over pulsing sub; bricks hardening overnight, again.",
+    );
+    hall(&mut p, 6.0, 0.6, 0.55);
+    p.set("width.bass_mono", 150.0).set("master.gain", 0.450);
+    let l = p.add_layer("Kiln Sixteen");
+    l.set("osc.uni", 4.0)
+        .set("osc.detune", 20.0)
+        .set("a.level2", 0.7)
+        .set("a.wave2", 1.0)
+        .set("a.semi2", 7.0)
+        .set("a.noise", 0.22)
+        .choose("a.noise_type", "pink")
+        .set("layer.drift", 0.35);
+    l.choose("f1.type", "ladder_lp24")
+        .set("f1.cutoff", 570.0)
+        .set("f1.res", 0.39)
+        .set("f1.drive", 0.41);
+    pad_env(l, 1.9, 1.0, 1.0, 4.0);
+    l.set("layer.send_rev", 0.35).set("lfo1.rate", 0.1);
+    l.modulate("lfo1", "f1.cutoff", 0.22)
+        .modulate("modwheel", "f1.drive", 0.32);
+    let s = p.add_layer("Sixteenth Kiln Pulse");
+    s.set("a.wave1", 3.0)
+        .set("layer.level", 0.65)
+        .set("trem.rate", 1.46)
+        .set("trem.depth", 0.43);
+    pad_env(s, 1.9, 1.0, 1.0, 4.0);
+    s.set("layer.send_rev", 0.2);
+    macros(&mut p);
+    p
+}
+
+fn sub_fuzz_sixteen_bass() -> Preset {
+    let mut p = base(
+        "Sub Fuzz Sixteen Bass",
+        "Bass",
+        "Sixteenth fuzz sub: sine core, diode grit, square teeth; tiny speakers, huge intent, again.",
+    );
+    hall(&mut p, 2.0, 0.2, 0.6);
+    p.choose("sat.mode", "diode")
+        .set("sat.drive", 0.86)
+        .set("sat.mix", 0.86)
+        .set("width.bass_mono", 160.0)
+        .set("master.gain", 0.500);
+    let l = p.add_layer("Fuzz Sixteen Sub");
+    l.set("a.wave1", 3.0)
+        .set("a.level2", 0.58)
+        .set("a.wave2", 1.0)
+        .set("a.pw", 0.49)
+        .set("a.sub", 0.62)
+        .set("layer.level", 1.0);
+    l.choose("f1.type", "svf_lp")
+        .set("f1.cutoff", 760.0)
+        .set("f1.res", 0.22)
+        .set("f1.env", 1.1)
+        .set("f1.vel", 0.7);
+    pad_env(l, 0.004, 0.5, 0.92, 0.8);
+    l.set("layer.send_rev", 0.12);
+    l.modulate("modwheel", "f1.cutoff", 0.3);
+    macros(&mut p);
+    p
+}
+
+fn titan_seventeen_braam() -> Preset {
+    let mut p = base(
+        "Titan Seventeen Braam",
+        "Braam",
+        "Seventeenth titan: stack a sixth above the first, generator keel; mountains in conversation.",
+    );
+    hall(&mut p, 5.5, 0.65, 0.5);
+    p.set("width.bass_mono", 110.0)
+        .set("comp.threshold", -17.0)
+        .set("comp.ratio", 3.5)
+        .set("comp.makeup", 3.0)
+        .set("master.gain", 0.460);
+    let l = p.add_layer("Titan Seventeen Stack");
+    l.set("osc.uni", 7.0)
+        .set("osc.detune", 30.0)
+        .set("a.level2", 0.82)
+        .set("a.wave2", 1.0)
+        .set("a.semi2", -12.0)
+        .set("a.sub", 0.58)
+        .set("layer.transpose", 18.0);
+    l.choose("f1.type", "ladder_lp24")
+        .set("f1.cutoff", 480.0)
+        .set("f1.res", 0.5)
+        .set("f1.drive", 0.54)
+        .set("f1.env", 4.4)
+        .set("f1.vel", 1.0);
+    pad_env(l, 0.05, 2.4, 0.66, 2.8);
+    l.set("e2.a", 0.04)
+        .set("e2.d", 2.0)
+        .set("e2.s", 0.3)
+        .set("layer.send_rev", 0.35);
+    l.modulate("env2", "osc.detune", 0.26)
+        .modulate("modwheel", "f1.cutoff", 0.3);
+    let b = p.add_layer("Titan Seventeen Generator");
+    b.choose("osc.mode", "cinematic")
+        .choose("cine.kind", "braam")
+        .set("cine.len", 6.0)
+        .set("cine.tone", 0.61)
+        .set("cine.drive", 0.56)
+        .set("layer.level", 0.5);
+    pad_env(b, 0.01, 1.0, 1.0, 2.5);
+    b.set("layer.send_rev", 0.35);
+    macros(&mut p);
+    p
+}
+
+fn fissure_seventeen_impact() -> Preset {
+    let mut p = base(
+        "Fissure Seventeen Impact",
+        "Impact",
+        "Seventeenth fissure: crack splitting wider into sub-drop; the sheet calves again, louder.",
+    );
+    hall(&mut p, 5.0, 0.65, 0.45);
+    p.set("width.bass_mono", 110.0)
+        .set("comp.threshold", -17.0)
+        .set("comp.ratio", 4.0)
+        .set("comp.makeup", 3.0)
+        .set("master.gain", 0.460);
+    let n = p.add_layer("Seventeenth Crack");
+    n.set("a.wave1", 3.0)
+        .set("a.level1", 0.0)
+        .set("a.noise", 0.85)
+        .choose("a.noise_type", "white")
+        .set("layer.level", 0.65);
+    n.choose("f1.type", "svf_bp")
+        .set("f1.cutoff", 4450.0)
+        .set("f1.res", 0.55)
+        .set("f1.env", 2.0);
+    pad_env(n, 0.001, 1.5, 0.1, 2.5);
+    n.set("e2.a", 0.001)
+        .set("e2.d", 0.8)
+        .set("e2.s", 0.1)
+        .set("layer.send_rev", 0.4);
+    n.modulate("env2", "f1.cutoff", 0.44);
+    let d = p.add_layer("Seventeenth Fissure Drop");
+    d.choose("osc.mode", "cinematic")
+        .choose("cine.kind", "subdrop")
+        .set("cine.len", 3.5)
+        .set("cine.span", 56.0)
+        .set("layer.level", 0.85);
+    pad_env(d, 0.01, 1.0, 1.0, 2.0);
+    d.set("layer.send_rev", 0.35);
+    macros(&mut p);
+    p
+}
+
+fn altitude_nineteen_riser() -> Preset {
+    let mut p = base(
+        "Altitude Nineteen Riser",
+        "Riser",
+        "Nineteenth climb: soprano sine gliss over riser floor; cruising altitude, captain again.",
+    );
+    hall(&mut p, 7.0, 0.75, 0.38);
+    p.set("rev.shimmer", 0.2).set("master.gain", 0.750);
+    let c = p.add_layer("Nineteenth Altitude Gen");
+    c.choose("osc.mode", "cinematic")
+        .choose("cine.kind", "riser")
+        .set("cine.len", 7.0)
+        .set("cine.tone", 0.45)
+        .set("cine.noise", 0.55)
+        .set("cine.span", 66.0)
+        .set("layer.level", 0.6);
+    pad_env(c, 0.01, 1.0, 1.0, 2.0);
+    c.set("layer.send_rev", 0.45);
+    let s = p.add_layer("Nineteenth Altitude Sine");
+    s.set("a.wave1", 3.0)
+        .set("layer.transpose", 12.0)
+        .set("layer.level", 0.3);
+    pad_env(s, 6.5, 1.0, 0.9, 2.0);
+    s.set("e2.a", 6.5)
+        .set("e2.d", 1.0)
+        .set("e2.s", 0.85)
+        .set("layer.send_rev", 0.55);
+    s.modulate("env2", "osc.pitch", 0.82);
+    macros(&mut p);
+    p
+}
+
+fn viola_solo_eighteen() -> Preset {
+    let mut p = base(
+        "Viola Solo Eighteen",
+        "Strings",
+        "Eighteenth viola solo: bowed melody with slow vibrato bloom; dusk, inner voice, once more.",
+    );
+    hall(&mut p, 5.5, 0.6, 0.45);
+    p.set("master.gain", 0.500);
+    let l = p.add_layer("Viola Solo Eighteen");
+    l.choose("osc.mode", "bowed")
+        .set("phy.pos", 0.31)
+        .set("phy.bright", 0.52)
+        .set("phy.pressure", 0.48)
+        .set("phy.speed", 0.52)
+        .set("layer.level", 1.0);
+    pad_env(l, 0.5, 0.6, 0.97, 2.0);
+    l.set("layer.send_rev", 0.45)
+        .set("lfo1.rate", 4.5)
+        .set("lfo1.fade", 1.35);
+    l.modulate("lfo1", "osc.pitch", 0.006)
+        .modulate("expression", "phy.speed", 0.3)
+        .modulate("aftertouch", "phy.bright", 0.32);
+    macros(&mut p);
+    p
+}
+
+fn tom_nineteen_percussion() -> Preset {
+    let mut p = base(
+        "Tom Nineteen Percussion",
+        "Percussion",
+        "Nineteenth tom pattern: modal tubes in racing unisons; drumline hits corner again.",
+    );
+    hall(&mut p, 3.0, 0.45, 0.5);
+    p.choose("arp.mode_on", "pulse")
+        .set("arp.rate", 6.0)
+        .set("arp.gate", 0.45)
+        .set("arp.steps", 8.0)
+        .set("master.bpm", 156.0)
+        .set("width.bass_mono", 156.0)
+        .set("master.gain", 0.490);
+    for (i, (v, t)) in [1.0f32, 0.7, 0.9, 0.65, 1.0, 0.7, 0.85, 0.75]
+        .iter()
+        .zip([0i8, -3, -7, 0, -12, 0, -7, -10].iter())
+        .enumerate()
+    {
+        p.arp_steps[i].vel = *v;
+        p.arp_steps[i].transpose = *t;
+    }
+    let t = p.add_layer("Nineteenth Toms");
+    t.choose("osc.mode", "modal")
+        .choose("md.set", "tube")
+        .set("md.modes", 5.0)
+        .set("md.strike", 0.92)
+        .set("phy.decay", 2.8)
+        .set("layer.level", 0.9);
+    pad_env(t, 0.002, 0.8, 0.06, 1.2);
+    t.set("layer.send_rev", 0.35);
+    macros(&mut p);
+    p
+}
+
+fn temple_bell_nineteen() -> Preset {
+    let mut p = base(
+        "Temple Bell Nineteen",
+        "Bell",
+        "Nineteenth temple bell: deep modal bell with FM crown; evening ceremony, eighth sitting.",
+    );
+    hall(&mut p, 10.0, 0.85, 0.35);
+    p.set("master.gain", 0.460);
+    let b = p.add_layer("Nineteenth Temple Bell");
+    b.choose("osc.mode", "modal")
+        .choose("md.set", "bell")
+        .set("md.modes", 14.0)
+        .set("md.strike", 0.89)
+        .set("phy.decay", 20.5)
+        .set("layer.transpose", -12.0)
+        .set("layer.level", 0.9);
+    pad_env(b, 0.004, 2.2, 0.14, 5.0);
+    b.set("layer.send_rev", 0.6);
+    let f = p.add_layer("Nineteenth Crown FM");
+    f.choose("osc.mode", "fm")
+        .choose("fm.algo", "twin")
+        .set("fm.ratio2", 3.5)
+        .set("fm.ratio4", 8.9)
+        .set("fm.level2", 0.41)
+        .set("fm.level4", 0.16)
+        .set("fm.dec2", 2.4)
+        .set("fm.sus2", 0.12);
+    pad_env(f, 0.004, 1.5, 0.08, 3.0);
+    f.set("layer.send_rev", 0.55);
+    macros(&mut p);
+    p
+}
+
+fn perimeter_twenty_tension() -> Preset {
+    let mut p = base(
+        "Perimeter Twenty Tension",
+        "Tension",
+        "Twentieth perimeter watch: slow klaxon pulse over fence hum; dawn shift, still listening.",
+    );
+    hall(&mut p, 4.0, 0.5, 0.52);
+    p.choose("arp.mode_on", "pulse")
+        .set("arp.rate", 7.0)
+        .set("arp.gate", 0.7)
+        .set("arp.steps", 4.0)
+        .set("master.bpm", 66.0)
+        .set("width.bass_mono", 140.0)
+        .set("master.gain", 0.440);
+    for (i, v) in [1.0, 0.82, 0.97, 0.88].iter().enumerate() {
+        p.arp_steps[i].vel = *v;
+    }
+    let l = p.add_layer("Twentieth Perimeter Klaxon");
+    l.set("a.wave1", 1.0)
+        .set("a.pw", 0.4)
+        .set("a.level2", 0.7)
+        .set("a.wave2", 0.0)
+        .set("a.semi2", 1.0)
+        .set("osc.uni", 2.0)
+        .set("osc.detune", 13.0);
+    l.choose("f1.type", "formant")
+        .set("f1.vowel", 0.7)
+        .set("f1.res", 0.65)
+        .set("f1.cutoff", 3410.0);
+    pad_env(l, 0.01, 0.2, 0.0, 0.3);
+    l.set("layer.send_rev", 0.35)
+        .set("lfo1.rate", 0.47)
+        .set("lfo1.shape", 1.0);
+    l.modulate("lfo1", "f1.vowel", 0.3);
+    let s = p.add_layer("Twentieth Fence Hum");
+    s.set("a.wave1", 3.0)
+        .set("layer.transpose", -12.0)
+        .set("layer.level", 0.65);
+    pad_env(s, 0.01, 0.4, 0.0, 0.5);
+    s.set("layer.send_rev", 0.25);
+    macros(&mut p);
+    p
+}
+
+fn deep_current_nineteen() -> Preset {
+    let mut p = base(
+        "Deep Current Nineteen",
+        "Dark Ambient",
+        "Nineteenth trench current: granular tide over formant sub; pressure holds, patient, eternal.",
+    );
+    hall(&mut p, 11.0, 0.85, 0.5);
+    p.set("width.bass_mono", 160.0).set("master.gain", 0.320);
+    let g = p.add_layer("Nineteenth Current");
+    g.choose("osc.mode", "granular")
+        .choose("gr.source", "noise")
+        .set("gr.size", 560.0)
+        .set("gr.density", 11.0)
+        .set("gr.pos_jit", 0.28)
+        .set("gr.pitch", -12.0)
+        .set("gr.pitch_jit", 0.08)
+        .set("gr.spread", 0.7)
+        .set("gr.scan", 0.018)
+        .set("layer.level", 0.85);
+    g.choose("f1.type", "svf_lp").set("f1.cutoff", 850.0);
+    pad_env(g, 3.5, 1.0, 1.0, 6.0);
+    g.set("layer.send_rev", 0.55).set("lfo1.rate", 0.045);
+    g.modulate("lfo1", "f1.cutoff", 0.39);
+    let s = p.add_layer("Nineteenth Trench Stack");
+    s.set("a.wave1", 3.0)
+        .set("a.level2", 0.5)
+        .set("a.wave2", 3.0)
+        .set("a.semi2", 7.0)
+        .set("layer.transpose", -12.0)
+        .set("osc.uni", 2.0)
+        .set("osc.detune", 3.0)
+        .set("layer.level", 0.6);
+    pad_env(s, 3.5, 1.0, 1.0, 6.0);
+    s.set("layer.send_rev", 0.4);
+    macros(&mut p);
+    p
+}
+
+fn blockbuster_twenty_four() -> Preset {
+    let mut p = base(
+        "Blockbuster Twenty-Four",
+        "Hybrid",
+        "Twenty-fourth-act stack: pulse strings + choir + CC1 braam + impact; the saga goes to thirteen.",
+    );
+    hall(&mut p, 6.0, 0.7, 0.45);
+    p.choose("arp.mode_on", "pulse")
+        .set("arp.rate", 6.0)
+        .set("arp.gate", 0.5)
+        .set("arp.steps", 8.0)
+        .set("master.bpm", 164.0)
+        .set("width.bass_mono", 120.0)
+        .set("comp.threshold", -16.0)
+        .set("comp.ratio", 4.0)
+        .set("comp.makeup", 3.0)
+        .set("master.gain", 0.440);
+    for (i, v) in [1.0, 0.55, 0.78, 0.55, 0.95, 0.55, 0.82, 0.68]
+        .iter()
+        .enumerate()
+    {
+        p.arp_steps[i].vel = *v;
+    }
+    let s = p.add_layer("Twenty-fourth Pulse Strings");
+    s.set("osc.uni", 4.0)
+        .set("osc.detune", 14.0)
+        .set("layer.level", 0.65);
+    s.choose("f1.type", "ladder_lp12")
+        .set("f1.cutoff", 1650.0)
+        .set("f1.res", 0.16)
+        .set("f1.env", 1.7)
+        .set("f1.vel", 1.0);
+    pad_env(s, 0.008, 0.2, 0.3, 0.8);
+    s.set("layer.send_rev", 0.35);
+    let c = p.add_layer("Twenty-fourth Choir");
+    c.set("osc.uni", 3.0)
+        .set("osc.detune", 10.0)
+        .set("a.level2", 0.45)
+        .set("a.wave2", 1.0)
+        .set("a.semi2", 12.0);
+    c.choose("f1.type", "formant")
+        .set("f1.vowel", 1.92)
+        .set("f1.res", 0.5)
+        .set("f1.cutoff", 4210.0);
+    pad_env(c, 2.2, 1.0, 0.94, 3.5);
+    c.set("layer.send_rev", 0.6);
+    c.modulate("modwheel", "f1.cutoff", 0.3);
+    let b = p.add_layer("Twenty-fourth Braam");
+    b.set("osc.uni", 6.0)
+        .set("osc.detune", 28.0)
+        .set("a.level2", 0.8)
+        .set("a.wave2", 1.0)
+        .set("a.semi2", -12.0)
+        .set("a.sub", 0.6)
+        .choose("layer.dyn_src", "cc1")
+        .set("layer.dyn_lo", 0.42)
+        .set("layer.dyn_hi", 1.0)
+        .set("layer.dyn_fade", 0.25)
+        .set("layer.level", 0.85);
+    b.choose("f1.type", "ladder_lp24")
+        .set("f1.cutoff", 395.0)
+        .set("f1.res", 0.44)
+        .set("f1.drive", 0.5)
+        .set("f1.env", 3.8)
+        .set("f1.vel", 1.0);
+    pad_env(b, 0.06, 1.8, 0.75, 2.2);
+    b.set("layer.send_rev", 0.4);
+    let i = p.add_layer("Twenty-fourth Impact");
     i.choose("osc.mode", "cinematic")
         .choose("cine.kind", "impact")
         .set("cine.len", 3.0)

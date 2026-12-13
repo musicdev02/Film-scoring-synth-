@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **target crossed — 501/300** (38 batches, latest = Iter 137; +1 orphan registered Iter 76) |
+| 16 | Create 300+ distinctive professional presets | **target crossed — 513/300** (39 batches, latest = Iter 140; +1 orphan registered Iter 76) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -375,4 +375,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 139 | 17 | Unison spread law unverified end-to-end (pan law per voice + detune beating interaction; a pan bug would narrow every wide preset) | AnalogOsc uni=2 detune 50c: late-window L/R correlation at spread 0 vs 1 | Measured (no code change proposed) | Spread0 corr **1.000** (dual-mono), spread1 corr **0.018** (fully decorrelated beats) | **No code change** — guard test `unison_spread_decorrelation` |
 
-Next queue: Phase-16 batch 39; iterations 140–149 toward checkpoint 150.
+| 140 | 16 | Continued breadth past 300: no dune-sea-fourteen/kiln-sixteen/sub-fuzz-sixteen/titan-seventeen/fissure-seventeen/altitude-nineteen/viola-solo-eighteen/tom-nineteen/temple-bell-nineteen/perimeter-twenty/deep-current-nineteen/blockbuster-twenty-four timbres | 501 factory presets | 12 presets: Dune Sea Fourteen Pad, Kiln Sixteen Drone, Sub Fuzz Sixteen Bass, Titan Seventeen Braam, Fissure Seventeen Impact, Altitude Nineteen Riser, Viola Solo Eighteen, Tom Nineteen Percussion, Temple Bell Nineteen, Perimeter Twenty Tension, Deep Current Nineteen, Blockbuster Twenty-Four | All render `--check` clean; categories verified from exported JSON; `validate --all` (513) clean; library **501 → 513** | **Accepted** — Phase 16 batch 39 |
+
+Next queue: iterations 141–149 toward the checkpoint-150 gate (513/300 presets).
