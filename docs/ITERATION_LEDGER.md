@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **in progress — 212/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46, 53, 55, 59) |
+| 16 | Create 300+ distinctive professional presets | **in progress — 224/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46, 53, 55, 59, 61) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -217,4 +217,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 60 | 03 | Filter resonance calibration unverified (SVF vs ladder peak gains at matched res; ladder at-fc reading initially suggested no resonance) | Small-signal (0.1) sine at fc + ladder peak sweep 300–1300 Hz, res 0/0.5/0.9/1.0 | Measured (no code change proposed) | SVF: −3.1dB @fc (res0) → **+30.5 dB** (res1, k-floor 0.03 near self-oscillation, by design). Ladder24: −12.1 dB @fc res0 (4-pole theory −12.04), peak **+6.0 dB @950 Hz res1** — classic Moog behavior; the earlier amp=1.0 reading was tanh compression in the drive path, not a gain bug | **No code change** — guard test `filter_resonance_calibration` |
 
-Next queue: Phase-16 batch 15; iterations 61–99 toward checkpoint 100.
+| 61 | 16 | Continued breadth toward 300: no glasshouse/engine/sub-fuzz/valkyrie/meteor-shower/launch/cello-pizz/hand-drum/music-box/klaxon-drill/deep-sea/heist-two timbres | 212 factory presets | 12 presets: Glasshouse Pad, Engine Drone, Sub Fuzz Bass, Valkyrie Braam, Meteor Shower Impact, Launch Riser (beats-synced + gliss sub), Cello Pizz Solo, Hand Drum Percussion, Music Box Bell, Klaxon Drill Tension, Deep Sea, Heist Two Score | All render `--check` clean; 3 gains tuned (Heist Two −12.4→−15.2 RMS, Glasshouse −25.9→−22.3, Valkyrie −26.6→−23.9 dBFS); `validate --all` (224) clean; library **212 → 224** | **Accepted** — Phase 16 batch 15 |
+
+Next queue: iterations 62–99 toward the checkpoint-100 regression gate.
