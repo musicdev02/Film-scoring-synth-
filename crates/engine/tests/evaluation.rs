@@ -4609,6 +4609,56 @@ fn allpass_chain_magnitude() {
     );
 }
 
+/// Reverse-swell envelope law (Phase 13): amp(u) = exp(-(1-u)*5). Band
+/// power ratios (0.45-0.55 and 0.7-0.8 vs 0.85-0.95) must match the exp
+/// integrals (0.0183 / 0.223) — band-integrated because the detuned stack
+/// beats make short RMS windows erratic. Tone-only reverse, len 4 s.
+#[test]
+fn reverse_swell_envelope_law() {
+    use filmsynth_engine::gen::{Cine, CineParams, KIND_REVERSE};
+    let sr = 48000.0f32;
+    let mut c = Cine::new(2);
+    let p = CineParams {
+        kind: KIND_REVERSE,
+        len: 4.0,
+        tone: 1.0,
+        noise: 0.0,
+        span: 24.0,
+        curve: 0.5,
+        slice_beats: 0.25,
+        bpm: 120.0,
+        drive: 0.0,
+        width: 0.0,
+        f0: 440.0,
+        velocity: 1.0,
+        sr,
+    };
+    c.start(p, 6);
+    let n = 192000usize;
+    let mut x = vec![0.0f32; n];
+    let (mut l, mut r) = (vec![0.0f32; 64], vec![0.0f32; 64]);
+    let mut pos = 0;
+    while pos < x.len() {
+        c.render(&mut l, &mut r);
+        x[pos..pos + 64].copy_from_slice(&l);
+        pos += 64;
+    }
+    // band-integrated energies (detuned stack beats average out over
+    // 0.4 s bands at f0=440; short windows slice through beat nulls)
+    let band_e = |u0: f64, u1: f64| -> f64 {
+        let (a, b) = (
+            (u0 * 4.0 * sr as f64) as usize,
+            (u1 * 4.0 * sr as f64) as usize,
+        );
+        x[a..b].iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / (b - a) as f64
+    };
+    let (e50, e75, e90) = (band_e(0.45, 0.55), band_e(0.7, 0.8), band_e(0.85, 0.95));
+    let (p50, p75) = (e50 / e90, e75 / e90);
+    println!("W-reverse power ratios: u.45-.55/u.85-.95 {p50:.4} (expect 0.0183), u.7-.8/u.85-.95 {p75:.3} (expect 0.223)");
+    assert!((p50 / 0.0183 - 1.0).abs() < 0.4, "u0.5 power ratio {p50}");
+    assert!((p75 / 0.223 - 1.0).abs() < 0.35, "u0.75 power ratio {p75}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

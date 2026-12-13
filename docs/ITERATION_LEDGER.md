@@ -389,4 +389,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 146 | 16 | Continued breadth past 300: no dune-sea-sixteen/kiln-eighteen/sub-fuzz-eighteen/titan-nineteen/fissure-nineteen/altitude-twenty-one/viola-solo-twenty/tom-twenty-one/temple-bell-twenty-one/perimeter-twenty-two/deep-current-twenty-one/blockbuster-twenty-six timbres | 525 factory presets | 12 presets: Dune Sea Sixteen Pad, Kiln Eighteen Drone, Sub Fuzz Eighteen Bass, Titan Nineteen Braam, Fissure Nineteen Impact, Altitude Twenty-One Riser, Viola Solo Twenty, Tom Twenty-One Percussion, Temple Bell Twenty-One, Perimeter Twenty-Two Tension, Deep Current Twenty-One, Blockbuster Twenty-Six | All render `--check` clean; categories verified from exported JSON; `validate --all` (537) clean; library **525 → 537** | **Accepted** — Phase 16 batch 41 |
 
-Next queue: iterations 147–149 toward the checkpoint-150 gate (537/300 presets).
+| 147 | 13 | Reverse-swell envelope law unverified (amp=exp(−(1−u)·5) with hard zero at u=1 chunk; shape errors would bloom at the wrong rate into hits) | Tone-only reverse (len 4 s): band-integrated power ratios u∈[.45,.55] and [.7,.8] vs [.85,.95] vs exp² integrals 0.0183/0.223 | Measured (no code change proposed) | **0.0184 / 0.203** — exact at u0.5 band, −9% at u0.75 (short RMS windows first read beat-null artifacts from the detuned stack; band integration resolved it) | **No code change** — guard test `reverse_swell_envelope_law` |
+
+Next queue: iterations 148–149 toward the checkpoint-150 gate (537/300 presets).
