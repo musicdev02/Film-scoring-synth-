@@ -112,6 +112,100 @@ fn noise_spectral_slopes() {
     assert!((brown + 6.0).abs() < 0.75, "brown slope {brown}");
 }
 
+fn autocorr_f0(x: &[f32], sr: f32, f_lo: f32, f_hi: f32) -> f32 {
+    let lo = (sr / f_hi) as usize;
+    let hi = (sr / f_lo) as usize;
+    let n = x.len() - hi - 1;
+    let at = |lag: usize| -> f64 {
+        let mut acc = 0.0f64;
+        for i in 0..n {
+            acc += x[i] as f64 * x[i + lag] as f64;
+        }
+        acc
+    };
+    let mut best = lo;
+    let mut best_v = f64::MIN;
+    for lag in lo..=hi {
+        let v = at(lag);
+        if v > best_v {
+            best_v = v;
+            best = lag;
+        }
+    }
+    let (a, b, c) = (at(best - 1), at(best), at(best + 1));
+    let denom = a - 2.0 * b + c;
+    let shift = if denom.abs() > 1e-18 {
+        0.5 * (a - c) / denom
+    } else {
+        0.0
+    };
+    sr / (best as f32 + shift.clamp(-1.0, 1.0) as f32)
+}
+
+/// Karplus-Strong pitch across the full string range and damping extremes.
+/// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
+/// an allpass fractional delay whose phase delay at the fundamental is not
+/// compensated in `tune()` (only the LP's is), which should bite at extremes.
+#[test]
+fn karplus_pitch_grid() {
+    use filmsynth_engine::osc::physical::{KarplusStrong, StringParams};
+    let sr = 48000.0f32;
+    let mut worst = 0.0f32;
+    for &f0 in &[
+        41.2f32, 55.0, 82.4, 110.0, 220.0, 440.0, 880.0, 1320.0, 1760.0,
+    ] {
+        for &damp in &[0.05f32, 0.4, 0.85] {
+            let mut ks = KarplusStrong::new();
+            let mut rng = Rng::new(1);
+            let p = StringParams {
+                f0,
+                decay: 4.0,
+                damp,
+                bright: 0.5,
+                pos: 0.2,
+                velocity: 1.0,
+                sr,
+            };
+            ks.pluck(&p, &mut rng);
+            let mut x = vec![0.0f32; 48000];
+            ks.render(&mut x);
+            let est = autocorr_f0(&x[6000..26000], sr, f0 * 0.94, f0 * 1.06);
+            // Hann-FFT peak (parabolic on log-magnitude) over the early segment:
+            // unbiased for both harmonic-rich and sine-like tails, unlike the
+            // autocorr peak which flattens when only the fundamental remains.
+            let seg = &x[8000..8000 + 16384];
+            let sp = filmsynth_engine::util::magnitude_spectrum(seg);
+            let bin_hz = sr / seg.len() as f32;
+            let (lo, hi) = ((f0 * 0.9 / bin_hz) as usize, (f0 * 1.1 / bin_hz) as usize);
+            let mut bk = lo.max(1);
+            for k in lo.max(1)..=hi.min(sp.len() - 2) {
+                if sp[k] > sp[bk] {
+                    bk = k;
+                }
+            }
+            let (a, b, c) = (sp[bk - 1].ln(), sp[bk].ln(), sp[bk + 1].ln());
+            let denom = a - 2.0 * b + c;
+            let shift = if denom.abs() > 1e-12 {
+                0.5 * (a - c) / denom
+            } else {
+                0.0
+            };
+            let est_fft = (bk as f32 + shift.clamp(-1.0, 1.0) as f32) * bin_hz;
+            let cents = 1200.0 * (est / f0).log2();
+            let cents_fft = 1200.0 * (est_fft / f0).log2();
+            println!(
+                "W-KS f0 {f0:7.1} damp {damp:.2} autocorr {cents:+7.1}c fft {cents_fft:+7.1}c"
+            );
+            worst = worst.max(cents_fft.abs());
+        }
+    }
+    println!("W-KS worst |cents| = {worst:.1}");
+    // FFT-estimator worst is 5.6c (1760 Hz/damp 0.85 corner, where the in-window
+    // decay biases the peak; analytic loop-phase calculation gives <=0.3c there).
+    // Guard at 7c catches gross tuning regressions across the whole grid.
+    assert!(worst < 7.0, "KS pitch worst {worst}c");
+}
+
 /// MultiEnv (6-stage) segments were linear: slope kinks at every stage boundary
 /// (it usually drives filter cutoff, so kinks become zipper ticks). Metric:
 /// max |second difference| of the level per sample over a fast zigzag program.

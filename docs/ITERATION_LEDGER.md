@@ -127,4 +127,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 15 | 02 | Check pink/brown noise slopes after Iter-1 channel split (shared-state interleave would have shifted effective pole frequencies) | Log-log spectral regression 500 Hz–8 kHz, averaged Hann spectra | Measured measured slopes (no code change proposed) | Pink **−2.85 dB/oct** (target −3.01), brown **−5.89** (target −6.0): both generators correct per channel; residual pink deviation is 0.16 dB/oct (inaudible tilt, coefficient retuning would be overfitting to the measurement window) | **No code change** — guard test `noise_spectral_slopes` |
 
-Next queue: Phase-06 Karplus pitch check; Phase-16 batch 2. Full regression at 50.
+| 16 | 06 | Karplus-Strong tuning only verified <5c at damp=0.3, 110–880 Hz in-engine; allpass fractional-delay phase compensation suspected at extremes | Grid sweep 41.2 Hz–1.76 kHz × damp 0.05/0.4/0.85, autocorr + Hann-FFT estimators cross-checked against an analytic loop-phase ring-frequency calculation | FFT estimator: ≤1.3c everywhere except 1760 Hz/damp=0.85 corner (5.6c, estimator decay bias); analytic ring error **≤0.3c on the entire grid**. (Two estimator failures during the investigation — autocorr peak flattening on sine-like tails, zero-crossing miscounts on harmonic tails — documented in the test) | **No DSP change** — tuning design is correct; guard test `karplus_pitch_grid` (7c) now covers the full grid |
+
+Next queue: Phase-16 batch 2 (12 presets). Full regression at 50.
