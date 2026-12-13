@@ -149,17 +149,26 @@ fn make_spec(table: usize, f: usize) -> Option<Spec> {
             }
             s
         }
-        4 => (1..=HMAX)
-            .map(|h| {
-                let keep = h <= 40 || rng.next_f32() < 0.03;
-                let a = if keep {
-                    rng.next_f32() * (h as f32).powf(-0.7)
-                } else {
-                    0.0
-                };
-                (a, rng.next_f32() * std::f32::consts::TAU)
-            })
-            .collect(),
+        // Tables 4/9: phases come from a fixed per-table stream (same every
+        // frame) so waveform morphing between frames cannot cancel energy at
+        // midpoints (measured dips to -5.2 dB with per-frame random phases).
+        4 => {
+            let mut prng = Rng::new(7400);
+            let phases: Vec<f32> = (0..HMAX)
+                .map(|_| prng.next_f32() * std::f32::consts::TAU)
+                .collect();
+            (1..=HMAX)
+                .map(|h| {
+                    let keep = h <= 40 || rng.next_f32() < 0.03;
+                    let a = if keep {
+                        rng.next_f32() * (h as f32).powf(-0.7)
+                    } else {
+                        0.0
+                    };
+                    (a, phases[h - 1])
+                })
+                .collect()
+        }
         5 => {
             let p = 1.5 + u * 4.5;
             spec_from(|h| {
@@ -180,16 +189,22 @@ fn make_spec(table: usize, f: usize) -> Option<Spec> {
             })
         }
         8 => return None, // time-domain generated
-        9 => (1..=HMAX)
-            .map(|h| {
-                let a = if h <= 128 {
-                    (0.3 + 0.7 * rng.next_f32()) * (h as f32).powf(-0.4)
-                } else {
-                    0.0
-                };
-                (a, rng.next_f32() * std::f32::consts::TAU)
-            })
-            .collect(),
+        9 => {
+            let mut prng = Rng::new(9400);
+            let phases: Vec<f32> = (0..HMAX)
+                .map(|_| prng.next_f32() * std::f32::consts::TAU)
+                .collect();
+            (1..=HMAX)
+                .map(|h| {
+                    let a = if h <= 128 {
+                        (0.3 + 0.7 * rng.next_f32()) * (h as f32).powf(-0.4)
+                    } else {
+                        0.0
+                    };
+                    (a, phases[h - 1])
+                })
+                .collect()
+        }
         10 => {
             let mut base = Rng::new(555);
             spec_from(|h| {

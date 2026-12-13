@@ -142,6 +142,41 @@ fn autocorr_f0(x: &[f32], sr: f32, f_lo: f32, f_hi: f32) -> f32 {
     sr / (best as f32 + shift.clamp(-1.0, 1.0) as f32)
 }
 
+/// Wavetable morph energy: frames whose harmonic phases are drawn independently
+/// per frame (tables 4 'digital', 9 'grit') can cancel when linearly morphed
+/// waveform-domain between frames. Measure RMS at frame centres vs midpoints.
+#[test]
+fn wavetable_morph_energy() {
+    use filmsynth_engine::osc::wavetable::WtOsc;
+    let sr = 48000.0f32;
+    let rms_at = |table: usize, pos: f32| -> f32 {
+        let mut o = WtOsc::new();
+        let (mut l, mut r) = (vec![0.0f32; 12000], vec![0.0f32; 12000]);
+        o.render(table, pos, 220.0, 1, 0.0, 0.0, sr, &mut l, &mut r);
+        let seg = &l[2000..];
+        (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt()
+    };
+    for table in [0usize, 4, 9, 5] {
+        let mut worst_dip = 0.0f32;
+        for frame in 0..15usize {
+            let pc = frame as f32 / 15.0;
+            let pm = (frame as f32 + 0.5) / 15.0;
+            let (rc, rm) = (rms_at(table, pc), rms_at(table, pm));
+            let dip = 20.0 * (rm / rc.max(1e-9)).log10();
+            worst_dip = worst_dip.min(dip);
+            println!(
+                "W-wt table {table} frame {frame}->{:.1} mid/centre {dip:+.1} dB",
+                frame + 1
+            );
+        }
+        println!("W-wt table {table} worst midpoint dip {worst_dip:.1} dB");
+        // Baseline (per-frame random phases): tables 4/9 dipped to -5.2/-4.9 dB.
+        // Phase-coherent generation: -2.3/-1.2 dB (residual is amplitude-set
+        // evolution in table 4). Guard all tables at -3 dB.
+        assert!(worst_dip > -3.0, "table {table} dip {worst_dip}");
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
