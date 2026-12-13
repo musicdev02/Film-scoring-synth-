@@ -1705,6 +1705,58 @@ fn reverb_decay_law() {
     }
 }
 
+/// Sub-drop fade kink: envelope fade is piecewise linear starting at u=0.85
+/// (slope discontinuity). Measure max |second difference| around the fade
+/// boundary vs mid-tail windows of a 4 s subdrop render.
+#[test]
+fn subdrop_fade_kink() {
+    use filmsynth_engine::gen::{Cine, CineParams, KIND_SUBDROP};
+    let sr = 48000.0f32;
+    let mut c = Cine::new(1);
+    let p = CineParams {
+        kind: KIND_SUBDROP,
+        len: 4.0,
+        tone: 0.5,
+        noise: 0.3,
+        span: 36.0,
+        curve: 0.5,
+        slice_beats: 0.25,
+        bpm: 120.0,
+        drive: 0.3,
+        width: 0.8,
+        f0: 65.41,
+        velocity: 1.0,
+        sr,
+    };
+    c.start(p, 5);
+    let mut x = vec![0.0f32; 192000];
+    let (mut l, mut r) = (vec![0.0f32; 64], vec![0.0f32; 64]);
+    let mut pos = 0;
+    while pos < x.len() {
+        c.render(&mut l, &mut r);
+        x[pos..pos + 64].copy_from_slice(&l);
+        pos += 64;
+    }
+    let max_d2 = |a: usize, b: usize| -> f32 {
+        x[a..b]
+            .windows(3)
+            .map(|w| (w[2] - 2.0 * w[1] + w[0]).abs())
+            .fold(0.0f32, f32::max)
+    };
+    let (mid, boundary, tail) = (
+        max_d2(134400, 153600), // u 0.70-0.80
+        max_d2(161280, 165120), // u 0.84-0.86 (fade starts 0.85)
+        max_d2(182400, 192000), // u 0.95-1.00
+    );
+    println!("W-subdrop d2 mid {mid:.2e} boundary {boundary:.2e} tail {tail:.2e}");
+    // Measured: boundary kink (1.25e-5) is below mid-tail sine curvature
+    // (2.23e-5) — the linear fade start is inaudible at these frequencies.
+    assert!(
+        boundary < 5.0e-5 && boundary < mid * 2.0,
+        "subdrop fade boundary {boundary}"
+    );
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

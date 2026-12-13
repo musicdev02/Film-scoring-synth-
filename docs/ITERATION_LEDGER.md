@@ -251,4 +251,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 77 | 16 | Continued breadth past 300: no harvest/kiln/sub-saw/citadel-three/glacier-two/altitude-three/viola-solo-two/tom-three/temple-bell-three/perimeter-four/deep-current-three/blockbuster-eight timbres | 309 factory presets | 12 presets: Harvest Pad, Kiln Drone, Sub Saw Bass, Citadel Three Braam, Glacier Two Impact, Altitude Three Riser, Viola Solo Two, Tom Three Percussion, Temple Bell Three, Perimeter Four Tension, Deep Current Three, Blockbuster Eight | All render `--check` clean; 2 gains tuned (Deep Current Three −13.6→−16.1 RMS, Altitude Three −28.3→−24.4 dBFS); `validate --all` (321) clean; library **309 → 321** | **Accepted** — Phase 16 batch 23 |
 
-Next queue: iterations 78–99 toward the checkpoint-100 regression gate (321/300 presets).
+| 78 | 12 | Sub-drop fade-start kink suspected (piecewise-linear fade from u=0.85) | Max |Δ²| around fade boundary vs mid-tail/tail windows of a 4 s subdrop | Measured (no code change proposed) | Boundary **1.25e-5** vs mid-tail curvature 2.23e-5 — kink below the signal's own curvature at these frequencies, inaudible | **No code change** — guard test `subdrop_fade_kink` |
+
+Next queue: iterations 79–99 toward the checkpoint-100 regression gate (321/300 presets).
