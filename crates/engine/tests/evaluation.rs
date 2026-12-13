@@ -1281,6 +1281,63 @@ fn unison_crest_factor() {
     );
 }
 
+/// Filter resonance calibration: steady-state gain at fc (sine at fc) for
+/// SVF-LP and ladder-24 at res 0 / 0.5 / 0.9 / 1.0. Resonant peak should grow
+/// monotonically and stay bounded (no runaway at res=1).
+#[test]
+fn filter_resonance_calibration() {
+    use filmsynth_engine::filter::VoiceFilter;
+    let sr = 48000.0f32;
+    let gain_at_fc = |ty: u8, res: f32, drive: f32| -> f32 {
+        let mut vf = VoiceFilter::default();
+        vf.set(ty, 1000.0, res, drive, 0.0, 0.0, sr);
+        // small-signal (0.1) so the ladder's tanh drive stage stays linear
+        let mut x: Vec<f32> = (0..48000)
+            .map(|i| 0.1 * (2.0 * std::f32::consts::PI * 1000.0 * i as f32 / sr).sin())
+            .collect();
+        for c in x.chunks_mut(64) {
+            vf.process(c);
+        }
+        let seg = &x[40000..];
+        let rms = (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt();
+        20.0 * (rms / (0.1 / 2.0f32.sqrt())).log10()
+    };
+    for (label, ty) in [("svf_lp", 1u8), ("ladder24", 6u8)] {
+        let mut prev = f32::MIN;
+        for &res in &[0.0f32, 0.5, 0.9, 1.0] {
+            let g = gain_at_fc(ty, res, 0.0);
+            println!("W-res {label} res {res}: gain at fc {g:+.1} dB");
+            assert!(g.is_finite() && g < 36.0, "{label} res {res} gain {g}");
+            assert!(g >= prev - 0.5, "{label} resonance not monotonic at {res}");
+            prev = g;
+        }
+    }
+    // Ladder peak sits below fc: sweep sine freq, find max gain (fc=1000).
+    for &res in &[0.0f32, 0.9, 1.0] {
+        let mut best = (0.0f32, f32::MIN);
+        for f in [300.0f32, 500.0, 700.0, 850.0, 950.0, 1000.0, 1100.0, 1300.0] {
+            let mut vf = VoiceFilter::default();
+            vf.set(6, 1000.0, res, 0.0, 0.0, 0.0, sr);
+            let mut x: Vec<f32> = (0..48000)
+                .map(|i| 0.1 * (2.0 * std::f32::consts::PI * f * i as f32 / sr).sin())
+                .collect();
+            for c in x.chunks_mut(64) {
+                vf.process(c);
+            }
+            let seg = &x[40000..];
+            let rms = (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt();
+            let g = 20.0 * (rms / (0.1 / 2.0f32.sqrt())).log10();
+            if g > best.1 {
+                best = (f, g);
+            }
+        }
+        println!(
+            "W-res ladder peak res {res}: {:.1} dB at {:.0} Hz",
+            best.1, best.0
+        );
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

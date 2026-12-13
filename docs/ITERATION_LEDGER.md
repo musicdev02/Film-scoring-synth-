@@ -34,7 +34,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 |-------|------|--------|
 | 01 | DSP audit and audio evaluation infrastructure | **advanced** — audit harness + baselines, 28 evaluation guard tests (Iter 6, 24, 48) |
 | 02 | Oscillators, anti-aliasing and analog character | **advanced** — PW tables −108 dB, stereo noise fix, zipper hypothesis rejected (Iter 1, 9, 15, 38) |
-| 03 | Nonlinear filters, saturation and oversampling | **advanced** — Kaiser half-band, Padé tanh, SVF oversampling (Iter 2–4) |
+| 03 | Nonlinear filters, saturation and oversampling | **advanced** — Kaiser half-band, Padé tanh, SVF oversampling, resonance calibration verified (Iter 2–4, 60) |
 | 04 | Wavetable and spectral synthesis | **advanced** — phase-coherent frames, sync validated (Iter 18, 39) |
 | 05 | FM, additive synthesis and harmonic complexity | **advanced** — FM bandwidth limiting −63 dB worst alias (Iter 25) |
 | 06 | Physical modelling and acoustic realism | **advanced** — KS pitch ≤0.3¢ analytic, bowed register validated (Iter 16, 33) |
@@ -215,4 +215,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 59 | 16 | Continued breadth: no velvet/string-machine/dub-techno/hydra/comet/elevator/viola-section/bottle/ice-bells/countdown/ashen/blockbuster timbres | 200 factory presets | 12 presets: Velvet Pad, String Machine Drone, Dub Techno Bass (offbeat pulse), Hydra Braam (3 transposed stacks), Comet Impact (whoosh+subdrop+glass), Elevator Riser (env gliss sine), Viola Section, Bottle Percussion (FM+modal pulse), Ice Bells, Countdown Tension (ticking modals + riser bed), Ashen Choir, Blockbuster Score (pulse strings + choir + CC1 braam + sub) | All render `--check` clean; 2 gains tuned (Velvet −12.8→−15.3 RMS, Ice Bells −30.3→−25.4 dBFS); `validate --all` (212) clean; library **200 → 212** | **Accepted** — Phase 16 batch 14 |
 
-Next queue: iterations 60–99 toward the checkpoint-100 regression gate.
+| 60 | 03 | Filter resonance calibration unverified (SVF vs ladder peak gains at matched res; ladder at-fc reading initially suggested no resonance) | Small-signal (0.1) sine at fc + ladder peak sweep 300–1300 Hz, res 0/0.5/0.9/1.0 | Measured (no code change proposed) | SVF: −3.1dB @fc (res0) → **+30.5 dB** (res1, k-floor 0.03 near self-oscillation, by design). Ladder24: −12.1 dB @fc res0 (4-pole theory −12.04), peak **+6.0 dB @950 Hz res1** — classic Moog behavior; the earlier amp=1.0 reading was tanh compression in the drive path, not a gain bug | **No code change** — guard test `filter_resonance_calibration` |
+
+Next queue: Phase-16 batch 15; iterations 61–99 toward checkpoint 100.
