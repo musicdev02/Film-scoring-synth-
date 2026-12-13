@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **in progress — 284/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46, 53, 55, 59, 61, 63, 65, 68, 70, 72) |
+| 16 | Create 300+ distinctive professional presets | **in progress — 296/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46, 53, 55, 59, 61, 63, 65, 68, 70, 72, 74) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -243,4 +243,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 73 | 10 | Reverb decay-law accuracy unverified beyond the in-engine 2 s spot check (RT60 vs parameter across range) | Impulse RT60 by log-linear window-RMS fit at decay=2/6 s (damp=0) | Measured (no code change proposed) | RT60 **1.92 s** (param 2, −4%) and **5.59 s** (param 6, −7%) — gain law `10^(−3·loop/decay)` tracks within tolerance | **No code change** — guard test `reverb_decay_law` |
 
-Next queue: Phase-16 batch 21; iterations 74–99 toward checkpoint 100.
+| 74 | 16 | Continued breadth toward 300: no highland/cathedral/hoover/valhalla/glacier/staircase-two/octave-violins/anvil-two/crystal-bells-two/deadline-two/midnight-surf/blockbuster-six timbres | 284 factory presets | 12 presets: Highland Pad, Cathedral Drone, Hoover Bass, Valhalla Braam, Glacier Impact, Staircase Two Riser, Octave Violins, Anvil Two Percussion, Crystal Bells Two, Deadline Two Tension, Midnight Surf Dark, Blockbuster Six. (Two registration slips caught pre-commit by compile/uniqueness tests: duplicate `crystal_bells` fn renamed, and a duplicated `jetstream_riser()` entry corrected to `staircase_two_riser()`) | All render `--check` clean; 2 gains tuned (Staircase Two −39.5→−30.3 RMS, Crystal Bells Two −31.1→−26.1 dBFS); `validate --all` (296) clean; library **284 → 296** | **Accepted** — Phase 16 batch 21 |
+
+Next queue: Phase-16 batch 22 (crosses 300); iterations 75–99 toward checkpoint 100.
