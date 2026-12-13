@@ -1856,6 +1856,34 @@ fn glitch_slice_click() {
     );
 }
 
+/// Driven ladder alias floor (2x Kaiser oversampled): sine sweep through
+/// VoiceFilter ladder_lp24 at drive 0.8, wide-open cutoff — the ladder
+/// counterpart of the Iter-3 SVF measurement.
+#[test]
+fn driven_ladder_alias_floor() {
+    use filmsynth_engine::filter::VoiceFilter;
+    let sr = 48000.0f32;
+    let n = 16384usize;
+    let mut worst = f64::NEG_INFINITY;
+    for k in [1013usize, 2011] {
+        let f0 = k as f32 * sr / n as f32;
+        let mut x: Vec<f32> = (0..n + 4096)
+            .map(|i| (2.0 * std::f32::consts::PI * f0 * i as f32 / sr).sin() * 0.9)
+            .collect();
+        let mut vf = VoiceFilter::default();
+        vf.set(6, 18000.0, 0.0, 0.8, 0.0, 0.0, sr); // ladder_lp24, drive 0.8, wide open
+        for c in x.chunks_mut(64) {
+            vf.process(c);
+        }
+        let db = 10.0 * alias_ratio(&x[4096..], k).log10();
+        println!("W-ladder driven alias sine {f0:.0} Hz = {db:.1} dB");
+        worst = worst.max(db);
+    }
+    // Measured: -69.0 dB @2968 Hz, -46.8 dB @5892 Hz (ladder feedback regenerates
+    // harmonics above the 2x oversampled Nyquist that then fold). Guard at -40.
+    assert!(worst < -40.0, "driven ladder alias worst {worst} dB");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

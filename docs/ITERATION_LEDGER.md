@@ -263,4 +263,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 83 | 16 | Continued breadth past 300: no dune-meadow/kiln-three/sub-fuzz-three/titan-four/fissure-four/altitude-six/viola-solo-five/tom-six/temple-bell-six/perimeter-seven/deep-current-six/blockbuster-eleven timbres | 345 factory presets | 12 presets: Dusk Meadow Pad, Kiln Three Drone, Sub Fuzz Three Bass, Titan Four Braam, Fissure Four Impact, Altitude Six Riser, Viola Solo Five, Tom Six Percussion, Temple Bell Six, Perimeter Seven Tension, Deep Current Six, Blockbuster Eleven | All render `--check` clean; 2 gains tuned (Deep Current Six −13.5→−16.1 RMS, Altitude Six −28.3→−24.3 dBFS); `validate --all` (357) clean; library **345 → 357** | **Accepted** — Phase 16 batch 26 |
 
-Next queue: iterations 84–99 toward the checkpoint-100 regression gate (357/300 presets).
+| 84 | 03 | Driven ladder alias floor unverified since the Kaiser oversampler (Iter 4 changed all oversampled stages) | Sine 2968/5892 Hz through ladder_lp24 drive 0.8 wide-open, coherent alias ratio | Measured (no code change proposed) | **−69.0 dB** @2968 Hz, **−46.8 dB** @5892 Hz — feedback-regenerated harmonics above the 2× Nyquist fold at extreme pitch/drive; acceptable (SVF counterpart −57.9 dB @5892 Hz; 4× oversampling was measured worse in Iter 3 and rejected) | **No code change** — guard test `driven_ladder_alias_floor` |
+
+Next queue: iterations 85–99 toward the checkpoint-100 regression gate (357/300 presets).
