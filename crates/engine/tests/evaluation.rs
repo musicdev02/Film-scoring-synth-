@@ -2153,6 +2153,59 @@ fn render_determinism_fresh_instances() {
     }
 }
 
+/// Bass-mono crossover calibration (Phase 12/17): pure side signal through
+/// Width with bass_mono=120 Hz. The one-pole lowpass subtracted from the
+/// side path gives a complementary crossover: -3 dB side rejection at fc,
+/// ~-7 dB at fc/2, ~-1.6 dB at 2fc by theory. Mid content must pass exact.
+#[test]
+fn bass_mono_crossover() {
+    use filmsynth_engine::fx::dynamics::Width;
+    let sr = 48000.0f32;
+    let side_ratio = |f: f32| -> f32 {
+        let mut w = Width::new(sr);
+        let n = 48000usize;
+        let mut l: Vec<f32> = (0..n)
+            .map(|i| (2.0 * std::f32::consts::PI * f * i as f32 / sr).sin() * 0.5)
+            .collect();
+        let mut r: Vec<f32> = l.iter().map(|v| -v).collect();
+        for c in (0..n).step_by(32) {
+            w.process(1.0, 120.0, &mut l[c..c + 32], &mut r[c..c + 32]);
+        }
+        let seg = &l[24000..];
+        let rms = (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt();
+        rms / (0.5 / std::f32::consts::SQRT_2)
+    };
+    // exact 1-H magnitudes: fc/4 0.242, fc/2 0.447, fc 0.707, 2fc 0.894, 8fc ~0.997
+    for (f, lo, hi) in [
+        (30.0f32, 0.19f32, 0.30f32),
+        (60.0, 0.39, 0.51),
+        (120.0, 0.65, 0.77),
+        (240.0, 0.83, 0.96),
+        (960.0, 0.95, 1.05),
+    ] {
+        let ratio = side_ratio(f);
+        let db = 20.0 * ratio.log10();
+        println!("W-bassmono {f:5.0} Hz side retained {ratio:.3} ({db:+.1} dB)");
+        assert!(
+            ratio >= lo && ratio <= hi,
+            "{f} Hz side ratio {ratio} outside [{lo},{hi}]"
+        );
+    }
+    // mid preservation: identical channels, width 1.7 — output unchanged
+    let mut w = Width::new(sr);
+    let x: Vec<f32> = (0..4800)
+        .map(|i| (2.0 * std::f32::consts::PI * 60.0 * i as f32 / sr).sin() * 0.5)
+        .collect();
+    let (mut l, mut r) = (x.clone(), x.clone());
+    w.process(1.7, 120.0, &mut l, &mut r);
+    let md = l
+        .iter()
+        .zip(&x)
+        .fold(0.0f32, |m, (a, b)| m.max((a - b).abs()));
+    println!("W-bassmono mid max deviation {md:.6}");
+    assert!(md < 1e-6, "mid altered by {md}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
