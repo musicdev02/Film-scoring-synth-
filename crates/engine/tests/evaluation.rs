@@ -1995,6 +1995,59 @@ fn expression_cc11_curve() {
     assert!(t90_ms > 5.0 && t90_ms < 60.0, "cc11 step t90 {t90_ms} ms");
 }
 
+/// Dense-arrangement headroom: 12-note cluster (48 layer-voices + pulse seq)
+/// through Blockbuster Twelve — peak vs ceiling, crest, and hard-clamp
+/// engagement fraction (limiter squash indicator for template stacking).
+#[test]
+fn dense_arrangement_headroom() {
+    use filmsynth_engine::preset::factory;
+    use filmsynth_engine::{Event, Synth, SynthConfig, G};
+    let p = factory::get("Blockbuster Twelve").expect("Blockbuster Twelve");
+    let ceil_db = p.global[G::Ceiling as usize];
+    let ceil = 10f32.powf(ceil_db / 20.0);
+    let mut s = Synth::new(SynthConfig {
+        sample_rate: 48000.0,
+        ..Default::default()
+    });
+    s.load_preset(&p);
+    for n in [36u8, 43, 48, 52, 55, 59, 60, 64, 67, 71, 72, 76] {
+        s.schedule_at(
+            0,
+            Event::NoteOn {
+                ch: 0,
+                note: n,
+                vel: 110,
+            },
+        );
+    }
+    let (mut l, mut r) = (vec![0.0f32; 144000], vec![0.0f32; 144000]);
+    for (a, b) in l.chunks_mut(512).zip(r.chunks_mut(512)) {
+        s.process(a, b);
+    }
+    let seg = &l[48000..];
+    let (mut peak, mut e, mut clamped) = (0.0f32, 0.0f64, 0usize);
+    for v in seg {
+        peak = peak.max(v.abs());
+        e += (*v as f64).powi(2);
+        if v.abs() >= ceil * 0.999 {
+            clamped += 1;
+        }
+    }
+    let rms = (e / seg.len() as f64).sqrt() as f32;
+    let crest = 20.0 * (peak / rms).log10();
+    println!(
+        "W-dense peak {peak:.3} (ceil {ceil:.3}) rms {:.3} crest {crest:.1} dB clamped {:.2}%",
+        rms,
+        clamped as f32 / seg.len() as f32 * 100.0
+    );
+    assert!(peak <= ceil + 1e-3, "peak {peak} above ceiling {ceil}");
+    assert!(crest > 6.0, "dense crest squashed: {crest} dB");
+    assert!(
+        (clamped as f32) / (seg.len() as f32) < 0.05,
+        "clamp engagement too high"
+    );
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
