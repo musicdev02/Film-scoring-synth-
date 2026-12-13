@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **target crossed — 321/300** (batches = Iter 10, 17, 22, 28, 30, 32, 35, 37, 41, 43, 46, 53, 55, 59, 61, 63, 65, 68, 70, 72, 74, 75, 77, +1 orphan registered Iter 76) |
+| 16 | Create 300+ distinctive professional presets | **target crossed — 333/300** (24 batches, latest = Iter 79; +1 orphan registered Iter 76) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -253,4 +253,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 78 | 12 | Sub-drop fade-start kink suspected (piecewise-linear fade from u=0.85) | Max |Δ²| around fade boundary vs mid-tail/tail windows of a 4 s subdrop | Measured (no code change proposed) | Boundary **1.25e-5** vs mid-tail curvature 2.23e-5 — kink below the signal's own curvature at these frequencies, inaudible | **No code change** — guard test `subdrop_fade_kink` |
 
-Next queue: iterations 79–99 toward the checkpoint-100 regression gate (321/300 presets).
+| 79 | 16 | Continued breadth past 300: no ember-sky/kiln-two/grind-two/titan-two/fissure-two/altitude-four/viola-solo-three/tom-four/temple-bell-four/perimeter-five/deep-current-four/blockbuster-nine timbres | 321 factory presets | 12 presets: Ember Sky Pad, Kiln Two Drone, Grind Two Bass, Titan Two Braam, Fissure Two Impact, Altitude Four Riser, Viola Solo Three, Tom Four Percussion, Temple Bell Four, Perimeter Five Tension, Deep Current Four, Blockbuster Nine. (One corrupted line in Perimeter Five caught pre-compile and repaired) | All render `--check` clean; 2 gains tuned (Deep Current Four −13.6→−16.1 RMS, Altitude Four −28.3→−24.3 dBFS); `validate --all` (333) clean; library **321 → 333** | **Accepted** — Phase 16 batch 24 |
+
+Next queue: iterations 80–99 toward the checkpoint-100 regression gate (333/300 presets).
