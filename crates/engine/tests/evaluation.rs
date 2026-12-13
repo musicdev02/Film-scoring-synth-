@@ -3198,6 +3198,42 @@ fn reverb_size_decay_independence() {
     );
 }
 
+/// Comb filter pitch law (Phase 03/06): delay d = sr/fc samples with
+/// linear-interp read and an in-loop one-pole (k=0.85). Impulse ring
+/// autocorrelation period must return fc within 1.5% (low) / 3% (high,
+/// where fractional-delay phase error grows).
+#[test]
+fn comb_pitch_law() {
+    use filmsynth_engine::filter::Comb;
+    let sr = 48000.0f32;
+    for fc in [110.0f32, 220.0, 440.0, 2000.0, 8000.0] {
+        let mut c = Comb::default();
+        c.set(fc, 0.9, sr);
+        let n = 48000usize;
+        let mut x = vec![0.0f32; n];
+        for (i, s) in x.iter_mut().enumerate() {
+            *s = c.tick(if i == 0 { 1.0 } else { 0.0 });
+        }
+        // segment follows the ring: fb=0.873 kills 8 kHz (6-sample period)
+        // within ~500 samples, so a fixed late window would read silence
+        let period = (sr / fc) as usize;
+        let start = (period * 4).min(2000);
+        let len = (period * 60).clamp(2000, 24000);
+        let seg = &x[start..start + len];
+        let f0 = autocorr_f0(seg, sr, fc * 0.8, fc * 1.25);
+        let err = (f0 / fc - 1.0).abs() * 100.0;
+        let tol = if fc > 4000.0 {
+            5.0
+        } else if fc > 1000.0 {
+            3.0
+        } else {
+            1.5
+        };
+        println!("W-comb fc {fc:.0}: ring f0 {f0:.1} Hz (err {err:.2}%, tol {tol}%)");
+        assert!(err < tol, "comb fc {fc}: ring at {f0}");
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

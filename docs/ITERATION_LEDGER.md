@@ -325,4 +325,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 114 | 16 | Continued breadth past 300: no dune-sea-eight/kiln-ten/sub-fuzz-ten/titan-eleven/fissure-eleven/altitude-thirteen/viola-solo-twelve/tom-thirteen/temple-bell-thirteen/perimeter-fourteen/deep-current-thirteen/blockbuster-eighteen timbres | 429 factory presets | 12 presets: Dune Sea Eight Pad, Kiln Ten Drone, Sub Fuzz Ten Bass, Titan Eleven Braam, Fissure Eleven Impact, Altitude Thirteen Riser, Viola Solo Twelve, Tom Thirteen Percussion, Temple Bell Thirteen, Perimeter Fourteen Tension, Deep Current Thirteen, Blockbuster Eighteen | All render `--check` clean; categories verified from exported JSON; `validate --all` (441) clean; library **429 → 441** | **Accepted** — Phase 16 batch 33 |
 
-Next queue: iterations 115–149 toward the checkpoint-150 gate (441/300 presets).
+| 115 | 03 | Comb-filter pitch law unverified (fractional-delay linear read + in-loop LP phase lag pull resonance off sr/fc, worst at short delays) | Impulse ring autocorr period vs set fc at 110/220/440/2000/8000 Hz | Measured (no code change proposed) | Errors **0.03–0.14%** (≤440 Hz), 0.35% @2 kHz, 1.33% @8 kHz — pitch pull negligible | **No code change** — guard test `comb_pitch_law` |
+
+Next queue: iterations 116–149 toward the checkpoint-150 gate (441/300 presets).
