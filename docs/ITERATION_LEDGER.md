@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **target crossed — 429/300** (32 batches, latest = Iter 109; +1 orphan registered Iter 76) |
+| 16 | Create 300+ distinctive professional presets | **target crossed — 441/300** (33 batches, latest = Iter 114; +1 orphan registered Iter 76) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -323,4 +323,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 113 | 10 | Reverb T60 size-independence unverified (the existing decay guard covers size 0.7 only; gains are computed from loop_s incl. size scale — a scale bug would make small/large rooms ring equally long/short) | Impulse wet energy, decay=3, sizes 0/1, late-field (1–4 s) log-slope fit | Measured (no code change proposed) | T60 **3.01 s (size 0) / 2.89 s (size 1)** — size-invariant as designed. First read falsely implied ~2× slow decay from a *test* bug (doubling the energy-dB slope: 10log₁₀(mean-square) has the same slope as 20log₁₀(RMS)); band-slope cross-check at decay 2/3/6 (−30/−20/−10 dB/s) confirmed the law before the fix to the test | **No code change** — guard test `reverb_size_decay_independence` |
 
-Next queue: iterations 114–149 toward the checkpoint-150 gate (429/300 presets).
+| 114 | 16 | Continued breadth past 300: no dune-sea-eight/kiln-ten/sub-fuzz-ten/titan-eleven/fissure-eleven/altitude-thirteen/viola-solo-twelve/tom-thirteen/temple-bell-thirteen/perimeter-fourteen/deep-current-thirteen/blockbuster-eighteen timbres | 429 factory presets | 12 presets: Dune Sea Eight Pad, Kiln Ten Drone, Sub Fuzz Ten Bass, Titan Eleven Braam, Fissure Eleven Impact, Altitude Thirteen Riser, Viola Solo Twelve, Tom Thirteen Percussion, Temple Bell Thirteen, Perimeter Fourteen Tension, Deep Current Thirteen, Blockbuster Eighteen | All render `--check` clean; categories verified from exported JSON; `validate --all` (441) clean; library **429 → 441** | **Accepted** — Phase 16 batch 33 |
+
+Next queue: iterations 115–149 toward the checkpoint-150 gate (441/300 presets).
