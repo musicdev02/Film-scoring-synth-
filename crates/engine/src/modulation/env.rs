@@ -43,6 +43,22 @@ fn pw(c: f32) -> f32 {
     (c * 1.5).exp2()
 }
 
+/// Smoothstep segment shape y = x²/(x²+(1-x)²): zero slope at both ends and
+/// y(0.5)=0.5, so shaped segments join without slope kinks while preserving
+/// stage endpoints and perceived timing. (Iteration 13, applied to MultiEnv.)
+#[inline]
+pub fn seg_shape(x: f32) -> f32 {
+    let x = x.clamp(0.0, 1.0);
+    if x <= 0.0 {
+        0.0
+    } else if x >= 1.0 {
+        1.0
+    } else {
+        let a = x * x;
+        a / (a + (1.0 - x) * (1.0 - x))
+    }
+}
+
 impl Adsr {
     pub fn note_on(&mut self) {
         self.stage = Stage::Attack;
@@ -235,7 +251,7 @@ impl MultiEnv {
                     let step = dt.min(r - self.t);
                     self.t += step;
                     dt -= step;
-                    self.level = self.from * (1.0 - (self.t / r).clamp(0.0, 1.0));
+                    self.level = self.from * (1.0 - seg_shape(self.t / r));
                     if self.t >= r {
                         self.state = MState::Idle;
                         self.level = 0.0;
@@ -250,7 +266,7 @@ impl MultiEnv {
                     self.t += step;
                     dt -= step;
                     let x = (self.t / tt).clamp(0.0, 1.0);
-                    self.level = self.from + (p.levels[self.stage] - self.from) * x;
+                    self.level = self.from + (p.levels[self.stage] - self.from) * seg_shape(x);
                     if self.t >= tt {
                         self.level = p.levels[self.stage];
                         let done = self.stage + 1; // 1-based number of the completed stage

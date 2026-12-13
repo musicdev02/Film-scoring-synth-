@@ -69,6 +69,36 @@ fn noise_render(kind: u8) -> (Vec<f32>, Vec<f32>) {
     (l, r)
 }
 
+/// MultiEnv (6-stage) segments were linear: slope kinks at every stage boundary
+/// (it usually drives filter cutoff, so kinks become zipper ticks). Metric:
+/// max |second difference| of the level per sample over a fast zigzag program.
+#[test]
+fn multienv_segment_kinks() {
+    use filmsynth_engine::modulation::env::{MultiEnv, MultiParams};
+    let p = MultiParams {
+        times: [0.05; 6],
+        levels: [1.0, 0.2, 0.8, 0.4, 0.6, 0.0],
+        sus: 6,
+        loop_start: 1,
+        loop_end: 6,
+        looping: false,
+        rel: 0.05,
+    };
+    let mut e = MultiEnv::default();
+    e.note_on();
+    let mut x = Vec::new();
+    for _ in 0..14400 {
+        x.push(e.advance(&p, 1.0 / 48000.0));
+    }
+    let metric = x
+        .windows(3)
+        .map(|w| (w[2] - 2.0 * w[1] + w[0]).abs())
+        .fold(0.0f32, f32::max);
+    println!("W-multienv max |d2level| = {metric:.6}");
+    // Linear-segment baseline measured 0.000714; seg_shape measures ~1e-6.
+    assert!(metric < 0.0001, "multienv kink {metric}");
+}
+
 /// Comb filter loop damping was a fixed one-pole (k=0.85, ~transparent): a 200 Hz
 /// comb rings equally bright forever. Measure HF (>2 kHz) energy fraction of the
 /// impulse tail late (0.8 s in) vs early; musical damping should darken the tail

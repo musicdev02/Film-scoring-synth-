@@ -121,5 +121,7 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 12 | 03 | W5 hypothesis: comb filter's fixed loop damping (k=0.85) rings uniformly bright forever (`filter/mod.rs::Comb`) | Impulse ring at fc=200 Hz, res=0.95: HF (>2 kHz) energy fraction **0.400** at 100–270 ms | Measured ring spectrum at 400–570 ms and 700 ms before changing anything | HF fraction **0.111** at 400–570 ms, **0.037** at 700 ms — the fixed one-pole still loses ~3%/pass at 4 kHz, so the tail darkens ~4–10× on its own. Hypothesis largely **rejected**; no factory preset uses the comb type, so no musical regression risk either way | **No code change** — guard test `comb_tail_darkens` |
 
-Next queue: Phase 02 analog character continued; more Phase-16 batches;
-Phase 08 continued (MultiEnv segment kinks, release slope). Full regression at 50.
+| 13 | 08 | MultiEnv run/release segments were linear: slope kink at every stage boundary (audible zipper when driving resonant filter cutoff) | Max |Δ²level| = **0.000714/sample** on a fast zigzag program (0.05 s stages) | Smoothstep segment shaping `seg_shape` (zero slope at both ends, midpoint preserved) in MultiEnv run + release | Kink **~0.000001/sample**; all 9 modulation unit tests pass (loop/sustain behaviour unchanged) | **Accepted** — guard test `multienv_segment_kinks` |
+
+Next queue: Phase 08 ADSR release slope; Phase-02 noise spectrum check;
+Phase-06 Karplus pitch check; Phase-16 batch 2. Full regression at 50.
