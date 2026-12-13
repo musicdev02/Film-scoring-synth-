@@ -285,4 +285,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 94 | 15 | Arp swing long-run accuracy unverified (unit test covers 3 steps; cumulative drift or gate-from-grid bugs would compound over a cue) | Scheduler-driven probe (tick + `next_event_in`, as Synth drives it), swing 0.6, 1/16 @120bpm, 128 steps: onset deviation vs ideal swung grid, gate lengths | Measured (no code change proposed) | Max deviation **1 sample** over 128 steps (f32 swing 0.6 = 3600.000143 samples → ceil; no cumulative drift); gates = onset+3000 truncated correctly by same-pitch retrigger when swung interval (2400) < gate (3000) | **No code change** — guard test `arp_swing_long_run` |
 
-Next queue: iterations 95–99 toward the checkpoint-100 regression gate (393/300 presets).
+| 95 | 03 | Formant vowel calibration unverified (choir/braam presets lean on `f1.vowel`; table or ZDF SVF-BP tuning drift would shift every vowel) | White noise through formant bank at vowels 0/0.5/1/2/3, averaged spectra: F1 peak vs table (linear-Hz interp midpoint expects 600 Hz) | Measured (no code change proposed) | F1 peaks **797/598/401/340/437 Hz** vs 800/600/400/350/450 — max error **3.0%**, typically 0.4% | **No code change** — guard test `formant_vowel_peaks` |
+
+Next queue: iterations 96–99 toward the checkpoint-100 regression gate (393/300 presets).

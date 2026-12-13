@@ -2270,6 +2270,65 @@ fn arp_swing_long_run() {
     assert!(gate_ok, "gate not measured from swung onset");
 }
 
+/// Formant vowel calibration (Phase 03): white noise through the 3-bandpass
+/// formant bank at exact vowel table points and the 0.5 interpolation
+/// midpoint (F1 linear-in-Hz: (800+400)/2=600 Hz). Peak of the averaged
+/// spectrum near F1 must land within 8% of the table value.
+#[test]
+fn formant_vowel_peaks() {
+    use filmsynth_engine::filter::Formant;
+    let sr = 48000.0f32;
+    // deterministic white noise (LCG)
+    let mut st = 12345u32;
+    let mut next = move || {
+        st = st.wrapping_mul(1664525).wrapping_add(1013904223);
+        ((st >> 9) & 0x7fffff) as f32 / 4194304.0 - 1.0
+    };
+    let cases: [(f32, f32); 5] = [
+        (0.0, 800.0),
+        (0.5, 600.0),
+        (1.0, 400.0),
+        (2.0, 350.0),
+        (3.0, 450.0),
+    ];
+    for (vowel, f1_expect) in cases {
+        let mut fm = Formant::default();
+        fm.set(vowel, 0.0, 0.5, sr);
+        let mut acc = vec![0.0f64; 8192];
+        let mut nseg = 0;
+        let mut seg = vec![0.0f32; 16384];
+        for s in seg.iter_mut() {
+            *s = fm.tick(next());
+        }
+        // warm-up discarded above is only 16384 samples; average 6 more segments
+        for _ in 0..6 {
+            for s in seg.iter_mut() {
+                *s = fm.tick(next());
+            }
+            let sp = filmsynth_engine::util::magnitude_spectrum(&seg);
+            for (a, b) in acc.iter_mut().zip(&sp) {
+                *a += b;
+            }
+            nseg += 1;
+        }
+        let bin = sr as f64 / 16384.0;
+        let (lo, hi) = (
+            (0.7 * f1_expect as f64 / bin) as usize,
+            (1.4 * f1_expect as f64 / bin) as usize,
+        );
+        let mut pk = lo;
+        for k in lo..hi.min(acc.len()) {
+            if acc[k] > acc[pk] {
+                pk = k;
+            }
+        }
+        let fpk = pk as f64 * bin;
+        let err_pct = (fpk / f1_expect as f64 - 1.0).abs() * 100.0;
+        println!("W-formant vowel {vowel}: F1 peak {fpk:.0} Hz (expect {f1_expect:.0}, err {err_pct:.1}%)");
+        assert!(err_pct < 8.0, "vowel {vowel} F1 peak {fpk} vs {f1_expect}");
+    }
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
