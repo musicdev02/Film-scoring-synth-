@@ -261,7 +261,7 @@ fn reverb_tail_decorrelation() {
         let e = (c + 64).min(n);
         rv.process(&p, &inp[c..e], &inp[c..e], &mut l[c..e], &mut r[c..e]);
     }
-    fn seg<'a>(v: &'a [f32], a: usize, b: usize) -> &'a [f32] {
+    fn seg(v: &[f32], a: usize, b: usize) -> &[f32] {
         &v[a..b]
     }
     let corr = |a: &[f32], b: &[f32]| -> f64 {
