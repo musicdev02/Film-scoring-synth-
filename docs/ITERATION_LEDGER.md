@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **target crossed — 513/300** (39 batches, latest = Iter 140; +1 orphan registered Iter 76) |
+| 16 | Create 300+ distinctive professional presets | **target crossed — 525/300** (40 batches, latest = Iter 143; +1 orphan registered Iter 76) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -381,4 +381,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 142 | 06 | Karplus pick-position comb unverified (pos should notch harmonics at multiples of f0/pos in the excitation; an indexing error would misplace every plucked-string timbre) | 16-seed-averaged harmonic magnitudes: neighbour-ratio at expected notches (pos0.2→h5/h10, pos0.25→h4) vs pos0.13 control | Measured (no code change proposed) | Suppression vs control: h5 **0.40×**, h10 **0.29×**, h4 **0.44×** — comb notches land at f0/pos multiples as designed (modal-gain bias makes absolute ratios read 0.54/0.38/0.34) | **No code change** — guard test `karplus_pick_notches` |
 
-Next queue: Phase-16 batch 40; iterations 143–149 toward checkpoint 150.
+| 143 | 16 | Continued breadth past 300: no dune-sea-fifteen/kiln-seventeen/sub-fuzz-seventeen/titan-eighteen/fissure-eighteen/altitude-twenty/viola-solo-nineteen/tom-twenty/temple-bell-twenty/perimeter-twenty-one/deep-current-twenty/blockbuster-twenty-five timbres | 513 factory presets | 12 presets: Dune Sea Fifteen Pad, Kiln Seventeen Drone, Sub Fuzz Seventeen Bass, Titan Eighteen Braam, Fissure Eighteen Impact, Altitude Twenty Riser, Viola Solo Nineteen, Tom Twenty Percussion, Temple Bell Twenty, Perimeter Twenty-One Tension, Deep Current Twenty, Blockbuster Twenty-Five | All render `--check` clean; categories verified from exported JSON; `validate --all` (525) clean; library **513 → 525** | **Accepted** — Phase 16 batch 40 |
+
+Next queue: iterations 144–149 toward the checkpoint-150 gate (525/300 presets).
