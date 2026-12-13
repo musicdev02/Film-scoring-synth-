@@ -57,8 +57,8 @@ fn pad_env(l: &mut LayerPatch, a: f32, d: f32, s: f32, r: f32) {
         .set("amp.r", r);
 }
 
-pub fn all() -> Vec<Preset> {
-    let mut v = vec![
+fn all_part1() -> Vec<Preset> {
+    vec![
         vast_strings(),
         glass_cathedral(),
         choir_of_ghosts(),
@@ -119,6 +119,10 @@ pub fn all() -> Vec<Preset> {
         growl_bass(),
         iron_impact(),
         darker_riser(),
+    ]
+}
+fn all_part2() -> Vec<Preset> {
+    vec![
         subharmonic_drone(),
         clockwork_ostinato(),
         war_drums(),
@@ -179,6 +183,10 @@ pub fn all() -> Vec<Preset> {
         harp_arp(),
         desert_pad(),
         tibetan_drone(),
+    ]
+}
+fn all_part3() -> Vec<Preset> {
+    vec![
         square_bass(),
         war_horn_braam(),
         meteor_impact(),
@@ -239,6 +247,10 @@ pub fn all() -> Vec<Preset> {
         reactor_drone(),
         wobble_sub(),
         war_braam(),
+    ]
+}
+fn all_part4() -> Vec<Preset> {
+    vec![
         glass_cannon(),
         staircase_riser(),
         section_violins(),
@@ -299,6 +311,10 @@ pub fn all() -> Vec<Preset> {
         abyss_choir_drone(),
         grind_bass(),
         titan_braam(),
+    ]
+}
+fn all_part5() -> Vec<Preset> {
+    vec![
         fissure_impact(),
         altitude_riser(),
         bass_section(),
@@ -359,6 +375,10 @@ pub fn all() -> Vec<Preset> {
         polar_night_pad(),
         harbor_bell_drone(),
         sub_pulse_two(),
+    ]
+}
+fn all_part6() -> Vec<Preset> {
+    vec![
         citadel_two_braam(),
         comet_crash_two(),
         altitude_two_riser(),
@@ -416,7 +436,17 @@ pub fn all() -> Vec<Preset> {
         perimeter_seven_tension(),
         deep_current_six(),
         blockbuster_eleven(),
-    ];
+    ]
+}
+
+pub fn all() -> Vec<Preset> {
+    let mut v = Vec::new();
+    v.extend(all_part1());
+    v.extend(all_part2());
+    v.extend(all_part3());
+    v.extend(all_part4());
+    v.extend(all_part5());
+    v.extend(all_part6());
     for p in v.iter_mut() {
         if p.author.is_empty() {
             p.author = "FilmSynth".into();

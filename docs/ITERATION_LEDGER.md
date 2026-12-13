@@ -265,4 +265,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 84 | 03 | Driven ladder alias floor unverified since the Kaiser oversampler (Iter 4 changed all oversampled stages) | Sine 2968/5892 Hz through ladder_lp24 drive 0.8 wide-open, coherent alias ratio | Measured (no code change proposed) | **−69.0 dB** @2968 Hz, **−46.8 dB** @5892 Hz — feedback-regenerated harmonics above the 2× Nyquist fold at extreme pitch/drive; acceptable (SVF counterpart −57.9 dB @5892 Hz; 4× oversampling was measured worse in Iter 3 and rejected) | **No code change** — guard test `driven_ladder_alias_floor` |
 
-Next queue: iterations 85–99 toward the checkpoint-100 regression gate (357/300 presets).
+| 85 | 18 | Windows bundle job red since Iter 81: MSVC rustc STATUS_STACK_OVERFLOW compiling the engine lib (357-entry `all()` in one function + ~11k-line factory module); Linux/macOS/test jobs green. A workflow-file fix was rejected by GitHub (token lacks `workflow` scope), so the fix landed in code | Split `all()` into 6 chunk functions (≤60 entries each) concatenated in order — same preset order/names, verified by factory tests + CLI count | Factory tests pass, CLI reports **357 presets** (unchanged set/order); Windows bundle result pending CI on this commit | **Accepted pending CI** |
+
+Next queue: iterations 86–99 toward the checkpoint-100 regression gate (357/300 presets).
