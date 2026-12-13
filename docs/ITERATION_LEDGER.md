@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **target crossed — 549/300** (42 batches, latest = Iter 153; +1 orphan registered Iter 76) |
+| 16 | Create 300+ distinctive professional presets | **target crossed — 561/300** (43 batches, latest = Iter 158; +1 orphan registered Iter 76) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -411,4 +411,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 157 | 06 | Karplus brightness law unverified (excitation LP coefficient kk=0.03+0.97·bright — the pluck-brightness control could be inert) | Early-spectrum centroid at bright 0.05 vs 0.95 (f0=220) | Measured (no code change proposed) | Centroid **1899→3089 Hz** (1.63×) | **No code change** — guard test `karplus_brightness_law` |
 
-Next queue: Phase-16 batch 43; iterations 158–199 toward checkpoint 200.
+| 158 | 16 | Continued breadth past 300: no dune-sea-eighteen/kiln-twenty/sub-fuzz-twenty/titan-twenty-one/fissure-twenty-one/altitude-twenty-three/viola-solo-twenty-two/tom-twenty-three/temple-bell-twenty-three/perimeter-twenty-four/deep-current-twenty-three/blockbuster-twenty-eight timbres | 549 factory presets | 12 presets: Dune Sea Eighteen Pad, Kiln Twenty Drone, Sub Fuzz Twenty Bass, Titan Twenty-One Braam, Fissure Twenty-One Impact, Altitude Twenty-Three Riser, Viola Solo Twenty-Two, Tom Twenty-Three Percussion, Temple Bell Twenty-Three, Perimeter Twenty-Four Tension, Deep Current Twenty-Three, Blockbuster Twenty-Eight | All render `--check` clean; categories verified from exported JSON; `validate --all` (561) clean; library **549 → 561** | **Accepted** — Phase 16 batch 43 |
+
+Next queue: iterations 159–199 toward the checkpoint-200 gate (561/300 presets).
