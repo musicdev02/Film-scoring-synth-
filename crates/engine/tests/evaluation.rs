@@ -5294,6 +5294,45 @@ fn lfo_rate_accuracy() {
     }
 }
 
+/// Saturator tone law (Phase 03): post-shaper one-pole LP at
+/// fc=1500*12^tone. Relative gain 8 kHz vs 1 kHz at tone=0 (fc 1500, expect
+/// ~-13 dB) vs tone=1 (fc 18000, expect ~-0.8 dB), small-signal drive 0.15.
+#[test]
+fn saturator_tone_law() {
+    use filmsynth_engine::fx::dist::{SatParams, Saturator};
+    let sr = 48000.0f32;
+    let gain_db = |tone: f32, f: f32| -> f64 {
+        let mut s = Saturator::new(sr);
+        let p = SatParams {
+            drive: 0.15,
+            mode: 0,
+            tone,
+            mix: 1.0,
+            out_db: 0.0,
+        };
+        let n = 48000usize;
+        let mut x: Vec<f32> = (0..n)
+            .map(|i| (2.0 * std::f32::consts::PI * f * i as f32 / sr).sin() * 0.1)
+            .collect();
+        let mut y = x.clone();
+        for c in (0..n).step_by(64) {
+            let e = (c + 64).min(n);
+            s.process(&p, &mut x[c..e], &mut y[c..e]);
+        }
+        let seg = &x[24000..];
+        let rms = (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt();
+        20.0 * (rms as f64 / (0.1 / std::f64::consts::SQRT_2)).log10()
+    };
+    let (t0_lo, t0_hi) = (gain_db(0.0, 1000.0), gain_db(0.0, 8000.0));
+    let (t1_lo, t1_hi) = (gain_db(1.0, 1000.0), gain_db(1.0, 8000.0));
+    let (rel0, rel1) = (t0_hi - t0_lo, t1_hi - t1_lo);
+    println!(
+        "W-sattone tone0: 8k rel {rel0:.1} dB (expect ~-13), tone1 rel {rel1:.1} dB (expect ~-0.8)"
+    );
+    assert!(rel0 < -10.0 && rel0 > -18.0, "tone0 HF loss {rel0}");
+    assert!(rel1 > -3.0, "tone1 must pass HF: {rel1}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

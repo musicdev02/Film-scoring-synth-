@@ -427,4 +427,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 165 | 08 | LFO rate accuracy verified only at 3 Hz (unit test); slow (0.1 Hz) and fast (20 Hz) extremes could drift from marked rates | Zero-crossing counts over long runs at 0.1/7.77/20 Hz vs rate×T | Measured (no code change proposed) | Counts **9/7/40** vs expect 10/8/40 (initial-phase off-by-one) — rate law exact across extremes | **No code change** — guard test `lfo_rate_accuracy` |
 
-Next queue: iterations 166–199 toward the checkpoint-200 gate (585/300 presets).
+| 166 | 03 | Saturator tone law unverified (post-shaper one-pole at 1500·12^tone — the tone control's actual cutoff mapping was never measured) | Relative 8 kHz-vs-1 kHz gain at tone 0/1, small-signal drive | Measured (no code change proposed) | **−12.7 dB** (tone0, theory −13.1) / **−0.5 dB** (tone1, theory −0.8) | **No code change** — guard test `saturator_tone_law` |
+
+Next queue: Phase-16 batch 46; iterations 167–199 toward checkpoint 200.
