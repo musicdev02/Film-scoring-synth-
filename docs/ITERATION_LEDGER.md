@@ -413,4 +413,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 158 | 16 | Continued breadth past 300: no dune-sea-eighteen/kiln-twenty/sub-fuzz-twenty/titan-twenty-one/fissure-twenty-one/altitude-twenty-three/viola-solo-twenty-two/tom-twenty-three/temple-bell-twenty-three/perimeter-twenty-four/deep-current-twenty-three/blockbuster-twenty-eight timbres | 549 factory presets | 12 presets: Dune Sea Eighteen Pad, Kiln Twenty Drone, Sub Fuzz Twenty Bass, Titan Twenty-One Braam, Fissure Twenty-One Impact, Altitude Twenty-Three Riser, Viola Solo Twenty-Two, Tom Twenty-Three Percussion, Temple Bell Twenty-Three, Perimeter Twenty-Four Tension, Deep Current Twenty-Three, Blockbuster Twenty-Eight | All render `--check` clean; categories verified from exported JSON; `validate --all` (561) clean; library **549 → 561** | **Accepted** — Phase 16 batch 43 |
 
-Next queue: iterations 159–199 toward the checkpoint-200 gate (561/300 presets).
+| 159 | 02 | PWM duty harmonic-null law unverified for the table-based PWM (PolyBLEP PWM alias history in Iter 01; duty-interpolated tables must place nulls at h·pw integer) | A2/A1 harmonic ratio at pw 0.25 (expect 0.707) and pw 0.5 (expect null) | Measured (no code change proposed) | **0.695** (−1.7% from 0.707, duty-step interpolation) and **0.0000** null at pw0.5 | **No code change** — guard test `pwm_duty_nulls` |
+
+Next queue: iterations 160–199 toward the checkpoint-200 gate (561/300 presets).

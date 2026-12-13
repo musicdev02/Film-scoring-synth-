@@ -5061,6 +5061,54 @@ fn karplus_brightness_law() {
     assert!(c_hi > c_lo * 1.5, "brightness range {c_lo:.0} -> {c_hi:.0}");
 }
 
+/// PWM duty null law (Phase 02): band-limited duty tables have harmonic
+/// amps ∝ |sin(pi*h*pw)|/h — nulls at h*pw integer. At pw=0.25, A2/A1 = 0.707
+/// (2nd harmonic maximal); at pw=0.5, A2 nulls. AnalogOsc wave=square.
+#[test]
+fn pwm_duty_nulls() {
+    use filmsynth_engine::osc::analog::{AnalogOsc, AnalogParams};
+    use filmsynth_engine::util::Rng;
+    let sr = 48000.0f32;
+    let ratio21 = |pw: f32| -> f64 {
+        let mut o = AnalogOsc::new(1);
+        let mut rng = Rng::new(3);
+        o.reset(&mut rng, 0.0);
+        let p = AnalogParams {
+            f1: 220.0,
+            f2: 220.0,
+            wave1: 1,
+            wave2: 0,
+            pw,
+            level1: 1.0,
+            level2: 0.0,
+            sub: 0.0,
+            sub_square: false,
+            sub_oct: 0,
+            noise: 0.0,
+            noise_kind: 0,
+            uni: 1,
+            detune_cents: 0.0,
+            spread: 0.0,
+            sr,
+        };
+        let (mut l, mut r) = (vec![0.0f32; 32768], vec![0.0f32; 32768]);
+        for (a, b) in l.chunks_mut(64).zip(r.chunks_mut(64)) {
+            o.render(&p, a, b);
+        }
+        let sp = filmsynth_engine::util::magnitude_spectrum(&l[8192..8192 + 16384]);
+        let bin = sr as f64 / 16384.0;
+        let mag = |h: usize| -> f64 {
+            let c = ((220.0 * h as f64) / bin).round() as usize;
+            (c - 2..=c + 2).map(|k| sp[k]).fold(0.0f64, f64::max)
+        };
+        mag(2) / mag(1).max(1e-18)
+    };
+    let (r25, r50) = (ratio21(0.25), ratio21(0.5));
+    println!("W-pwm A2/A1: pw0.25 {r25:.3} (expect 0.707), pw0.5 {r50:.4} (expect ~0)");
+    assert!((r25 - 0.707).abs() < 0.08, "pw0.25 A2/A1 {r25}");
+    assert!(r50 < 0.02, "pw0.5 A2 must null: {r50}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
