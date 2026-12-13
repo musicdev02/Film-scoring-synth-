@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **target crossed — 381/300** (28 batches, latest = Iter 89; +1 orphan registered Iter 76) |
+| 16 | Create 300+ distinctive professional presets | **target crossed — 393/300** (29 batches, latest = Iter 92; +1 orphan registered Iter 76) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -279,4 +279,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 91 | 18 | Bounce determinism unverified: per-voice Rng seeds derive from config seed × voice counter, granular/noise/LFO-random paths could diverge between rides | Two noisiest presets (Deep Current Eight granular, Blockbuster Thirteen stack) rendered twice from fresh Synth instances, same note script: bit-compare all 144000 samples | Measured (no code change proposed) | **Bit-identical** both presets (0 differing samples, max diff 0.0) — cold bounce reproduces audition exactly | **No code change** — guard test `render_determinism_fresh_instances` |
 
-Next queue: Phase-16 batch 29; iterations 92–99 toward checkpoint 100.
+| 92 | 16 | Continued breadth past 300: no dune-sea-four/kiln-six/sub-fuzz-six/titan-seven/fissure-seven/altitude-nine/viola-solo-eight/tom-nine/temple-bell-nine/perimeter-ten/deep-current-nine/blockbuster-fourteen timbres | 381 factory presets | 12 presets: Dune Sea Four Pad, Kiln Six Drone, Sub Fuzz Six Bass, Titan Seven Braam, Fissure Seven Impact, Altitude Nine Riser, Viola Solo Eight, Tom Nine Percussion, Temple Bell Nine, Perimeter Ten Tension, Deep Current Nine, Blockbuster Fourteen (batch-28 templates with per-preset parameter variation; tuned gains inherited) | All render `--check` clean (no retune needed); duplicate scan clean (393 unique); `validate --all` (393) clean; library **381 → 393** | **Accepted** — Phase 16 batch 29 |
+
+Next queue: iterations 93–99 toward the checkpoint-100 regression gate (393/300 presets).
