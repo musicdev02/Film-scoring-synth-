@@ -373,4 +373,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 138 | 11 | Ping-pong echo law unverified quantitatively (unit test checks alternation exists; positions/levels/cross-leak unmeasured) | L-only impulse (post-slew) at 250 ms/fb 0.5: echo positions, amplitudes, cross-channel leak for 3 trips | Measured (no code change proposed) | Echoes L/R/L at **+12004/+24007/+36011** (few-sample group delay per trip), amps **0.372/0.125/0.064** (cubic-kernel + filter losses on the naive 0.5/0.25/0.125), cross-leak **0.000** | **No code change** — guard test `pingpong_echo_law` |
 
-Next queue: iterations 139–149 toward the checkpoint-150 gate (501/300 presets).
+| 139 | 17 | Unison spread law unverified end-to-end (pan law per voice + detune beating interaction; a pan bug would narrow every wide preset) | AnalogOsc uni=2 detune 50c: late-window L/R correlation at spread 0 vs 1 | Measured (no code change proposed) | Spread0 corr **1.000** (dual-mono), spread1 corr **0.018** (fully decorrelated beats) | **No code change** — guard test `unison_spread_decorrelation` |
+
+Next queue: Phase-16 batch 39; iterations 140–149 toward checkpoint 150.

@@ -4371,6 +4371,60 @@ fn pingpong_echo_law() {
     );
 }
 
+/// Unison spread decorrelation (Phase 17): detuned unison voices panned by
+/// spread law. At spread=0 both channels carry the identical mix (corr ~1);
+/// at spread=1 with detune 50c the voices beat apart and late-window L/R
+/// correlation must collapse (<0.5). AnalogOsc uni=2 sine.
+#[test]
+fn unison_spread_decorrelation() {
+    use filmsynth_engine::osc::analog::{AnalogOsc, AnalogParams};
+    use filmsynth_engine::util::Rng;
+    let sr = 48000.0f32;
+    let corr_at = |spread: f32| -> f64 {
+        let mut o = AnalogOsc::new(1);
+        let mut rng = Rng::new(3);
+        o.reset(&mut rng, 0.0);
+        let p = AnalogParams {
+            f1: 220.0,
+            f2: 220.0,
+            wave1: 3,
+            wave2: 0,
+            pw: 0.5,
+            level1: 1.0,
+            level2: 0.0,
+            sub: 0.0,
+            sub_square: false,
+            sub_oct: 0,
+            noise: 0.0,
+            noise_kind: 0,
+            uni: 2,
+            detune_cents: 50.0,
+            spread,
+            sr,
+        };
+        let (mut l, mut r) = (vec![0.0f32; 96000], vec![0.0f32; 96000]);
+        for (a, b) in l.chunks_mut(64).zip(r.chunks_mut(64)) {
+            o.render(&p, a, b);
+        }
+        let (mut sl, mut sr_, mut slr) = (0.0f64, 0.0f64, 0.0f64);
+        for i in 48000..96000 {
+            let (a, b) = (l[i] as f64, r[i] as f64);
+            sl += a * a;
+            sr_ += b * b;
+            slr += a * b;
+        }
+        slr / (sl.sqrt() * sr_.sqrt()).max(1e-18)
+    };
+    let c0 = corr_at(0.0);
+    let c1 = corr_at(1.0);
+    println!("W-spread corr: spread0 {c0:.3}, spread1 {c1:.3}");
+    assert!(c0 > 0.98, "spread0 must be dual-mono: {c0}");
+    assert!(
+        c1.abs() < 0.5,
+        "spread1 detuned voices must decorrelate: {c1}"
+    );
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not
