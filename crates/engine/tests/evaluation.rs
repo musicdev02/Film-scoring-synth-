@@ -4973,6 +4973,53 @@ fn chorus_rate_law() {
     );
 }
 
+/// Additive tilt law (Phase 05): partial amps scale as h^-(1+tilt) for the
+/// saw spectrum. Log-log regression slope over harmonics 1..16 must read
+/// -1 at tilt=0 and -2 at tilt=1 (coherent FFT, bin-exact f0).
+#[test]
+fn additive_tilt_law() {
+    use filmsynth_engine::osc::additive::{AddOsc, AddParams};
+    let sr = 48000.0f32;
+    let n = 16384usize;
+    let k0 = 100usize;
+    let f0 = k0 as f32 * sr / n as f32;
+    let slope_at = |tilt: f32| -> f64 {
+        let mut o = AddOsc::default();
+        let p = AddParams {
+            f0,
+            partials: 16,
+            spectrum: 0,
+            tilt,
+            odd: 0.0,
+            stretch: 0.0,
+            decay: 0.0,
+            time: 3.0,
+            ripple: 0.0,
+            ripple_rate: 0.3,
+            ripple_size: 8.0,
+            sr,
+        };
+        let mut x = vec![0.0f32; n + 8192];
+        for c in (0..x.len()).step_by(64) {
+            let e = (c + 64).min(x.len());
+            o.render(&p, &mut x[c..e]);
+        }
+        let sp = filmsynth_engine::util::magnitude_spectrum_rect(&x[8192..]);
+        let pts: Vec<(f64, f64)> = (1..=16usize)
+            .map(|h| ((h as f64).ln(), (sp[k0 * h] as f64).ln()))
+            .collect();
+        let nn = pts.len() as f64;
+        let xm: f64 = pts.iter().map(|q| q.0).sum::<f64>() / nn;
+        let ym: f64 = pts.iter().map(|q| q.1).sum::<f64>() / nn;
+        pts.iter().map(|q| (q.0 - xm) * (q.1 - ym)).sum::<f64>()
+            / pts.iter().map(|q| (q.0 - xm).powi(2)).sum::<f64>()
+    };
+    let (s0, s1) = (slope_at(0.0), slope_at(1.0));
+    println!("W-addtilt slope tilt0 {s0:.2} tilt1 {s1:.2} (expect -1/-2)");
+    assert!((s0 + 1.0).abs() < 0.15, "tilt0 slope {s0}");
+    assert!((s1 + 2.0).abs() < 0.15, "tilt1 slope {s1}");
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

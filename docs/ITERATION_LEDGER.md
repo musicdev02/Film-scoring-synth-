@@ -407,4 +407,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 155 | 11 | Chorus rate law unverified (static delays were exact in Iter 121; the LFO phase advance + per-voice phase offsets at rate could mistrack) | 2-voice chorus rate 0.5 Hz: impulse echoes at LFO extrema (t=0.5/1.5 s) vs predicted 1152/331 and 288/1195 samples | Measured (no code change proposed) | Echoes at **25151/24331/72288/73194** vs predicted 25152/24331/72288/73195 (≤1 sample), amplitudes 0.82–0.97 | **No code change** — guard test `chorus_rate_law` |
 
-Next queue: iterations 156–199 toward the checkpoint-200 gate (549/300 presets).
+| 156 | 05 | Additive tilt law unverified (tilt multiplies partials by h^−tilt in the target computation; a sign/exponent error would invert the brightness control) | Log-log harmonic slope at tilt 0/1 (saw spectrum, coherent FFT) vs −1/−2 theory | Measured (no code change proposed) | Slopes **−1.00 / −2.00 exact** | **No code change** — guard test `additive_tilt_law` |
+
+Next queue: iterations 157–199 toward the checkpoint-200 gate (549/300 presets).
