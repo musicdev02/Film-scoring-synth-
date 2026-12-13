@@ -4025,6 +4025,64 @@ fn granular_density_and_cap() {
     assert!(db.abs() < 2.5, "cap loudness diff {db} dB");
 }
 
+/// Bowed control laws (Phase 06): pressure enters friction slope
+/// (4-3*pressure) — more pressure must brighten (centroid up) at fixed
+/// pitch; bow speed sets target velocity (0.1+0.15*speed) — more speed
+/// must get louder. Settled segment (0.5-1.0 s) at f0=220.
+#[test]
+fn bowed_control_laws() {
+    use filmsynth_engine::osc::physical::{BowParams, Bowed};
+    let sr = 48000.0f32;
+    let measure = |pressure: f32, speed: f32| -> (f64, f64) {
+        let mut b = Bowed::new(1);
+        let p = BowParams {
+            f0: 220.0,
+            pressure,
+            speed,
+            pos: 0.13,
+            bright: 0.5,
+            noise: 0.0,
+            gate: true,
+            sr,
+        };
+        let mut x = vec![0.0f32; 48000];
+        for chunk in x.chunks_mut(64) {
+            b.render(&p, chunk);
+        }
+        let seg = &x[24000..48000];
+        let rms = (seg.iter().map(|v| v * v).sum::<f32>() / seg.len() as f32).sqrt() as f64;
+        let sp = filmsynth_engine::util::magnitude_spectrum(seg);
+        let bin = sr as f64 / seg.len() as f64;
+        let (mut num, mut den) = (0.0f64, 0.0f64);
+        for (k, m) in sp.iter().enumerate().skip(1) {
+            if (k as f64 * bin) < 8000.0 {
+                num += k as f64 * bin * m;
+                den += m;
+            }
+        }
+        (rms, num / den.max(1e-18))
+    };
+    let (r_lo, c_lo) = measure(0.1, 0.6);
+    let (r_mid, c_mid) = measure(0.5, 0.6);
+    let (r_hi, c_hi) = measure(0.9, 0.6);
+    println!("W-bow pressure: 0.1 rms {r_lo:.3} cent {c_lo:.0}Hz | 0.5 rms {r_mid:.3} cent {c_mid:.0}Hz | 0.9 rms {r_hi:.3} cent {c_hi:.0}Hz");
+    assert!(
+        c_mid > c_lo && c_hi > c_mid,
+        "pressure must brighten monotonically: {c_lo:.0} {c_mid:.0} {c_hi:.0}"
+    );
+    assert!(
+        c_hi > c_lo * 1.1,
+        "pressure brightness range too small: {c_lo:.0} -> {c_hi:.0}"
+    );
+    let (rs_lo, _) = measure(0.5, 0.15);
+    let (rs_hi, _) = measure(0.5, 0.95);
+    println!("W-bow speed: 0.15 rms {rs_lo:.3} | 0.95 rms {rs_hi:.3}");
+    assert!(
+        rs_hi > rs_lo * 1.15,
+        "bow speed must get louder: {rs_lo:.3} -> {rs_hi:.3}"
+    );
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

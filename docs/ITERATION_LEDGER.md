@@ -359,4 +359,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 131 | 07 | **Grain-pool cap mismatch**: MAX_GRAINS=16 with uncapped overlap in gain normalization — extreme legal settings (1000 ms × 200/s) dropped spawns and rendered −4.8 dB vs density-64 at the same saturation; spawn-rate law itself was unverified | Burst-count spawn rate (const source, density 5) + cap loudness (size 1000 ms, density 64 vs 200) | Pool 16→64 and overlap clamped to pool size in gain calc | Spawn rate **4.87/s** (density 5, unchanged); cap diff **−4.8 → +0.2 dB**; all 4 granular tests pass; bench per-voice unchanged (~1.2%) | **Accepted** — guard test `granular_density_and_cap` |
 
-Next queue: iterations 132–149 toward the checkpoint-150 gate (477/300 presets).
+| 132 | 06 | Bowed pressure/speed control laws unverified (pitch/sustain were swept in Iter 33; the expressive controls themselves could be inert or inverted) | Settled bowed tone at f0=220: centroid+RMS vs pressure 0.1/0.5/0.9 and speed 0.15/0.95 | Measured (no code change proposed) | Pressure brightens monotonically **945→1114→1178 Hz** centroid (RMS ~flat 0.23–0.24); speed 0.15→0.95 raises RMS **0.159→0.295** (1.85×, tanh-compressed from 1.98× velocity ratio) | **No code change** — guard test `bowed_control_laws` |
+
+Next queue: iterations 133–149 toward the checkpoint-150 gate (477/300 presets).
