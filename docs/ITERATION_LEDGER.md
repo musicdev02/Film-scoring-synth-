@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **target crossed — 441/300** (33 batches, latest = Iter 114; +1 orphan registered Iter 76) |
+| 16 | Create 300+ distinctive professional presets | **target crossed — 453/300** (34 batches, latest = Iter 118; +1 orphan registered Iter 76) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -331,4 +331,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 117 | 11 | Transient-shaper amount law unverified (bypass click was fixed in Iter 34, but attack/sustain gains vs the ±1 params were never measured — a scale error would make the control useless or explosive) | Burst train (attack 0/+1) and level-drop tail (sustain ±1) through `TransientShaper` vs unity baseline | Measured (no code change proposed) | Attack+1 burst gain **3.93×** (≈+12 dB clamp as designed from fast/slow env difference), attack 0 = 1.00×; sustain+1 tail **2.23×**, sustain−1 **0.46×** — symmetric, clamped, as designed | **No code change** — guard test `transient_shaper_law` |
 
-Next queue: Phase-16 batch 34; iterations 118–149 toward checkpoint 150.
+| 118 | 16 | Continued breadth past 300: no dune-sea-nine/kiln-eleven/sub-fuzz-eleven/titan-twelve/fissure-twelve/altitude-fourteen/viola-solo-thirteen/tom-fourteen/temple-bell-fourteen/perimeter-fifteen/deep-current-fourteen/blockbuster-nineteen timbres | 441 factory presets | 12 presets: Dune Sea Nine Pad, Kiln Eleven Drone, Sub Fuzz Eleven Bass, Titan Twelve Braam, Fissure Twelve Impact, Altitude Fourteen Riser, Viola Solo Thirteen, Tom Fourteen Percussion, Temple Bell Fourteen, Perimeter Fifteen Tension, Deep Current Fourteen, Blockbuster Nineteen | All render `--check` clean; categories verified from exported JSON; `validate --all` (453) clean; library **441 → 453** | **Accepted** — Phase 16 batch 34 |
+
+Next queue: iterations 119–149 toward the checkpoint-150 gate (453/300 presets).

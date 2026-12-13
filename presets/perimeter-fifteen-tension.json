@@ -1,0 +1,353 @@
+{
+  "format": "filmsynth-preset",
+  "version": 1,
+  "name": "Perimeter Fifteen Tension",
+  "category": "Tension",
+  "author": "FilmSynth",
+  "description": "Fifteenth perimeter watch: slow klaxon pulse over fence hum; dawn shift, still listening.",
+  "global": {
+    "master.gain": 0.44,
+    "master.bpm": 76,
+    "rev.return": 0.5,
+    "rev.decay": 4,
+    "rev.damp": 0.52,
+    "width.bass_mono": 140,
+    "arp.mode_on": "pulse",
+    "arp.rate": 7,
+    "arp.gate": 0.7,
+    "arp.steps": 4
+  },
+  "layers": [
+    {
+      "name": "Fifteenth Perimeter Klaxon",
+      "params": {
+        "layer.send_rev": 0.35,
+        "osc.uni": 2,
+        "osc.detune": 13,
+        "a.wave1": "square",
+        "a.pw": 0.4,
+        "a.semi2": 1,
+        "a.level2": 0.7,
+        "f1.type": "formant",
+        "f1.cutoff": 3410,
+        "f1.res": 0.65,
+        "f1.vowel": 0.7,
+        "amp.a": 0.01,
+        "amp.d": 0.2,
+        "amp.s": 0,
+        "lfo1.shape": "tri",
+        "lfo1.rate": 0.47
+      },
+      "mod": [
+        {
+          "src": "lfo1",
+          "dst": "f1.vowel",
+          "amount": 0.3
+        }
+      ]
+    },
+    {
+      "name": "Fifteenth Fence Hum",
+      "params": {
+        "layer.level": 0.65,
+        "layer.send_rev": 0.25,
+        "layer.transpose": -12,
+        "a.wave1": "sine",
+        "amp.a": 0.01,
+        "amp.d": 0.4,
+        "amp.s": 0,
+        "amp.r": 0.5
+      },
+      "mod": []
+    }
+  ],
+  "macro_map": [
+    {
+      "macro": "tension",
+      "layer": "all",
+      "param": "osc.detune",
+      "amount": 0.25
+    },
+    {
+      "macro": "tension",
+      "layer": "all",
+      "param": "f1.res",
+      "amount": 0.22
+    },
+    {
+      "macro": "tension",
+      "layer": "all",
+      "param": "f1.cutoff",
+      "amount": 0.06
+    },
+    {
+      "macro": "tension",
+      "layer": "all",
+      "param": "trem.depth",
+      "amount": 0.12
+    },
+    {
+      "macro": "intensity",
+      "layer": "all",
+      "param": "layer.level",
+      "amount": 0.12
+    },
+    {
+      "macro": "intensity",
+      "layer": "all",
+      "param": "f1.cutoff",
+      "amount": 0.16
+    },
+    {
+      "macro": "intensity",
+      "layer": "all",
+      "param": "f1.drive",
+      "amount": 0.25
+    },
+    {
+      "macro": "intensity",
+      "layer": "global",
+      "param": "sat.drive",
+      "amount": 0.12
+    },
+    {
+      "macro": "darkness",
+      "layer": "all",
+      "param": "f1.cutoff",
+      "amount": -0.38
+    },
+    {
+      "macro": "darkness",
+      "layer": "all",
+      "param": "f1.res",
+      "amount": -0.05
+    },
+    {
+      "macro": "space",
+      "layer": "global",
+      "param": "rev.return",
+      "amount": 0.25
+    },
+    {
+      "macro": "space",
+      "layer": "global",
+      "param": "rev.decay",
+      "amount": 0.25
+    },
+    {
+      "macro": "space",
+      "layer": "all",
+      "param": "layer.send_rev",
+      "amount": 0.3
+    },
+    {
+      "macro": "space",
+      "layer": "global",
+      "param": "dly.return",
+      "amount": 0.1
+    },
+    {
+      "macro": "motion",
+      "layer": "all",
+      "param": "lfo1.rate",
+      "amount": 0.1
+    },
+    {
+      "macro": "motion",
+      "layer": "all",
+      "param": "trem.depth",
+      "amount": 0.2
+    },
+    {
+      "macro": "motion",
+      "layer": "global",
+      "param": "chorus.return",
+      "amount": 0.15
+    },
+    {
+      "macro": "motion",
+      "layer": "global",
+      "param": "pan.depth",
+      "amount": 0.25
+    },
+    {
+      "macro": "weight",
+      "layer": "global",
+      "param": "eq1.gain",
+      "amount": 0.28
+    },
+    {
+      "macro": "weight",
+      "layer": "all",
+      "param": "a.sub",
+      "amount": 0.35
+    },
+    {
+      "macro": "grit",
+      "layer": "all",
+      "param": "f1.drive",
+      "amount": 0.4
+    },
+    {
+      "macro": "grit",
+      "layer": "global",
+      "param": "sat.drive",
+      "amount": 0.4
+    },
+    {
+      "macro": "grit",
+      "layer": "global",
+      "param": "bit.mix",
+      "amount": 0.25
+    },
+    {
+      "macro": "evolve",
+      "layer": "all",
+      "param": "wt.pos",
+      "amount": 0.5
+    },
+    {
+      "macro": "evolve",
+      "layer": "all",
+      "param": "gr.pos",
+      "amount": 0.5
+    },
+    {
+      "macro": "evolve",
+      "layer": "all",
+      "param": "lfo2.rate",
+      "amount": 0.08
+    }
+  ],
+  "arp_steps": [
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 0.82,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 0.97,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 0.88,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    },
+    {
+      "on": true,
+      "gate": 1,
+      "vel": 1,
+      "transpose": 0,
+      "prob": 1,
+      "tie": false
+    }
+  ]
+}
+
