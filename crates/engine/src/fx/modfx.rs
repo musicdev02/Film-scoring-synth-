@@ -150,17 +150,23 @@ impl Phaser {
     }
     pub fn process(&mut self, p: &PhaserParams, l: &mut [f32], r: &mut [f32]) {
         let n = l.len();
-        self.phase += p.rate * n as f32 / self.sr;
-        self.phase -= self.phase.floor();
         let stages = p.stages.clamp(2, 12);
-        let mut a = [0.0f32; 2];
-        for c in 0..2 {
-            let lfo = sin_turns(self.phase + c as f32 * 0.25);
-            let fc = (p.center * (p.depth * 2.5 * lfo).exp2()).clamp(30.0, self.sr * 0.4);
-            let t = (PI * fc / self.sr).tan();
-            a[c] = (t - 1.0) / (t + 1.0);
-        }
+        // Coefficients update per sample (as in chorus/flanger). Holding them
+        // per block while the LFO sweeps up to +-2.5 octaves produced up to
+        // 7% fc steps per 32-sample block at 10 Hz — measured -24 dB RMS
+        // deviation from the continuous-coefficient output (Iter 90).
         for i in 0..n {
+            self.phase += p.rate / self.sr;
+            if self.phase >= 1.0 {
+                self.phase -= 1.0;
+            }
+            let mut a = [0.0f32; 2];
+            for c in 0..2 {
+                let lfo = sin_turns(self.phase + c as f32 * 0.25);
+                let fc = (p.center * (p.depth * 2.5 * lfo).exp2()).clamp(30.0, self.sr * 0.4);
+                let t = (PI * fc / self.sr).tan();
+                a[c] = (t - 1.0) / (t + 1.0);
+            }
             let x = [l[i], r[i]];
             let mut y = [0.0f32; 2];
             for c in 0..2 {

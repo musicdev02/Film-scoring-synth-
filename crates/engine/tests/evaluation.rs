@@ -2048,6 +2048,56 @@ fn dense_arrangement_headroom() {
     );
 }
 
+/// Phaser block-rate coefficient zipper (Phase 11): production calls the
+/// phaser in 32-sample blocks and coefficients are held constant per block,
+/// while chorus/flanger update per sample. Compare chunk=32 output vs
+/// chunk=1 (continuous coefficients) on a 440 Hz sine at rate 10 Hz (param
+/// max), depth 1, 12 stages: difference RMS = stepping artefacts.
+#[test]
+fn phaser_block_rate_zipper() {
+    use filmsynth_engine::fx::modfx::{Phaser, PhaserParams};
+    let sr = 48000.0f32;
+    let n = 96000usize;
+    let mk = || {
+        (0..n)
+            .map(|i| (2.0 * std::f32::consts::PI * 440.0 * i as f32 / sr).sin() * 0.5)
+            .collect::<Vec<f32>>()
+    };
+    let p = PhaserParams {
+        mix: 1.0,
+        rate: 10.0,
+        depth: 1.0,
+        feedback: 0.4,
+        center: 800.0,
+        stages: 12,
+    };
+    let run = |chunk: usize| -> Vec<f32> {
+        let mut ph = Phaser::new(sr);
+        let mut l = mk();
+        let mut r = l.clone();
+        for c in (0..n).step_by(chunk) {
+            ph.process(&p, &mut l[c..c + chunk], &mut r[c..c + chunk]);
+        }
+        l
+    };
+    let a = run(32);
+    let b = run(1);
+    let (mut e, mut mx) = (0.0f64, 0.0f32);
+    for i in 4800..n {
+        let d = (a[i] - b[i]) as f64;
+        e += d * d;
+        mx = mx.max((a[i] - b[i]).abs());
+    }
+    let diff_db = 10.0 * (e / (n - 4800) as f64).log10();
+    println!("W-phaser chunk32-vs-1 diff RMS {diff_db:.1} dB, max {mx:.4}");
+    // Post-fix (Iter 90): per-sample coefficients make output chunk-size
+    // invariant (measured diff exactly 0 vs -24.4 dB RMS / max 0.21 pre-fix).
+    assert!(
+        diff_db < -60.0,
+        "phaser block stepping diff {diff_db} dB max {mx}"
+    );
+}
+
 /// Karplus-Strong pitch across the full string range and damping extremes.
 /// The in-engine test covers <5c at damp=0.3, 110-880 Hz only; the loop applies
 /// an allpass fractional delay whose phase delay at the fundamental is not

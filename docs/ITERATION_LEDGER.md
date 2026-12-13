@@ -275,4 +275,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 89 | 16 | Continued breadth past 300: no dune-sea-three/kiln-five/sub-fuzz-five/titan-six/fissure-six/altitude-eight/viola-solo-seven/tom-eight/temple-bell-eight/perimeter-nine/deep-current-eight/blockbuster-thirteen timbres | 369 factory presets | 12 presets: Dune Sea Three Pad, Kiln Five Drone, Sub Fuzz Five Bass, Titan Six Braam, Fissure Six Impact, Altitude Eight Riser, Viola Solo Seven, Tom Eight Percussion, Temple Bell Eight, Perimeter Nine Tension, Deep Current Eight, Blockbuster Thirteen | All render `--check` clean; 1 gain tuned (Altitude Eight −28.2→−24.3 dBFS); `validate --all` (381) clean; library **369 → 381** | **Accepted** — Phase 16 batch 28 |
 
-Next queue: iterations 90–99 toward the checkpoint-100 regression gate (381/300 presets).
+| 90 | 11 | Phaser coefficients held constant per 32-sample block while LFO sweeps ±2.5 octaves (chorus/flanger update per sample): at rate 10 Hz depth 1, fc steps ~7%/block | 440 Hz sine, chunk=32 (production) vs chunk=1 (continuous coefficients), 12 stages: difference RMS/max | Per-sample coefficient update inside `Phaser::process` (phase advance + exp2/tan per sample, per channel) | Chunk-size invariance now **exact** (diff 0.0, was **−24.4 dB RMS / max 0.214** pre-fix); modfx unit tests pass | **Accepted** — guard test `phaser_block_rate_zipper` |
+
+Next queue: iterations 91–99 toward the checkpoint-100 regression gate (381/300 presets).
