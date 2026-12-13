@@ -47,7 +47,7 @@ Commits: verified improvements are committed and pushed directly to `main` as we
 | 13 | Impacts, risers and hybrid percussion | seeded — impact attack fix, impact presets (Iter 23) |
 | 14 | Emotional pads, drones and atmospheres | **advanced** — 60 s pad stability verified (Iter 54); pad/drone batches |
 | 15 | Rhythmic scoring, ostinatos and humanization | **advanced** — timing humanisation (Iter 26) |
-| 16 | Create 300+ distinctive professional presets | **target crossed — 345/300** (25 batches, latest = Iter 81; +1 orphan registered Iter 76) |
+| 16 | Create 300+ distinctive professional presets | **target crossed — 357/300** (26 batches, latest = Iter 83; +1 orphan registered Iter 76) |
 | 17 | Orchestral integration and mix compatibility | **advanced** — mono audit metric, library worst −3.05 dB (Iter 24, 48) |
 | 18 | Real-time optimization and plugin stability | **advanced** — silent-voice skip, 3× CPU scans/outlier fixes (Iter 21, 31, 47) |
 | 19 | Composer workflow and musical evaluation | **advanced** — demo evidence pack + re-render (Iter 27, 49); genuine listening outstanding |
@@ -261,4 +261,6 @@ Baseline test suite at audit start: `cargo test -p filmsynth-engine -p filmsynth
 
 | 82 | 13 | Glitch slice-boundary clicks suspected (per-slice envelope reset + waveform/semitone switch every slice) | Max |Δsample| within ±8 samples of slice boundaries vs global p99 step, 4 s glitch render | Measured (no code change proposed) | Boundary max **0.106 < p99 0.179** (bitcrush steps elsewhere dominate) — the (age/24) fade × exp decay envelope crosses slices cleanly | **No code change** — guard test `glitch_slice_click` |
 
-Next queue: Phase-16 batch 26; iterations 83–99 toward checkpoint 100.
+| 83 | 16 | Continued breadth past 300: no dune-meadow/kiln-three/sub-fuzz-three/titan-four/fissure-four/altitude-six/viola-solo-five/tom-six/temple-bell-six/perimeter-seven/deep-current-six/blockbuster-eleven timbres | 345 factory presets | 12 presets: Dusk Meadow Pad, Kiln Three Drone, Sub Fuzz Three Bass, Titan Four Braam, Fissure Four Impact, Altitude Six Riser, Viola Solo Five, Tom Six Percussion, Temple Bell Six, Perimeter Seven Tension, Deep Current Six, Blockbuster Eleven | All render `--check` clean; 2 gains tuned (Deep Current Six −13.5→−16.1 RMS, Altitude Six −28.3→−24.3 dBFS); `validate --all` (357) clean; library **345 → 357** | **Accepted** — Phase 16 batch 26 |
+
+Next queue: iterations 84–99 toward the checkpoint-100 regression gate (357/300 presets).
