@@ -3592,10 +3592,10 @@ fn chorus_delay_law() {
     assert_eq!(pr.len(), 3, "R peak count {:?}", pr);
 }
 
-/// Analog drift wander (Phase 02): semis offset = drift_state * drift_param
-/// * 0.25 with drift_state a smoothed random walk. Held sine: pitch-deviation
-/// std at drift=1 must exceed 5 cents (>5x the drift=0 control) and stay
-/// bounded under the 25-cent theoretical max.
+/// Analog drift wander (Phase 02): semis offset equals drift_state times
+/// drift_param times 0.25, drift_state being a smoothed random walk. Held
+/// sine: pitch-deviation std at drift=1 must exceed 5 cents (more than 5x
+/// the drift=0 control) and stay bounded under the 25-cent theoretical max.
 #[test]
 fn analog_drift_wander() {
     use filmsynth_engine::{Event, Preset, Synth, SynthConfig};
@@ -3738,13 +3738,12 @@ fn flanger_modulation_law() {
         let expect_ms = 2.0 + 1.8 * (2.0 * std::f64::consts::PI * 2.0 * t_s).sin();
         let expect = expect_ms * 48.0;
         // echo peak: max |l| in (t+4 .. t+260) (delay range 0.2-3.8ms = 10-182 samples, margin)
-        let (mut bi, mut bv) = (0usize, 0.0f32);
-        for i in t + 4..t + 260 {
-            if l[i].abs() > bv {
-                bv = l[i].abs();
-                bi = i;
-            }
-        }
+        let (bi, bv) = l[t + 4..t + 260]
+            .iter()
+            .enumerate()
+            .map(|(k, v)| (t + 4 + k, v.abs()))
+            .fold((0usize, 0.0f32), |a, b| if b.1 > a.1 { b } else { a });
+        let _ = bv;
         let meas = (bi - t) as f64;
         println!("W-flanger-mod t={t_s:.3}s echo {meas:.0} samples (expect {expect:.1})");
         assert!(
@@ -3863,13 +3862,12 @@ fn delay_modulation_law() {
     for &t in &imp_times {
         let t_echo = (t + 12000) as f64 / sr as f64;
         let expect = 12000.0 + 144.0 * (2.0 * std::f64::consts::PI * 0.7 * t_echo).sin();
-        let (mut bi, mut bv) = (0usize, 0.0f32);
-        for i in t + 11500..t + 12500 {
-            if ol[i].abs() > bv {
-                bv = ol[i].abs();
-                bi = i;
-            }
-        }
+        let (bi, bv) = ol[t + 11500..t + 12500]
+            .iter()
+            .enumerate()
+            .map(|(k, v)| (t + 11500 + k, v.abs()))
+            .fold((0usize, 0.0f32), |a, b| if b.1 > a.1 { b } else { a });
+        let _ = bv;
         let meas = (bi - t) as f64;
         println!(
             "W-dlymod t={:.2}s echo {meas:.0} (expect {expect:.1})",
